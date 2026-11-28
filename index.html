@@ -1,0 +1,2680 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PureMail Live — Work Email & Tasks (Gmail + Firebase)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbars for crisp 3-pane layout */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.35); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.6); }
+        .dark ::-webkit-scrollbar-thumb { background: rgba(75, 85, 99, 0.5); }
+        .dark ::-webkit-scrollbar-thumb:hover { background: rgba(107, 114, 128, 0.8); }
+
+        /* Rich text editor placeholder */
+        [contenteditable="true"]:empty:before {
+            content: attr(data-placeholder);
+            color: #9ca3af;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* Smooth animations */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Email row hover quick actions */
+        .email-row .quick-actions {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+        @media (min-width: 1024px) {
+            .email-row:hover .quick-actions {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .email-row:hover .row-timestamp {
+                opacity: 0;
+            }
+        }
+
+        /* Safe container for rendered HTML emails */
+        .gmail-html-body {
+            overflow-x: auto;
+            word-break: break-word;
+            line-height: 1.6;
+        }
+        .gmail-html-body a {
+            color: #4f46e5;
+            text-decoration: underline;
+        }
+        .dark .gmail-html-body a {
+            color: #818cf8;
+        }
+        .gmail-html-body img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+        }
+        .gmail-html-body blockquote {
+            border-left: 3px solid #cbd5e1;
+            padding-left: 0.75rem;
+            margin: 0.5rem 0;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
+
+    <!-- Main App Shell -->
+    <div id="app" class="flex flex-col h-full w-full">
+
+        <!-- Diagnostic / Reconnect Banner (Hidden unless OAuth error or token expired) -->
+        <div id="diagnosticBanner" class="hidden shrink-0 bg-amber-50 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-800 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 z-40">
+            <div class="flex items-center gap-2">
+                <i class="ph-fill ph-warning-circle text-base text-amber-600 dark:text-amber-400 shrink-0"></i>
+                <span id="diagnosticBannerText" class="select-text"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="diagnosticActionBtn" onclick="app.signInWithGoogle()" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors">
+                    Reconnect Gmail
+                </button>
+                <button onclick="document.getElementById('diagnosticBanner').classList.add('hidden')" class="p-1 rounded hover:bg-amber-200/50 dark:hover:bg-amber-800/50">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Top Header Bar -->
+        <header class="h-14 shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2.5 z-30">
+            <!-- Left: Mobile Menu, Brand & Mode Pill -->
+            <div class="flex items-center gap-2 min-w-fit">
+                <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Sidebar">
+                    <i class="ph ph-list text-xl"></i>
+                </button>
+                <div class="flex items-center gap-2 cursor-pointer" onclick="app.selectFolder('inbox')">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-sm shadow-brand-500/30">
+                        <i class="ph-bold ph-paper-plane-tilt text-lg"></i>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-1.5">
+                        <span class="font-bold text-base tracking-tight text-slate-900 dark:text-white">PureMail</span>
+                        <span id="modeStatusBadge" onclick="event.stopPropagation(); app.openFirebaseSetupModal()" class="cursor-pointer text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30" title="Click to configure Firebase & Live Gmail">
+                            Demo Mode
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center: Global Search Bar -->
+            <div class="flex-1 max-w-xl mx-auto">
+                <form onsubmit="app.executeSearch(event)" class="relative flex items-center">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 text-slate-400 text-base pointer-events-none"></i>
+                    <input
+                        id="searchInput"
+                        type="text"
+                        placeholder="Search mail or Gmail query (e.g. from:boss has:attachment)... (/)"
+                        class="w-full pl-10 pr-16 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none transition-all select-text"
+                    >
+                    <button type="button" id="clearSearchBtn" class="hidden absolute right-9 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                        <i class="ph-bold ph-x text-xs"></i>
+                    </button>
+                    <kbd class="hidden sm:inline-block absolute right-3 text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-400 pointer-events-none">/</kbd>
+                </form>
+            </div>
+
+            <!-- Right: Auth, Sync, Tasks & Setup Controls -->
+            <div class="flex items-center gap-1 sm:gap-1.5 min-w-fit">
+                <!-- Sync / Refresh Mail Button -->
+                <button id="syncMailBtn" onclick="app.refreshCurrentMailbox()" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Sync / Refresh Mailbox (R)">
+                    <i id="syncMailIcon" class="ph ph-arrows-clockwise text-lg"></i>
+                </button>
+
+                <!-- Tasks Drawer Toggle -->
+                <button id="toggleTasksBtn" onclick="app.toggleTasksDrawer()" class="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="Day-to-Day Work Tasks (T)">
+                    <i class="ph-bold ph-check-square-offset text-base text-brand-600 dark:text-brand-400"></i>
+                    <span class="hidden xl:inline">Tasks</span>
+                    <span id="headerTaskCount" class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-brand-600 text-white">0</span>
+                </button>
+
+                <!-- Firebase & Gmail Setup Gear -->
+                <button onclick="app.openFirebaseSetupModal()" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative" title="Firebase & Live Google Mail Setup">
+                    <i class="ph ph-gear-six text-lg"></i>
+                    <span id="configStatusDot" class="w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5"></span>
+                </button>
+
+                <!-- Theme Toggle -->
+                <button id="themeToggleBtn" onclick="app.toggleTheme()" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Toggle Dark/Light Mode">
+                    <i id="themeIcon" class="ph ph-moon text-lg"></i>
+                </button>
+
+                <!-- Google Sign-In Button (Shown when logged out) -->
+                <button id="googleSignInBtn" onclick="app.signInWithGoogle()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-2xs text-xs font-semibold transition-all">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                        <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+                        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+                        <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z"/>
+                        <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.9C3.5 20.4 7.4 23 12 23z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Sign in with Google</span>
+                    <span class="sm:hidden">Sign in</span>
+                </button>
+
+                <!-- Logged-In User Profile Dropdown -->
+                <div id="userProfileMenuWrapper" class="hidden relative pl-1 ml-0.5 border-l border-slate-200 dark:border-slate-800">
+                    <button onclick="app.toggleDropdown('userDropdownMenu')" class="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <img id="userAvatarImg" src="" alt="Avatar" class="hidden w-7 h-7 rounded-full object-cover">
+                        <div id="userAvatarFallback" class="w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center">
+                            U
+                        </div>
+                    </button>
+                    <div id="userDropdownMenu" class="dropdown-menu hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 p-3 z-50 text-xs">
+                        <div class="pb-2.5 mb-2 border-b border-slate-100 dark:border-slate-700">
+                            <div id="userMenuName" class="font-semibold text-slate-900 dark:text-white truncate">User</div>
+                            <div id="userMenuEmail" class="text-slate-400 truncate mt-0.5">user@gmail.com</div>
+                            <div class="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Live Gmail API Connected
+                            </div>
+                        </div>
+                        <button onclick="app.signInWithGoogle()" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                            <i class="ph ph-arrows-clockwise text-sm"></i> Refresh OAuth Token
+                        </button>
+                        <button onclick="app.switchMode()" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                            <i class="ph ph-swap text-sm"></i> Toggle Live / Demo View
+                        </button>
+                        <button onclick="app.signOutGoogle()" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center gap-2 text-rose-600 dark:text-rose-400 font-medium mt-1">
+                            <i class="ph ph-sign-out text-sm"></i> Sign Out
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 3-Pane Workspace Container -->
+        <div class="flex-1 flex overflow-hidden relative">
+
+            <!-- Mobile Sidebar Backdrop -->
+            <div id="sidebarBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+            <!-- PANE 1: Left Navigation Sidebar -->
+            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-60 bg-slate-50 dark:bg-slate-900/95 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+                <!-- Compose Button -->
+                <div class="p-3.5">
+                    <button onclick="app.openCompose()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-medium text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition-all">
+                        <i class="ph-bold ph-pencil-simple text-base"></i>
+                        <span>Compose</span>
+                        <kbd class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-brand-500 text-brand-100 font-mono hidden sm:inline">C</kbd>
+                    </button>
+                </div>
+
+                <!-- Folders List -->
+                <nav class="flex-1 overflow-y-auto px-2.5 space-y-5 pb-4">
+                    <div>
+                        <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Mailboxes</div>
+                        <ul id="folderNavList" class="space-y-0.5"></ul>
+                    </div>
+
+                    <!-- Work Labels (Synced via Firestore / LocalStorage) -->
+                    <div>
+                        <div class="px-2.5 mb-1.5 flex items-center justify-between">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Work Labels</span>
+                            <button onclick="app.clearLabelFilter()" id="clearLabelBtn" class="hidden text-[11px] text-brand-600 dark:text-brand-400 hover:underline">Reset</button>
+                        </div>
+                        <ul id="labelNavList" class="space-y-0.5"></ul>
+                    </div>
+
+                    <!-- Productivity Summary Card -->
+                    <div class="mx-1 p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+                        <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                            <span>Inbox Clarity</span>
+                            <span id="inboxProgressText" class="text-brand-600 dark:text-brand-400 font-semibold">0%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="inboxProgressBar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed">
+                            Read, archive, or pin emails to tasks for daily Inbox Zero.
+                        </p>
+                    </div>
+                </nav>
+
+                <!-- User Footer -->
+                <div class="p-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                    <span id="sidebarFooterEmail" class="truncate">demo@purework.io</span>
+                    <button onclick="app.toggleShortcutsModal(true)" class="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-400 shrink-0" title="Keyboard Shortcuts (?)">
+                        <i class="ph ph-keyboard text-base"></i>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- PANE 2: Email List Pane -->
+            <section id="emailListPane" class="w-full md:w-[360px] xl:w-[410px] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full">
+
+                <!-- List Header & Filter Tabs -->
+                <div class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                id="selectAllCheckbox"
+                                onchange="app.toggleSelectAll(this.checked)"
+                                class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-brand-600 focus:ring-brand-500 cursor-pointer"
+                                title="Select All Visible"
+                            >
+                            <h2 id="currentViewTitle" class="font-semibold text-base text-slate-900 dark:text-white capitalize">Inbox</h2>
+                            <span id="currentViewCount" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">0</span>
+                        </div>
+
+                        <!-- Filter Pills -->
+                        <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                            <button onclick="app.setTabFilter('all')" data-tab="all" class="tab-filter-btn px-2.5 py-1 rounded-md font-medium transition-all bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs">All</button>
+                            <button onclick="app.setTabFilter('unread')" data-tab="unread" class="tab-filter-btn px-2.5 py-1 rounded-md font-medium transition-all text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200">Unread</button>
+                            <button onclick="app.setTabFilter('attachments')" data-tab="attachments" class="tab-filter-btn px-2 py-1 rounded-md font-medium transition-all text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200" title="Has Attachments">
+                                <i class="ph ph-paperclip text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bulk Action Bar -->
+                    <div id="bulkActionBar" class="hidden items-center justify-between px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs animate-slide-up">
+                        <span id="selectedCountText" class="font-semibold text-brand-700 dark:text-brand-300">0 selected</span>
+                        <div class="flex items-center gap-1">
+                            <button onclick="app.bulkMarkRead(true)" class="p-1.5 rounded-lg hover:bg-brand-100 dark:hover:bg-brand-500/20 text-brand-700 dark:text-brand-200" title="Mark Read">
+                                <i class="ph-bold ph-envelope-open text-sm"></i>
+                            </button>
+                            <button onclick="app.bulkMarkRead(false)" class="p-1.5 rounded-lg hover:bg-brand-100 dark:hover:bg-brand-500/20 text-brand-700 dark:text-brand-200" title="Mark Unread">
+                                <i class="ph-bold ph-envelope-simple text-sm"></i>
+                            </button>
+                            <button onclick="app.bulkArchive()" class="p-1.5 rounded-lg hover:bg-brand-100 dark:hover:bg-brand-500/20 text-brand-700 dark:text-brand-200" title="Archive">
+                                <i class="ph-bold ph-archive text-sm"></i>
+                            </button>
+                            <button onclick="app.bulkDelete()" class="p-1.5 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Move to Trash">
+                                <i class="ph-bold ph-trash text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Bar for Live Gmail Fetch -->
+                <div id="listLoadingBar" class="hidden h-1 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0">
+                    <div class="h-full w-1/2 bg-brand-600 animate-pulse rounded-full"></div>
+                </div>
+
+                <!-- Scrollable Email List -->
+                <div id="emailListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+            </section>
+
+            <!-- PANE 3: Reading & Conversation Thread Pane -->
+            <main id="readingPane" class="hidden md:flex flex-1 flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden relative">
+                <!-- Empty State -->
+                <div id="readingEmptyState" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+                    <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 mb-4">
+                        <i class="ph ph-envelope-open text-3xl"></i>
+                    </div>
+                    <h3 class="text-base font-semibold text-slate-700 dark:text-slate-200">Select a conversation to read</h3>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 max-w-xs mt-1">
+                        Connect your live Google Mail account via the top bar, or press <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">C</kbd> to compose.
+                    </p>
+                </div>
+
+                <!-- Active Email Content Wrapper -->
+                <div id="readingContentWrapper" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+
+                    <!-- Reading Action Toolbar -->
+                    <div class="h-13 shrink-0 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1">
+                            <button onclick="app.closeMobileReadingPane()" class="md:hidden p-2 mr-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" title="Back to list">
+                                <i class="ph-bold ph-arrow-left text-base"></i>
+                            </button>
+
+                            <button onclick="app.archiveActiveEmail()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" title="Archive (E)">
+                                <i class="ph ph-archive text-lg"></i>
+                            </button>
+                            <button onclick="app.deleteActiveEmail()" class="p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-600 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 transition-colors" title="Move to Trash">
+                                <i class="ph ph-trash text-lg"></i>
+                            </button>
+                            <button onclick="app.toggleActiveUnread()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" title="Mark as Unread">
+                                <i class="ph ph-envelope-simple text-lg"></i>
+                            </button>
+
+                            <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
+
+                            <!-- Snooze Dropdown -->
+                            <div class="relative">
+                                <button onclick="app.toggleDropdown('snoozeMenu')" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-1 text-xs font-medium" title="Snooze Thread">
+                                    <i class="ph ph-clock text-lg"></i>
+                                    <span class="hidden xl:inline">Snooze</span>
+                                </button>
+                                <div id="snoozeMenu" class="dropdown-menu hidden absolute left-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30 text-xs">
+                                    <div class="px-3 py-1 font-semibold text-slate-400 uppercase text-[10px]">Snooze Until</div>
+                                    <button onclick="app.snoozeActiveEmail('Later Today (4:00 PM)')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex justify-between">
+                                        <span>Later Today</span><span class="text-slate-400">4:00 PM</span>
+                                    </button>
+                                    <button onclick="app.snoozeActiveEmail('Tomorrow (9:00 AM)')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex justify-between">
+                                        <span>Tomorrow</span><span class="text-slate-400">9:00 AM</span>
+                                    </button>
+                                    <button onclick="app.snoozeActiveEmail('Next Monday (9:00 AM)')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex justify-between">
+                                        <span>Next Week</span><span class="text-slate-400">Mon 9 AM</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Work Label Manager Dropdown -->
+                            <div class="relative">
+                                <button onclick="app.toggleDropdown('labelMenu')" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-1 text-xs font-medium" title="Assign Work Labels">
+                                    <i class="ph ph-tag text-lg"></i>
+                                    <span class="hidden xl:inline">Labels</span>
+                                </button>
+                                <div id="labelMenu" class="dropdown-menu hidden absolute left-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-30 text-xs">
+                                    <div class="px-3 py-1 font-semibold text-slate-400 uppercase text-[10px]">Work Labels</div>
+                                    <div id="labelDropdownItems"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Actions: Pin to Work Tasks & Mailto -->
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="app.pinActiveEmailToTasks()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 transition-colors" title="Pin Email to Day-to-Day Work Tasks">
+                                <i class="ph-bold ph-push-pin text-sm"></i>
+                                <span class="hidden sm:inline">Add to Tasks</span>
+                            </button>
+
+                            <button onclick="app.openActiveInDefaultMailApp()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors" title="Open in OS Mail App (mailto:)">
+                                <i class="ph ph-arrow-square-out text-sm"></i>
+                                <span class="hidden lg:inline">Mail App</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Thread Body -->
+                    <div id="threadScrollArea" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 select-text">
+                        <div id="threadHeader" class="space-y-2"></div>
+                        <div id="threadMessagesList" class="space-y-4"></div>
+
+                        <!-- Inline Reply / Forward Box -->
+                        <div id="inlineReplyContainer" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="app.setReplyMode('reply')" data-rmode="reply" class="reply-mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white">
+                                        <i class="ph-bold ph-arrow-bend-up-left mr-1"></i>Reply
+                                    </button>
+                                    <button onclick="app.setReplyMode('replyAll')" data-rmode="replyAll" class="reply-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700">
+                                        <i class="ph-bold ph-arrows-split mr-1"></i>Reply All
+                                    </button>
+                                    <button onclick="app.setReplyMode('forward')" data-rmode="forward" class="reply-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700">
+                                        <i class="ph-bold ph-arrow-bend-up-right mr-1"></i>Forward
+                                    </button>
+                                </div>
+                                <span id="replyRecipientHint" class="text-slate-400 truncate max-w-xs"></span>
+                            </div>
+
+                            <div id="forwardToWrapper" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs">
+                                <span class="text-slate-400 font-medium">To:</span>
+                                <input id="forwardToInput" type="email" placeholder="colleague@company.com" class="flex-1 bg-transparent outline-none text-slate-800 dark:text-slate-100">
+                            </div>
+
+                            <div class="p-4">
+                                <textarea
+                                    id="inlineReplyInput"
+                                    rows="4"
+                                    placeholder="Write a clear, concise work reply..."
+                                    class="w-full bg-transparent text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none resize-y"
+                                ></textarea>
+
+                                <!-- Quick Smart Snippets -->
+                                <div class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                                    <span class="text-[11px] text-slate-400 mr-1">Quick insert:</span>
+                                    <button onclick="app.insertQuickReply('Received, thank you! I will review and follow up before EOD.')" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">Will review by EOD</button>
+                                    <button onclick="app.insertQuickReply('Approved from my side. Please proceed with the next steps.')" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">Approved — proceed</button>
+                                    <button onclick="app.insertQuickReply('Let us schedule a quick 15-minute sync tomorrow morning to align on this.')" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">15m sync tomorrow</button>
+                                </div>
+
+                                <div class="mt-3 flex items-center justify-between">
+                                    <button onclick="app.popoutReplyToCompose()" class="text-xs text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 flex items-center gap-1">
+                                        <i class="ph ph-arrows-out-simple"></i> Pop out rich editor
+                                    </button>
+                                    <button id="sendInlineReplyBtn" onclick="app.sendInlineReply()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm shadow-brand-600/20 flex items-center gap-1.5 transition-all">
+                                        <i class="ph-bold ph-paper-plane-right"></i>
+                                        <span>Send Reply</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- RIGHT DRAWER: Integrated Day-to-Day Work Tasks (Synced with Firestore) -->
+            <aside id="tasksDrawer" class="hidden w-80 sm:w-88 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex-col h-full z-30 fixed right-0 inset-y-14 xl:static shadow-2xl xl:shadow-none">
+                <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                            <i class="ph-bold ph-check-square-offset text-base"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Day-to-Day Tasks</h3>
+                            <p id="tasksSyncSubtitle" class="text-[11px] text-slate-400">Local + Cloud Firestore Sync</p>
+                        </div>
+                    </div>
+                    <button onclick="app.toggleTasksDrawer(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i class="ph-bold ph-x text-sm"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="app.addManualTask(event)" class="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2">
+                    <input
+                        id="newTaskTitle"
+                        type="text"
+                        required
+                        placeholder="Add a work action item..."
+                        class="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none select-text"
+                    >
+                    <div class="flex items-center justify-between gap-2">
+                        <input
+                            id="newTaskDue"
+                            type="date"
+                            class="px-2.5 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 outline-none"
+                        >
+                        <button type="submit" class="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium transition-colors">
+                            + Add Task
+                        </button>
+                    </div>
+                </form>
+
+                <div id="tasksListContainer" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+            </aside>
+
+        </div>
+    </div>
+
+    <!-- FIREBASE & GOOGLE MAIL LIVE SETUP MODAL -->
+    <div id="firebaseSetupModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" onclick="app.closeFirebaseSetupModal()">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl animate-slide-up my-8 select-text" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                        <i class="ph-bold ph-google-logo text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-slate-900 dark:text-white">Connect Live Google Mail (Firebase + GitHub Pages)</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Paste your Firebase Web App config below or hardcode it in <code class="px-1 rounded bg-slate-100 dark:bg-slate-800">FIREBASE_CONFIG</code> at the top of <code class="px-1 rounded bg-slate-100 dark:bg-slate-800">index.html</code>.</p>
+                    </div>
+                </div>
+                <button onclick="app.closeFirebaseSetupModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <!-- 4-Step Deployment Checklist -->
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                    <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">1</span>
+                        Firebase Auth & Domains
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        In <strong>Firebase Console → Authentication</strong>, enable <strong>Google</strong> sign-in. Under <em>Settings → Authorized domains</em>, add your GitHub Pages domain (e.g. <code class="text-brand-600 dark:text-brand-400">username.github.io</code>).
+                    </p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                    <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">2</span>
+                        Enable Gmail API in GCP
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        Open <strong>Google Cloud Console</strong> (same project) → <em>APIs & Services → Library</em> → search <strong>Gmail API</strong> and click <strong>Enable</strong>.
+                    </p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                    <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">3</span>
+                        Add OAuth Test User
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        In <strong>Google Cloud → OAuth consent screen → Audience</strong>, add your Gmail address under <strong>Test users</strong> so Google allows <code class="text-brand-600 dark:text-brand-400">gmail.modify</code> scopes.
+                    </p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                    <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded-full bg-brand-600 text-white text-[10px] flex items-center justify-center">4</span>
+                        Current Hostname Check
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                        Current domain: <code id="setupCurrentHostname" class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-slate-800 dark:text-slate-200"></code>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Config Input Area -->
+            <div class="mt-4">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Paste <code class="text-brand-600 dark:text-brand-400">const firebaseConfig = { ... }</code> or JSON from Firebase Console:
+                </label>
+                <textarea
+                    id="firebaseConfigTextarea"
+                    rows="6"
+                    placeholder='const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};'
+                    class="w-full p-3 rounded-xl font-mono text-xs bg-slate-950 text-emerald-300 border border-slate-700 focus:border-brand-500 outline-none"
+                ></textarea>
+                <p id="firebaseConfigFeedback" class="text-xs mt-1.5 hidden"></p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <button onclick="app.clearSavedFirebaseConfig()" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                    Clear Saved Config
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="app.closeFirebaseSetupModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200">
+                        Close
+                    </button>
+                    <button onclick="app.saveFirebaseConfigFromModal(true)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/20 flex items-center gap-1.5">
+                        <i class="ph-bold ph-plugs-connected"></i>
+                        <span>Save & Sign in with Google</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RICH COMPOSE MODAL -->
+    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[540px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
+        <div class="px-4 py-2.5 bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-between cursor-pointer" onclick="app.toggleMinimizeCompose()">
+            <div class="flex items-center gap-2">
+                <i class="ph-bold ph-pencil-simple text-brand-400"></i>
+                <span id="composeHeaderTitle" class="text-xs font-semibold tracking-wide">New Work Message</span>
+                <span id="draftSaveIndicator" class="text-[10px] text-slate-400 font-normal ml-1"></span>
+            </div>
+            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                <button onclick="app.toggleMinimizeCompose()" class="p-1 rounded hover:bg-slate-700 text-slate-300" title="Minimize">
+                    <i class="ph-bold ph-minus text-xs"></i>
+                </button>
+                <button onclick="app.toggleExpandCompose()" class="p-1 rounded hover:bg-slate-700 text-slate-300" title="Expand / Restore">
+                    <i id="composeExpandIcon" class="ph-bold ph-arrows-out-simple text-xs"></i>
+                </button>
+                <button onclick="app.closeCompose(true)" class="p-1 rounded hover:bg-rose-600 text-slate-300 hover:text-white" title="Close">
+                    <i class="ph-bold ph-x text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="composeBodyWrapper" class="flex flex-col flex-1 max-h-[78vh]">
+            <!-- Work Templates -->
+            <div class="px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <i class="ph ph-sparkle text-brand-500"></i> Templates:
+                </span>
+                <div class="flex items-center gap-1 overflow-x-auto">
+                    <button onclick="app.applyTemplate('standup')" class="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-[11px] font-medium whitespace-nowrap transition-colors">Daily Standup</button>
+                    <button onclick="app.applyTemplate('followup')" class="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-[11px] font-medium whitespace-nowrap transition-colors">Meeting Follow-up</button>
+                    <button onclick="app.applyTemplate('approval')" class="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-[11px] font-medium whitespace-nowrap transition-colors">Proposal / Approval</button>
+                </div>
+            </div>
+
+            <!-- Recipients & Subject -->
+            <div class="px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div class="py-2 flex items-center gap-2">
+                    <span class="text-slate-400 w-12 font-medium">To</span>
+                    <input id="composeTo" type="text" placeholder="recipient@company.com" class="flex-1 bg-transparent outline-none text-slate-800 dark:text-slate-100 select-text">
+                    <button onclick="app.toggleCcBcc()" class="text-[11px] text-slate-400 hover:text-brand-600 font-medium">Cc/Bcc</button>
+                </div>
+                <div id="composeCcBccRow" class="hidden py-2 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 w-12 font-medium">Cc</span>
+                        <input id="composeCc" type="text" placeholder="cc@company.com" class="flex-1 bg-transparent outline-none text-slate-800 dark:text-slate-100 select-text">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 w-12 font-medium">Bcc</span>
+                        <input id="composeBcc" type="text" placeholder="bcc@company.com" class="flex-1 bg-transparent outline-none text-slate-800 dark:text-slate-100 select-text">
+                    </div>
+                </div>
+                <div class="py-2 flex items-center gap-2">
+                    <span class="text-slate-400 w-12 font-medium">Subject</span>
+                    <input id="composeSubject" type="text" placeholder="Clear action-oriented subject" class="flex-1 bg-transparent font-medium outline-none text-slate-900 dark:text-white select-text">
+                </div>
+            </div>
+
+            <!-- Formatting Toolbar -->
+            <div class="px-4 py-1.5 bg-slate-50/70 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <button type="button" onclick="app.execFormat('bold')" class="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b text-sm"></i></button>
+                <button type="button" onclick="app.execFormat('italic')" class="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic text-sm"></i></button>
+                <button type="button" onclick="app.execFormat('underline')" class="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline text-sm"></i></button>
+                <div class="h-3.5 w-px bg-slate-300 dark:bg-slate-700 mx-1"></div>
+                <button type="button" onclick="app.execFormat('insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Bullet List"><i class="ph-bold ph-list-bullets text-sm"></i></button>
+                <button type="button" onclick="app.execFormat('insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200/70 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers text-sm"></i></button>
+                <div class="ml-auto flex items-center gap-1">
+                    <select id="composeLabelSelect" class="text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5 outline-none">
+                        <option value="">+ Work Label</option>
+                        <option value="Urgent">Urgent</option>
+                        <option value="Project">Project</option>
+                        <option value="Finance">Finance</option>
+                        <option value="Follow-up">Follow-up</option>
+                        <option value="Review">Review</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Rich Contenteditable Editor -->
+            <div
+                id="composeEditor"
+                contenteditable="true"
+                data-placeholder="Write your message here..."
+                class="p-4 min-h-[190px] max-h-[320px] overflow-y-auto text-sm text-slate-800 dark:text-slate-100 outline-none leading-relaxed select-text"
+            ></div>
+
+            <!-- Compose Footer Actions -->
+            <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <button id="composeSendBtn" onclick="app.queueSendComposedEmail()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-sm shadow-brand-600/25 flex items-center gap-1.5 transition-all">
+                        <i class="ph-bold ph-paper-plane-right text-sm"></i>
+                        <span>Send</span>
+                    </button>
+
+                    <button onclick="app.sendViaMailtoFromCompose()" class="p-2 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" title="Open in OS Mail App (mailto:)">
+                        <i class="ph ph-arrow-square-out text-lg"></i>
+                    </button>
+                </div>
+
+                <button onclick="app.discardDraft()" class="p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-400 hover:text-rose-600 transition-colors" title="Discard">
+                    <i class="ph ph-trash text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- KEYBOARD SHORTCUTS MODAL -->
+    <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.toggleShortcutsModal(false)">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl animate-slide-up" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-keyboard text-xl text-brand-600"></i>
+                    <h3 class="font-semibold text-base text-slate-900 dark:text-white">Keyboard Shortcuts</h3>
+                </div>
+                <button onclick="app.toggleShortcutsModal(false)" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+            <div class="py-4 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Compose new email</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">C</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Sync / Refresh mailbox</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">R</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Focus global search</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">/</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Archive active conversation</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">E</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Star / Unstar active conversation</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">S</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Toggle Work Tasks drawer</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">T</kbd></div>
+                <div class="flex items-center justify-between py-1"><span class="text-slate-600 dark:text-slate-300">Show shortcuts help</span><kbd class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-mono font-semibold">?</kbd></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================================= -->
+    <!-- OFFICIAL FIREBASE v10 MODULAR SDK + LIVE GMAIL REST API v1 ENGINE         -->
+    <!-- ========================================================================= -->
+    <script type="module">
+        import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js';
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js';
+        import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js';
+
+        // =========================================================================
+        // 1. PASTE YOUR FIREBASE CONSOLE CONFIG HERE BEFORE PUSHING TO GITHUB
+        //    (Or paste it anytime via the Gear icon inside the running web app!)
+        // =========================================================================
+        const FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "",
+            projectId: "",
+            storageBucket: "",
+            messagingSenderId: "",
+            appId: ""
+        };
+
+        const STORAGE_KEYS = {
+            FB_CONFIG: 'puremail_firebase_config',
+            DEMO_EMAILS: 'puremail_demo_emails_v2',
+            WORKSPACE: 'puremail_workspace_meta_v2',
+            THEME: 'puremail_theme_v1',
+            OAUTH_TOKEN: 'puremail_gmail_access_token',
+            OAUTH_USER: 'puremail_gmail_user'
+        };
+
+        const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
+
+        const WORK_LABELS = [
+            { name: 'Urgent', dot: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
+            { name: 'Project', dot: 'bg-indigo-500', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30' },
+            { name: 'Finance', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
+            { name: 'Follow-up', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30' },
+            { name: 'Review', dot: 'bg-purple-500', badge: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30' }
+        ];
+
+        const FOLDERS = [
+            { id: 'inbox', name: 'Inbox', icon: 'ph-tray', gmailQuery: 'in:inbox' },
+            { id: 'starred', name: 'Starred', icon: 'ph-star', gmailQuery: 'is:starred' },
+            { id: 'snoozed', name: 'Snoozed', icon: 'ph-clock', gmailQuery: null },
+            { id: 'sent', name: 'Sent', icon: 'ph-paper-plane-tilt', gmailQuery: 'in:sent' },
+            { id: 'drafts', name: 'Drafts', icon: 'ph-file-dashed', gmailQuery: 'in:draft' },
+            { id: 'archive', name: 'Archive', icon: 'ph-archive', gmailQuery: '-in:inbox -in:trash -in:spam' },
+            { id: 'trash', name: 'Trash', icon: 'ph-trash', gmailQuery: 'in:trash' }
+        ];
+
+        // Smart Parser: Accepts strict JSON OR raw JS `const firebaseConfig = { apiKey: "...", ... };`
+        function parseFirebaseConfigInput(rawText) {
+            if (!rawText || !rawText.trim()) return null;
+            try {
+                return JSON.parse(rawText);
+            } catch (_) {
+                const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+                const extracted = {};
+                keys.forEach(k => {
+                    const regex = new RegExp(`${k}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`);
+                    const match = rawText.match(regex);
+                    if (match && match[1]) extracted[k] = match[1].trim();
+                });
+                if (extracted.apiKey && extracted.authDomain && extracted.projectId) {
+                    return extracted;
+                }
+                return null;
+            }
+        }
+
+        // UTF-8 Safe Base64URL Decoder & Encoder for Gmail MIME Payloads
+        function decodeBase64UrlUTF8(base64UrlStr) {
+            if (!base64UrlStr) return '';
+            try {
+                const base64 = base64UrlStr.replace(/-/g, '+').replace(/_/g, '/');
+                const padLen = (4 - (base64.length % 4)) % 4;
+                const padded = base64 + '='.repeat(padLen);
+                const binary = atob(padded);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                return new TextDecoder('utf-8').decode(bytes);
+            } catch (e) {
+                console.warn('Base64URL decode warning:', e);
+                return '';
+            }
+        }
+
+        function encodeBase64UrlUTF8(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function encodeMimeHeaderUTF8(text) {
+            if (!text) return '';
+            if (/^[\x00-\x7F]*$/.test(text)) return text;
+            const bytes = new TextEncoder().encode(text);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return `=?UTF-8?B?${btoa(binary)}?=`;
+        }
+
+        // Recursive Gmail MIME Parser (Extracts HTML, Plain Text, and Attachment Metadata)
+        function parseGmailMimePayload(payload) {
+            let htmlBody = '';
+            let textBody = '';
+            const attachments = [];
+
+            function walk(part) {
+                if (!part) return;
+                const mimeType = part.mimeType || '';
+                const filename = part.filename || '';
+
+                if (filename && part.body && (part.body.attachmentId || part.body.size > 0)) {
+                    const sizeKB = Math.max(1, Math.round((part.body.size || 0) / 1024));
+                    attachments.push({
+                        name: filename,
+                        size: sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`,
+                        mimeType,
+                        attachmentId: part.body.attachmentId || null
+                    });
+                }
+
+                if (mimeType === 'text/html' && part.body?.data && !htmlBody) {
+                    htmlBody = decodeBase64UrlUTF8(part.body.data);
+                } else if (mimeType === 'text/plain' && part.body?.data && !textBody) {
+                    textBody = decodeBase64UrlUTF8(part.body.data);
+                }
+
+                if (Array.isArray(part.parts)) {
+                    part.parts.forEach(walk);
+                }
+            }
+
+            walk(payload);
+
+            // Sanitize scripts/styles from external HTML emails
+            let finalHtml = htmlBody;
+            if (finalHtml) {
+                finalHtml = finalHtml
+                    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+                    .replace(/\son\w+="[^"]*"/gi, '');
+            } else if (textBody) {
+                const div = document.createElement('div');
+                div.textContent = textBody;
+                finalHtml = `<div class="whitespace-pre-wrap">${div.innerHTML}</div>`;
+            } else {
+                finalHtml = '<p class="text-slate-400 italic">(No message body)</p>';
+            }
+
+            return { bodyHtml: finalHtml, attachments };
+        }
+
+        function parseAddressHeader(rawFrom) {
+            if (!rawFrom) return { name: 'Unknown', email: '' };
+            const match = rawFrom.match(/^(.*?)\s*<([^>]+)>$/);
+            if (match) {
+                const cleanName = match[1].replace(/^["']|["']$/g, '').trim();
+                return { name: cleanName || match[2], email: match[2].trim() };
+            }
+            return { name: rawFrom.trim(), email: rawFrom.trim() };
+        }
+
+        function formatFriendlyDate(internalDateMs) {
+            const d = new Date(Number(internalDateMs) || Date.now());
+            const now = new Date();
+            const isToday = d.toDateString() === now.toDateString();
+            if (isToday) {
+                return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            }
+            return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        }
+
+        // Demo Fallback Data so workspace works out-of-the-box before login
+        function getInitialDemoEmails() {
+            return [
+                {
+                    id: 'demo_101',
+                    folder: 'inbox',
+                    unread: true,
+                    starred: true,
+                    subject: 'Welcome to PureMail Live Edition — GitHub + Firebase Ready!',
+                    timestamp: 'Just now',
+                    attachments: [],
+                    messages: [
+                        {
+                            id: 'dm_1',
+                            senderName: 'PureMail Setup Guide',
+                            senderEmail: 'setup@puremail.work',
+                            avatarBg: 'bg-brand-600',
+                            to: 'you@gmail.com',
+                            timestamp: 'Today',
+                            messageIdHeader: '<demo1@puremail.work>',
+                            body: `<p>Your PureMail web application is now equipped with <strong>Firebase Authentication</strong>, the <strong>Live Gmail REST API v1</strong>, and <strong>Cloud Firestore</strong>!</p>
+                            <ol class="list-decimal pl-5 mt-2 space-y-1">
+                                <li>Click the <strong>Gear icon (⚙️)</strong> in the top header to paste your Firebase Web Config (or paste it into <code>FIREBASE_CONFIG</code> inside <code>index.html</code>).</li>
+                                <li>Push <code>index.html</code> to <strong>GitHub Pages</strong> or <strong>Firebase Hosting</strong>, and add your hosted domain to <em>Firebase Console → Authentication → Settings → Authorized domains</em>.</li>
+                                <li>Enable the <strong>Gmail API</strong> in Google Cloud Console and click <strong>Sign in with Google</strong> in the top-right corner!</li>
+                            </ol>`
+                        }
+                    ]
+                },
+                {
+                    id: 'demo_102',
+                    folder: 'inbox',
+                    unread: true,
+                    starred: false,
+                    subject: 'Q4 Product Launch Readiness & Go-Live Checklist',
+                    timestamp: '10:24 AM',
+                    attachments: [{ name: 'Q4_Launch_Runbook.pdf', size: '1.2 MB' }],
+                    messages: [
+                        {
+                            id: 'dm_2',
+                            senderName: 'Sarah Chen',
+                            senderEmail: 'sarah.chen@purework.io',
+                            avatarBg: 'bg-indigo-600',
+                            to: 'team@purework.io',
+                            timestamp: 'Today, 10:24 AM',
+                            messageIdHeader: '<demo2@puremail.work>',
+                            body: `<p>Hi team, backend load tests passed at 3x peak traffic overnight. Please confirm final UI bundle sign-off before 2:00 PM today so we can send the executive go-live notice.</p>`
+                        }
+                    ]
+                },
+                {
+                    id: 'demo_103',
+                    folder: 'inbox',
+                    unread: false,
+                    starred: false,
+                    subject: 'Invoice #INV-2026-089 — Cloud Infrastructure Approval',
+                    timestamp: 'Yesterday',
+                    attachments: [],
+                    messages: [
+                        {
+                            id: 'dm_3',
+                            senderName: 'Priya Nair (Finance)',
+                            senderEmail: 'priya.nair@purework.io',
+                            avatarBg: 'bg-emerald-600',
+                            to: 'you@purework.io',
+                            timestamp: 'Yesterday, 4:15 PM',
+                            messageIdHeader: '<demo3@puremail.work>',
+                            body: `<p>Please reply with <strong>"Approved"</strong> on monthly CloudScale invoice #INV-2026-089 ($4,820.00) so we can include it in Friday's wire run.</p>`
+                        }
+                    ]
+                }
+            ];
+        }
+
+        // =========================================================================
+        // MAIN APPLICATION CONTROLLER
+        // =========================================================================
+        const app = {
+            mode: 'demo', // 'demo' | 'live'
+            firebaseApp: null,
+            auth: null,
+            db: null,
+            currentUser: null,
+            accessToken: null,
+
+            emails: [],
+            demoEmails: [],
+            // Hybrid Workspace Metadata (Tasks, Custom Thread Labels, Snoozed Threads)
+            workspaceMeta: {
+                tasks: [
+                    { id: 'tsk_demo_1', title: 'Configure Firebase & enable Gmail API for live login', due: new Date().toISOString().split('T')[0], done: false, emailId: 'demo_101' },
+                    { id: 'tsk_demo_2', title: 'Sign off on Q4 Product Launch Runbook', due: new Date().toISOString().split('T')[0], done: false, emailId: 'demo_102' }
+                ],
+                threadLabels: {
+                    'demo_101': ['Project'],
+                    'demo_102': ['Urgent', 'Project'],
+                    'demo_103': ['Finance', 'Review']
+                },
+                snoozedThreads: {}
+            },
+
+            currentFolder: 'inbox',
+            currentLabel: null,
+            tabFilter: 'all',
+            searchQuery: '',
+            activeEmailId: null,
+            selectedIds: new Set(),
+            replyMode: 'reply',
+            isLoadingMail: false,
+            composeState: {
+                minimized: false,
+                expanded: false
+            },
+
+            async init() {
+                this.initTheme();
+                this.loadLocalState();
+                this.bindGlobalEvents();
+
+                document.getElementById('setupCurrentHostname').textContent = window.location.hostname || 'local-preview-iframe';
+
+                // Initialize Firebase if hardcoded or saved in localStorage
+                const activeConfig = this.getEffectiveFirebaseConfig();
+                if (activeConfig) {
+                    this.initializeFirebaseServices(activeConfig);
+                } else {
+                    this.updateConfigIndicators(false);
+                }
+
+                // Restore live Gmail token from sessionStorage if still valid
+                const cachedToken = sessionStorage.getItem(STORAGE_KEYS.OAUTH_TOKEN);
+                const cachedUser = sessionStorage.getItem(STORAGE_KEYS.OAUTH_USER);
+                if (cachedToken && cachedUser && activeConfig) {
+                    try {
+                        this.accessToken = cachedToken;
+                        this.currentUser = JSON.parse(cachedUser);
+                        this.mode = 'live';
+                        this.updateAuthUI();
+                        await this.loadWorkspaceFromFirestore();
+                        await this.fetchLiveGmailThreads();
+                        return;
+                    } catch (e) {
+                        console.warn('Session restore fallback:', e);
+                    }
+                }
+
+                // Start in interactive Demo Mode until user signs in
+                this.emails = this.demoEmails;
+                this.updateAuthUI();
+                this.renderAll();
+                if (window.innerWidth >= 768 && this.emails.length > 0) {
+                    this.openEmail(this.emails[0].id, false);
+                }
+            },
+
+            getEffectiveFirebaseConfig() {
+                if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId) {
+                    return FIREBASE_CONFIG;
+                }
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+                    }
+                } catch (_) {}
+                return null;
+            },
+
+            initializeFirebaseServices(config) {
+                try {
+                    this.firebaseApp = getApps().length ? getApp() : initializeApp(config);
+                    this.auth = getAuth(this.firebaseApp);
+                    this.db = getFirestore(this.firebaseApp);
+                    this.updateConfigIndicators(true);
+
+                    onAuthStateChanged(this.auth, async (user) => {
+                        if (user) {
+                            this.currentUser = {
+                                uid: user.uid,
+                                displayName: user.displayName || user.email,
+                                email: user.email,
+                                photoURL: user.photoURL
+                            };
+                            this.updateAuthUI();
+                            await this.loadWorkspaceFromFirestore();
+                        }
+                    });
+                    return true;
+                } catch (err) {
+                    console.error('Firebase init error:', err);
+                    this.showDiagnostic(`Firebase configuration error: ${err.message}`, 'Open Setup', () => this.openFirebaseSetupModal());
+                    this.updateConfigIndicators(false);
+                    return false;
+                }
+            },
+
+            updateConfigIndicators(configured) {
+                const dot = document.getElementById('configStatusDot');
+                if (dot) {
+                    dot.className = configured
+                        ? 'w-2 h-2 rounded-full bg-emerald-500 absolute top-1.5 right-1.5'
+                        : 'w-2 h-2 rounded-full bg-amber-500 absolute top-1.5 right-1.5';
+                }
+            },
+
+            // =====================================================================
+            // GOOGLE SIGN-IN WITH LIVE GMAIL OAUTH SCOPES
+            // =====================================================================
+            async signInWithGoogle() {
+                const config = this.getEffectiveFirebaseConfig();
+                if (!config) {
+                    this.openFirebaseSetupModal();
+                    this.showToast('Please paste your Firebase Web Config first to enable Google Login.');
+                    return;
+                }
+
+                if (!this.auth) {
+                    const ok = this.initializeFirebaseServices(config);
+                    if (!ok) return;
+                }
+
+                try {
+                    const provider = new GoogleAuthProvider();
+                    provider.addScope('https://www.googleapis.com/auth/gmail.modify');
+                    provider.addScope('https://www.googleapis.com/auth/gmail.send');
+                    provider.setCustomParameters({ prompt: 'select_account' });
+
+                    const result = await signInWithPopup(this.auth, provider);
+                    const credential = GoogleAuthProvider.credentialFromResult(result);
+                    const token = credential?.accessToken;
+
+                    if (!token) {
+                        this.showDiagnostic('Signed in, but no Gmail OAuth access token was returned. Please try reconnecting.');
+                        return;
+                    }
+
+                    this.accessToken = token;
+                    this.currentUser = {
+                        uid: result.user.uid,
+                        displayName: result.user.displayName || result.user.email,
+                        email: result.user.email,
+                        photoURL: result.user.photoURL
+                    };
+
+                    sessionStorage.setItem(STORAGE_KEYS.OAUTH_TOKEN, token);
+                    sessionStorage.setItem(STORAGE_KEYS.OAUTH_USER, JSON.stringify(this.currentUser));
+
+                    document.getElementById('diagnosticBanner').classList.add('hidden');
+                    this.mode = 'live';
+                    this.activeEmailId = null;
+                    this.updateAuthUI();
+
+                    this.showToast(`Connected to ${this.currentUser.email}`);
+                    await this.loadWorkspaceFromFirestore();
+                    await this.fetchLiveGmailThreads();
+                } catch (err) {
+                    console.error('Google Sign-In Error:', err);
+                    const host = window.location.hostname || 'preview-sandbox';
+                    if (err.code === 'auth/unauthorized-domain') {
+                        this.showDiagnostic(
+                            `Unauthorized Domain ("${host}"): Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains. (Note: Sandboxed preview iframes cannot run Google OAuth — deploy index.html to GitHub Pages or Firebase Hosting!)`,
+                            'Setup Guide',
+                            () => this.openFirebaseSetupModal()
+                        );
+                    } else if (err.code === 'auth/popup-blocked') {
+                        this.showDiagnostic('Sign-in popup was blocked by your browser. Please allow popups for this site and try again.');
+                    } else if (err.code === 'auth/operation-not-allowed') {
+                        this.showDiagnostic('Google Sign-In provider is not enabled yet! Enable it in Firebase Console → Authentication → Sign-in method → Google.');
+                    } else {
+                        this.showDiagnostic(`Google Sign-In failed (${err.code || 'Error'}): ${err.message}`);
+                    }
+                }
+            },
+
+            async signOutGoogle() {
+                try {
+                    if (this.auth) await signOut(this.auth);
+                } catch (_) {}
+                sessionStorage.removeItem(STORAGE_KEYS.OAUTH_TOKEN);
+                sessionStorage.removeItem(STORAGE_KEYS.OAUTH_USER);
+                this.accessToken = null;
+                this.currentUser = null;
+                this.mode = 'demo';
+                this.emails = this.demoEmails;
+                this.activeEmailId = this.emails[0]?.id || null;
+                document.getElementById('userDropdownMenu').classList.add('hidden');
+                this.updateAuthUI();
+                this.renderAll();
+                this.showToast('Signed out — switched to Demo Workspace');
+            },
+
+            switchMode() {
+                document.getElementById('userDropdownMenu').classList.add('hidden');
+                if (this.mode === 'live') {
+                    this.mode = 'demo';
+                    this.emails = this.demoEmails;
+                    this.activeEmailId = this.emails[0]?.id || null;
+                    this.updateAuthUI();
+                    this.renderAll();
+                    this.showToast('Viewing Demo Workspace');
+                } else if (this.accessToken) {
+                    this.mode = 'live';
+                    this.updateAuthUI();
+                    this.fetchLiveGmailThreads();
+                } else {
+                    this.signInWithGoogle();
+                }
+            },
+
+            updateAuthUI() {
+                const badge = document.getElementById('modeStatusBadge');
+                const signInBtn = document.getElementById('googleSignInBtn');
+                const profileWrapper = document.getElementById('userProfileMenuWrapper');
+                const footerEmail = document.getElementById('sidebarFooterEmail');
+
+                if (this.mode === 'live' && this.currentUser) {
+                    badge.textContent = 'Live Gmail';
+                    badge.className = 'cursor-pointer text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30';
+
+                    signInBtn.classList.add('hidden');
+                    profileWrapper.classList.remove('hidden');
+
+                    document.getElementById('userMenuName').textContent = this.currentUser.displayName;
+                    document.getElementById('userMenuEmail').textContent = this.currentUser.email;
+                    footerEmail.textContent = this.currentUser.email;
+
+                    const img = document.getElementById('userAvatarImg');
+                    const fallback = document.getElementById('userAvatarFallback');
+                    if (this.currentUser.photoURL) {
+                        img.src = this.currentUser.photoURL;
+                        img.classList.remove('hidden');
+                        fallback.classList.add('hidden');
+                    } else {
+                        img.classList.add('hidden');
+                        fallback.classList.remove('hidden');
+                        fallback.textContent = (this.currentUser.displayName || 'U')[0].toUpperCase();
+                    }
+                } else {
+                    badge.textContent = 'Demo Mode';
+                    badge.className = 'cursor-pointer text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30';
+                    signInBtn.classList.remove('hidden');
+                    profileWrapper.classList.add('hidden');
+                    footerEmail.textContent = 'demo@purework.io';
+                }
+            },
+
+            showDiagnostic(message, actionLabel = 'Reconnect Gmail', actionFn = null) {
+                const banner = document.getElementById('diagnosticBanner');
+                const textEl = document.getElementById('diagnosticBannerText');
+                const btn = document.getElementById('diagnosticActionBtn');
+                textEl.textContent = message;
+                btn.textContent = actionLabel;
+                btn.onclick = actionFn || (() => this.signInWithGoogle());
+                banner.classList.remove('hidden');
+            },
+
+            // =====================================================================
+            // LIVE GMAIL REST API v1 CLIENT
+            // =====================================================================
+            async gmailFetch(endpoint, options = {}) {
+                if (!this.accessToken) throw new Error('No OAuth access token');
+                const res = await fetch(`${GMAIL_API_BASE}${endpoint}`, {
+                    ...options,
+                    headers: {
+                        'Authorization': `Bearer ${this.accessToken}`,
+                        'Content-Type': 'application/json',
+                        ...(options.headers || {})
+                    }
+                });
+
+                if (res.status === 401) {
+                    sessionStorage.removeItem(STORAGE_KEYS.OAUTH_TOKEN);
+                    this.showDiagnostic('Your 1-hour Google OAuth session expired. Click "Reconnect Gmail" to refresh access.');
+                    throw new Error('OAuth session expired (401)');
+                }
+
+                if (res.status === 403) {
+                    const errData = await res.json().catch(() => ({}));
+                    const reason = errData?.error?.message || 'Permission denied';
+                    this.showDiagnostic(
+                        `Gmail API 403 Forbidden (${reason}). Ensure "Gmail API" is enabled in Google Cloud Console AND your email is listed under OAuth Consent Screen → Test Users.`,
+                        'Setup Checklist',
+                        () => this.openFirebaseSetupModal()
+                    );
+                    throw new Error('Gmail API 403');
+                }
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`Gmail API error (${res.status}): ${errText}`);
+                }
+
+                return res.json();
+            },
+
+            async fetchLiveGmailThreads() {
+                if (this.mode !== 'live' || !this.accessToken) return;
+
+                this.setLoadingIndicator(true);
+                try {
+                    // Handle custom Snoozed folder via stored thread IDs
+                    if (this.currentFolder === 'snoozed' && !this.currentLabel && !this.searchQuery) {
+                        const snoozedIds = Object.keys(this.workspaceMeta.snoozedThreads || {});
+                        if (snoozedIds.length === 0) {
+                            this.emails = [];
+                            this.renderAll();
+                            this.setLoadingIndicator(false);
+                            return;
+                        }
+                        const hydrated = await Promise.all(
+                            snoozedIds.slice(0, 20).map(id => this.fetchSingleGmailThread(id).catch(() => null))
+                        );
+                        this.emails = hydrated.filter(Boolean);
+                        this.renderAll();
+                        this.setLoadingIndicator(false);
+                        return;
+                    }
+
+                    const folderObj = FOLDERS.find(f => f.id === this.currentFolder) || FOLDERS[0];
+                    let qParts = [];
+                    if (!this.currentLabel && folderObj.gmailQuery) {
+                        qParts.push(folderObj.gmailQuery);
+                    }
+                    if (this.searchQuery) {
+                        qParts.push(this.searchQuery);
+                    }
+                    const qParam = qParts.join(' ').trim();
+                    const queryUrl = `/threads?maxResults=25${qParam ? `&q=${encodeURIComponent(qParam)}` : ''}`;
+
+                    const listData = await this.gmailFetch(queryUrl);
+                    const rawThreads = listData.threads || [];
+
+                    if (rawThreads.length === 0) {
+                        this.emails = [];
+                        this.renderAll();
+                        this.setLoadingIndicator(false);
+                        return;
+                    }
+
+                    // Hydrate full thread details concurrently
+                    const detailedThreads = await Promise.all(
+                        rawThreads.map(t => this.fetchSingleGmailThread(t.id).catch(() => null))
+                    );
+
+                    this.emails = detailedThreads.filter(Boolean);
+
+                    if (window.innerWidth >= 768 && this.emails.length > 0 && !this.emails.some(e => e.id === this.activeEmailId)) {
+                        this.activeEmailId = this.emails[0].id;
+                    }
+
+                    this.renderAll();
+                } catch (err) {
+                    console.error('Failed fetching Gmail threads:', err);
+                } finally {
+                    this.setLoadingIndicator(false);
+                }
+            },
+
+            async fetchSingleGmailThread(threadId) {
+                const tData = await this.gmailFetch(`/threads/${threadId}?format=full`);
+                const msgs = tData.messages || [];
+                if (msgs.length === 0) return null;
+
+                const lastRaw = msgs[msgs.length - 1];
+                const allLabelIds = new Set();
+                msgs.forEach(m => (m.labelIds || []).forEach(l => allLabelIds.add(l)));
+
+                const getHeader = (headers, name) => {
+                    const found = (headers || []).find(h => h.name.toLowerCase() === name.toLowerCase());
+                    return found ? found.value : '';
+                };
+
+                const firstHeaders = msgs[0].payload?.headers || [];
+                const subject = getHeader(firstHeaders, 'Subject') || '(No Subject)';
+
+                let threadAttachments = [];
+                const parsedMessages = msgs.map((m, idx) => {
+                    const hdrs = m.payload?.headers || [];
+                    const fromParsed = parseAddressHeader(getHeader(hdrs, 'From'));
+                    const toHeader = getHeader(hdrs, 'To');
+                    const msgIdHeader = getHeader(hdrs, 'Message-ID') || getHeader(hdrs, 'Message-Id');
+                    const refsHeader = getHeader(hdrs, 'References');
+                    const { bodyHtml, attachments } = parseGmailMimePayload(m.payload);
+                    if (attachments.length > 0) {
+                        threadAttachments = [...threadAttachments, ...attachments];
+                    }
+
+                    const colors = ['bg-indigo-600', 'bg-emerald-600', 'bg-sky-600', 'bg-purple-600', 'bg-amber-600', 'bg-rose-600'];
+                    const colorIdx = (fromParsed.name.charCodeAt(0) || idx) % colors.length;
+
+                    return {
+                        id: m.id,
+                        senderName: fromParsed.name,
+                        senderEmail: fromParsed.email,
+                        avatarBg: colors[colorIdx],
+                        to: toHeader,
+                        timestamp: formatFriendlyDate(m.internalDate),
+                        messageIdHeader: msgIdHeader,
+                        referencesHeader: refsHeader,
+                        body: bodyHtml,
+                        isHtmlEmail: true
+                    };
+                });
+
+                let derivedFolder = 'archive';
+                if (allLabelIds.has('TRASH')) derivedFolder = 'trash';
+                else if (allLabelIds.has('DRAFT')) derivedFolder = 'drafts';
+                else if (allLabelIds.has('INBOX')) derivedFolder = 'inbox';
+                else if (allLabelIds.has('SENT')) derivedFolder = 'sent';
+
+                return {
+                    id: tData.id,
+                    folder: this.workspaceMeta.snoozedThreads[tData.id] ? 'snoozed' : derivedFolder,
+                    unread: allLabelIds.has('UNREAD'),
+                    starred: allLabelIds.has('STARRED'),
+                    subject,
+                    timestamp: formatFriendlyDate(lastRaw.internalDate),
+                    attachments: threadAttachments,
+                    messages: parsedMessages
+                };
+            },
+
+            setLoadingIndicator(loading) {
+                this.isLoadingMail = loading;
+                document.getElementById('listLoadingBar').classList.toggle('hidden', !loading);
+                const icon = document.getElementById('syncMailIcon');
+                if (icon) icon.classList.toggle('animate-spin', loading);
+            },
+
+            async refreshCurrentMailbox() {
+                if (this.mode === 'live') {
+                    await this.fetchLiveGmailThreads();
+                    this.showToast('Mailbox synced with Gmail');
+                } else {
+                    this.renderAll();
+                    this.showToast('Demo workspace refreshed');
+                }
+            },
+
+            executeSearch(event) {
+                if (event) event.preventDefault();
+                this.searchQuery = document.getElementById('searchInput').value.trim();
+                if (this.mode === 'live') {
+                    this.fetchLiveGmailThreads();
+                } else {
+                    this.renderEmailList();
+                }
+            },
+
+            // =====================================================================
+            // CLOUD FIRESTORE + LOCALSTORAGE WORKSPACE METADATA SYNC
+            // =====================================================================
+            loadLocalState() {
+                try {
+                    const savedDemo = localStorage.getItem(STORAGE_KEYS.DEMO_EMAILS);
+                    this.demoEmails = savedDemo ? JSON.parse(savedDemo) : getInitialDemoEmails();
+
+                    const savedMeta = localStorage.getItem(STORAGE_KEYS.WORKSPACE);
+                    if (savedMeta) {
+                        const parsed = JSON.parse(savedMeta);
+                        this.workspaceMeta = {
+                            tasks: parsed.tasks || [],
+                            threadLabels: parsed.threadLabels || {},
+                            snoozedThreads: parsed.snoozedThreads || {}
+                        };
+                    }
+                } catch (_) {
+                    this.demoEmails = getInitialDemoEmails();
+                }
+            },
+
+            async saveWorkspaceState() {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.WORKSPACE, JSON.stringify(this.workspaceMeta));
+                    if (this.mode === 'demo') {
+                        localStorage.setItem(STORAGE_KEYS.DEMO_EMAILS, JSON.stringify(this.demoEmails));
+                    }
+                } catch (_) {}
+
+                // Sync to Cloud Firestore when authenticated
+                if (this.db && this.currentUser?.uid) {
+                    try {
+                        const ref = doc(this.db, 'users', this.currentUser.uid, 'puremail', 'workspace');
+                        await setDoc(ref, {
+                            tasks: this.workspaceMeta.tasks,
+                            threadLabels: this.workspaceMeta.threadLabels,
+                            snoozedThreads: this.workspaceMeta.snoozedThreads,
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                        document.getElementById('tasksSyncSubtitle').textContent = 'Synced to Cloud Firestore';
+                    } catch (err) {
+                        console.warn('Firestore sync skipped (check Firestore rules/enabled):', err.message);
+                        document.getElementById('tasksSyncSubtitle').textContent = 'Saved locally (Enable Firestore for cloud sync)';
+                    }
+                }
+            },
+
+            async loadWorkspaceFromFirestore() {
+                if (!this.db || !this.currentUser?.uid) return;
+                try {
+                    const ref = doc(this.db, 'users', this.currentUser.uid, 'puremail', 'workspace');
+                    const snap = await getDoc(ref);
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        this.workspaceMeta = {
+                            tasks: data.tasks || this.workspaceMeta.tasks,
+                            threadLabels: data.threadLabels || {},
+                            snoozedThreads: data.snoozedThreads || {}
+                        };
+                        localStorage.setItem(STORAGE_KEYS.WORKSPACE, JSON.stringify(this.workspaceMeta));
+                        document.getElementById('tasksSyncSubtitle').textContent = 'Synced with Cloud Firestore';
+                        this.renderAll();
+                    }
+                } catch (err) {
+                    console.warn('Firestore read fallback to localStorage:', err.message);
+                }
+            },
+
+            getLabelsForThread(threadId) {
+                return this.workspaceMeta.threadLabels[threadId] || [];
+            },
+
+            getSnoozeForThread(threadId) {
+                return this.workspaceMeta.snoozedThreads[threadId] || null;
+            },
+
+            // =====================================================================
+            // LIVE GMAIL MUTATIONS (READ/UNREAD, STAR, ARCHIVE, TRASH, SEND MIME)
+            // =====================================================================
+            async toggleStar(emailId) {
+                const em = this.emails.find(e => e.id === emailId);
+                if (!em) return;
+                em.starred = !em.starred;
+                this.renderAll();
+
+                if (this.mode === 'live') {
+                    try {
+                        await this.gmailFetch(`/threads/${emailId}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify(em.starred ? { addLabelIds: ['STARRED'] } : { removeLabelIds: ['STARRED'] })
+                        });
+                    } catch (e) {
+                        em.starred = !em.starred;
+                        this.renderAll();
+                    }
+                } else {
+                    this.saveWorkspaceState();
+                }
+            },
+
+            async quickToggleRead(emailId, explicitRead = null) {
+                const em = this.emails.find(e => e.id === emailId);
+                if (!em) return;
+                const nextUnread = explicitRead !== null ? !explicitRead : !em.unread;
+                em.unread = nextUnread;
+                this.renderAll();
+
+                if (this.mode === 'live') {
+                    try {
+                        await this.gmailFetch(`/threads/${emailId}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify(nextUnread ? { addLabelIds: ['UNREAD'] } : { removeLabelIds: ['UNREAD'] })
+                        });
+                    } catch (_) {}
+                } else {
+                    this.saveWorkspaceState();
+                }
+            },
+
+            toggleActiveUnread() {
+                if (this.activeEmailId) {
+                    this.quickToggleRead(this.activeEmailId, false);
+                    this.showToast('Marked conversation as unread');
+                }
+            },
+
+            async quickArchive(emailId) {
+                const em = this.emails.find(e => e.id === emailId);
+                if (!em) return;
+                const prevFolder = em.folder;
+                em.folder = 'archive';
+                delete this.workspaceMeta.snoozedThreads[emailId];
+
+                if (this.mode === 'live') {
+                    if (this.currentFolder === 'inbox') {
+                        this.emails = this.emails.filter(e => e.id !== emailId);
+                    }
+                    this.renderAll();
+                    try {
+                        await this.gmailFetch(`/threads/${emailId}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ removeLabelIds: ['INBOX'] })
+                        });
+                        this.showToast('Archived in Gmail');
+                    } catch (_) {}
+                } else {
+                    this.saveWorkspaceState();
+                    this.renderAll();
+                    this.showToast('Conversation archived', () => {
+                        em.folder = prevFolder;
+                        this.saveWorkspaceState();
+                        this.renderAll();
+                    });
+                }
+            },
+
+            archiveActiveEmail() {
+                if (this.activeEmailId) this.quickArchive(this.activeEmailId);
+            },
+
+            async quickDelete(emailId) {
+                const em = this.emails.find(e => e.id === emailId);
+                if (!em) return;
+
+                if (this.mode === 'live') {
+                    this.emails = this.emails.filter(e => e.id !== emailId);
+                    if (this.activeEmailId === emailId) this.activeEmailId = null;
+                    this.renderAll();
+                    try {
+                        await this.gmailFetch(`/threads/${emailId}/trash`, { method: 'POST' });
+                        this.showToast('Moved thread to Gmail Trash');
+                    } catch (_) {}
+                } else {
+                    em.folder = 'trash';
+                    if (this.activeEmailId === emailId) this.activeEmailId = null;
+                    this.saveWorkspaceState();
+                    this.renderAll();
+                    this.showToast('Moved to Trash');
+                }
+            },
+
+            deleteActiveEmail() {
+                if (this.activeEmailId) this.quickDelete(this.activeEmailId);
+            },
+
+            async snoozeActiveEmail(untilText) {
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+                if (!em) return;
+                this.workspaceMeta.snoozedThreads[em.id] = untilText;
+                em.folder = 'snoozed';
+                document.getElementById('snoozeMenu').classList.add('hidden');
+
+                if (this.mode === 'live') {
+                    await this.gmailFetch(`/threads/${em.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ removeLabelIds: ['INBOX'] })
+                    }).catch(() => {});
+                    if (this.currentFolder === 'inbox') {
+                        this.emails = this.emails.filter(e => e.id !== em.id);
+                    }
+                }
+
+                await this.saveWorkspaceState();
+                this.renderAll();
+                this.showToast(`Snoozed until ${untilText}`);
+            },
+
+            async toggleEmailLabel(emailId, labelName) {
+                const current = this.workspaceMeta.threadLabels[emailId] || [];
+                if (current.includes(labelName)) {
+                    this.workspaceMeta.threadLabels[emailId] = current.filter(l => l !== labelName);
+                } else {
+                    this.workspaceMeta.threadLabels[emailId] = [...current, labelName];
+                }
+                await this.saveWorkspaceState();
+                this.renderAll();
+            },
+
+            // Build RFC 2822 Raw MIME & Dispatch via Gmail REST API
+            async sendRawGmailMessage({ to, cc = '', bcc = '', subject = '', htmlBody = '', threadId = null, inReplyTo = '', references = '' }) {
+                const headers = [
+                    `To: ${to}`,
+                    cc ? `Cc: ${cc}` : null,
+                    bcc ? `Bcc: ${bcc}` : null,
+                    `Subject: ${encodeMimeHeaderUTF8(subject)}`,
+                    inReplyTo ? `In-Reply-To: ${inReplyTo}` : null,
+                    references ? `References: ${references}` : null,
+                    'MIME-Version: 1.0',
+                    'Content-Type: text/html; charset="UTF-8"'
+                ].filter(Boolean).join('\r\n');
+
+                const rfc2822 = `${headers}\r\n\r\n${htmlBody}`;
+                const raw = encodeBase64UrlUTF8(rfc2822);
+
+                const payload = { raw };
+                if (threadId) payload.threadId = threadId;
+
+                return this.gmailFetch('/messages/send', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+            },
+
+            queueSendComposedEmail() {
+                const to = document.getElementById('composeTo').value.trim();
+                const cc = document.getElementById('composeCc').value.trim();
+                const bcc = document.getElementById('composeBcc').value.trim();
+                const subject = document.getElementById('composeSubject').value.trim() || '(No Subject)';
+                const htmlBody = document.getElementById('composeEditor').innerHTML.trim() || '<p></p>';
+                const selectedLabel = document.getElementById('composeLabelSelect').value;
+
+                if (!to) {
+                    this.showToast('Please enter at least one recipient in "To"');
+                    document.getElementById('composeTo').focus();
+                    return;
+                }
+
+                document.getElementById('composeModal').classList.add('hidden');
+
+                let cancelled = false;
+                this.showToast(`Sending to ${to} in 4s...`, () => {
+                    cancelled = true;
+                    this.openCompose({ to, cc, bcc, subject, body: htmlBody, label: selectedLabel });
+                    this.showToast('Send cancelled — restored to editor');
+                });
+
+                setTimeout(async () => {
+                    if (cancelled) return;
+
+                    if (this.mode === 'live' && this.accessToken) {
+                        try {
+                            const sentRes = await this.sendRawGmailMessage({ to, cc, bcc, subject, htmlBody });
+                            if (selectedLabel && sentRes?.threadId) {
+                                this.workspaceMeta.threadLabels[sentRes.threadId] = [selectedLabel];
+                                await this.saveWorkspaceState();
+                            }
+                            this.showToast(`Sent live email to ${to}!`);
+                            if (this.currentFolder === 'sent' || this.currentFolder === 'inbox') {
+                                this.fetchLiveGmailThreads();
+                            }
+                        } catch (err) {
+                            this.showToast(`Failed sending email: ${err.message}`);
+                            this.openCompose({ to, cc, bcc, subject, body: htmlBody, label: selectedLabel });
+                        }
+                    } else {
+                        const newId = 'demo_' + Date.now();
+                        this.demoEmails.unshift({
+                            id: newId,
+                            folder: 'sent',
+                            unread: false,
+                            starred: false,
+                            subject,
+                            timestamp: 'Just now',
+                            attachments: [],
+                            messages: [{
+                                id: 'dm_' + Date.now(),
+                                senderName: 'You (Demo)',
+                                senderEmail: 'demo@purework.io',
+                                avatarBg: 'bg-emerald-600',
+                                to,
+                                timestamp: 'Just now',
+                                body: htmlBody
+                            }]
+                        });
+                        if (selectedLabel) this.workspaceMeta.threadLabels[newId] = [selectedLabel];
+                        await this.saveWorkspaceState();
+                        this.renderAll();
+                        this.showToast(`Demo message saved to Sent (${to})`);
+                    }
+                }, 3800);
+            },
+
+            async sendInlineReply() {
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+                if (!em) return;
+
+                const bodyText = document.getElementById('inlineReplyInput').value.trim();
+                if (!bodyText) {
+                    this.showToast('Please write a reply message first.');
+                    return;
+                }
+
+                const htmlBody = `<p>${this.escapeHtml(bodyText).replace(/\n/g, '<br>')}</p>`;
+                const lastMsg = em.messages[em.messages.length - 1];
+                const btn = document.getElementById('sendInlineReplyBtn');
+
+                let recipient = lastMsg.senderEmail;
+                let replySubject = em.subject.startsWith('Re:') ? em.subject : `Re: ${em.subject}`;
+                let threadIdToUse = em.id;
+
+                if (this.replyMode === 'forward') {
+                    recipient = document.getElementById('forwardToInput').value.trim();
+                    if (!recipient) {
+                        this.showToast('Please enter a Forward recipient email.');
+                        return;
+                    }
+                    replySubject = `Fwd: ${em.subject}`;
+                    threadIdToUse = null;
+                }
+
+                if (this.mode === 'live' && this.accessToken) {
+                    btn.disabled = true;
+                    btn.innerHTML = `<i class="ph ph-spinner animate-spin"></i><span>Sending...</span>`;
+                    try {
+                        const refs = [lastMsg.referencesHeader, lastMsg.messageIdHeader].filter(Boolean).join(' ');
+                        await this.sendRawGmailMessage({
+                            to: recipient,
+                            subject: replySubject,
+                            htmlBody,
+                            threadId: threadIdToUse,
+                            inReplyTo: threadIdToUse ? (lastMsg.messageIdHeader || '') : '',
+                            references: threadIdToUse ? refs : ''
+                        });
+                        document.getElementById('inlineReplyInput').value = '';
+                        document.getElementById('forwardToInput').value = '';
+                        this.showToast('Reply sent via Gmail!');
+                        if (threadIdToUse) {
+                            const updated = await this.fetchSingleGmailThread(em.id);
+                            if (updated) {
+                                const idx = this.emails.findIndex(x => x.id === em.id);
+                                if (idx >= 0) this.emails[idx] = updated;
+                                this.renderAll();
+                            }
+                        }
+                    } catch (err) {
+                        this.showToast(`Reply failed: ${err.message}`);
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = `<i class="ph-bold ph-paper-plane-right"></i><span>Send Reply</span>`;
+                    }
+                } else {
+                    em.messages.push({
+                        id: 'dm_' + Date.now(),
+                        senderName: 'You',
+                        senderEmail: 'demo@purework.io',
+                        avatarBg: 'bg-emerald-600',
+                        to: recipient,
+                        timestamp: 'Just now',
+                        body: htmlBody
+                    });
+                    document.getElementById('inlineReplyInput').value = '';
+                    await this.saveWorkspaceState();
+                    this.renderAll();
+                    this.showToast('Reply added to thread');
+                }
+            },
+
+            // =====================================================================
+            // FIREBASE SETUP MODAL ACTIONS
+            // =====================================================================
+            openFirebaseSetupModal() {
+                const modal = document.getElementById('firebaseSetupModal');
+                const textarea = document.getElementById('firebaseConfigTextarea');
+                const current = this.getEffectiveFirebaseConfig();
+                if (current) {
+                    textarea.value = JSON.stringify(current, null, 2);
+                }
+                document.getElementById('firebaseConfigFeedback').classList.add('hidden');
+                modal.classList.remove('hidden');
+            },
+
+            closeFirebaseSetupModal() {
+                document.getElementById('firebaseSetupModal').classList.add('hidden');
+            },
+
+            saveFirebaseConfigFromModal(triggerSignIn = false) {
+                const raw = document.getElementById('firebaseConfigTextarea').value;
+                const feedback = document.getElementById('firebaseConfigFeedback');
+                const parsed = parseFirebaseConfigInput(raw);
+
+                if (!parsed || !parsed.apiKey || !parsed.authDomain || !parsed.projectId) {
+                    feedback.textContent = 'Could not find apiKey, authDomain, and projectId. Paste the full firebaseConfig snippet from Firebase Console.';
+                    feedback.className = 'text-xs mt-1.5 text-rose-600 font-medium block';
+                    return;
+                }
+
+                localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify(parsed));
+                const ok = this.initializeFirebaseServices(parsed);
+                if (ok) {
+                    feedback.textContent = 'Firebase configuration saved!';
+                    feedback.className = 'text-xs mt-1.5 text-emerald-600 font-medium block';
+                    this.closeFirebaseSetupModal();
+                    this.showToast('Firebase configured! Ready for Google Sign-In.');
+                    if (triggerSignIn) {
+                        this.signInWithGoogle();
+                    }
+                }
+            },
+
+            clearSavedFirebaseConfig() {
+                localStorage.removeItem(STORAGE_KEYS.FB_CONFIG);
+                document.getElementById('firebaseConfigTextarea').value = '';
+                this.updateConfigIndicators(Boolean(FIREBASE_CONFIG.apiKey));
+                this.showToast('Cleared saved browser Firebase config');
+            },
+
+            // =====================================================================
+            // FILTERING & UI RENDERING
+            // =====================================================================
+            getFilteredEmails() {
+                return this.emails.filter(em => {
+                    const labels = this.getLabelsForThread(em.id);
+
+                    if (this.mode === 'demo') {
+                        if (this.currentLabel) {
+                            if (em.folder === 'trash' || !labels.includes(this.currentLabel)) return false;
+                        } else if (this.currentFolder === 'starred') {
+                            if (!em.starred || em.folder === 'trash') return false;
+                        } else if (em.folder !== this.currentFolder) {
+                            return false;
+                        }
+                    } else {
+                        // In live mode, folder query was fetched via Gmail API; apply local work label filter if active
+                        if (this.currentLabel && !labels.includes(this.currentLabel)) return false;
+                    }
+
+                    if (this.tabFilter === 'unread' && !em.unread) return false;
+                    if (this.tabFilter === 'attachments' && (!em.attachments || em.attachments.length === 0)) return false;
+
+                    if (this.searchQuery && this.mode === 'demo') {
+                        const q = this.searchQuery.toLowerCase();
+                        const matchSub = em.subject.toLowerCase().includes(q);
+                        const matchMsg = em.messages.some(m =>
+                            m.senderName.toLowerCase().includes(q) ||
+                            m.senderEmail.toLowerCase().includes(q) ||
+                            m.body.toLowerCase().includes(q)
+                        );
+                        if (!matchSub && !matchMsg) return false;
+                    }
+
+                    return true;
+                });
+            },
+
+            renderAll() {
+                this.renderSidebar();
+                this.renderEmailList();
+                this.renderReadingPane();
+                this.renderTasks();
+            },
+
+            renderSidebar() {
+                const folderList = document.getElementById('folderNavList');
+                const unreadCount = this.emails.filter(e => e.unread && (this.mode === 'live' ? this.currentFolder === 'inbox' : e.folder === 'inbox')).length;
+                const snoozedCount = Object.keys(this.workspaceMeta.snoozedThreads || {}).length;
+
+                folderList.innerHTML = FOLDERS.map(f => {
+                    const isActive = !this.currentLabel && this.currentFolder === f.id;
+                    let badge = '';
+                    if (f.id === 'inbox' && unreadCount > 0) {
+                        badge = `<span class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-brand-600 text-white' : 'bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300'}">${unreadCount}</span>`;
+                    } else if (f.id === 'snoozed' && snoozedCount > 0) {
+                        badge = `<span class="ml-auto text-[11px] font-medium text-slate-400">${snoozedCount}</span>`;
+                    }
+
+                    return `
+                        <li>
+                            <button onclick="app.selectFolder('${f.id}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors ${isActive ? 'bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'}">
+                                <i class="ph ${isActive ? 'ph-fill' : ''} ${f.icon} text-base"></i>
+                                <span>${f.name}</span>
+                                ${badge}
+                            </button>
+                        </li>
+                    `;
+                }).join('');
+
+                const labelList = document.getElementById('labelNavList');
+                document.getElementById('clearLabelBtn').classList.toggle('hidden', !this.currentLabel);
+
+                labelList.innerHTML = WORK_LABELS.map(lbl => {
+                    const isActive = this.currentLabel === lbl.name;
+                    const count = Object.values(this.workspaceMeta.threadLabels).filter(arr => arr.includes(lbl.name)).length;
+                    return `
+                        <li>
+                            <button onclick="app.selectLabel('${lbl.name}')" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${isActive ? 'bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'}">
+                                <span class="w-2.5 h-2.5 rounded-full ${lbl.dot}"></span>
+                                <span>${lbl.name}</span>
+                                <span class="ml-auto text-[11px] text-slate-400">${count}</span>
+                            </button>
+                        </li>
+                    `;
+                }).join('');
+
+                // Inbox Clarity Progress
+                const totalVisible = this.emails.length;
+                const readVisible = this.emails.filter(e => !e.unread).length;
+                const pct = totalVisible === 0 ? 100 : Math.round((readVisible / totalVisible) * 100);
+                document.getElementById('inboxProgressText').textContent = `${pct}%`;
+                document.getElementById('inboxProgressBar').style.width = `${pct}%`;
+            },
+
+            renderEmailList() {
+                const listEl = document.getElementById('emailListContainer');
+                const filtered = this.getFilteredEmails();
+
+                document.getElementById('currentViewTitle').textContent = this.currentLabel ? `Label: ${this.currentLabel}` : this.currentFolder;
+                document.getElementById('currentViewCount').textContent = filtered.length;
+
+                const bulkBar = document.getElementById('bulkActionBar');
+                if (this.selectedIds.size > 0) {
+                    bulkBar.classList.remove('hidden');
+                    bulkBar.classList.add('flex');
+                    document.getElementById('selectedCountText').textContent = `${this.selectedIds.size} selected`;
+                } else {
+                    bulkBar.classList.add('hidden');
+                    bulkBar.classList.remove('flex');
+                    document.getElementById('selectAllCheckbox').checked = false;
+                }
+
+                if (filtered.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="py-16 px-6 text-center">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-400 mb-3">
+                                <i class="ph ${this.isLoadingMail ? 'ph-spinner animate-spin' : 'ph-sparkle'} text-2xl"></i>
+                            </div>
+                            <p class="text-sm font-medium text-slate-700 dark:text-slate-300">${this.isLoadingMail ? 'Fetching live threads from Gmail...' : 'No conversations in this view'}</p>
+                            <p class="text-xs text-slate-400 mt-1">${this.isLoadingMail ? 'Decrypting MIME payloads' : 'Everything is clear!'}</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = filtered.map(em => {
+                    const lastMsg = em.messages[em.messages.length - 1];
+                    const plainSnippet = lastMsg.body.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+                    const isSelected = this.selectedIds.has(em.id);
+                    const isActive = this.activeEmailId === em.id;
+                    const labels = this.getLabelsForThread(em.id);
+                    const snoozedUntil = this.getSnoozeForThread(em.id);
+
+                    const labelsHtml = labels.map(lName => {
+                        const meta = WORK_LABELS.find(w => w.name === lName);
+                        return meta ? `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded border ${meta.badge}">${lName}</span>` : '';
+                    }).join('');
+
+                    return `
+                        <div
+                            onclick="app.openEmail('${em.id}', true)"
+                            class="email-row group relative px-3.5 py-3 cursor-pointer transition-colors ${isActive ? 'bg-brand-50/80 dark:bg-brand-500/10 border-l-3 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${em.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}"
+                        >
+                            <div class="flex items-start gap-2.5">
+                                <div class="flex flex-col items-center gap-2 pt-0.5" onclick="event.stopPropagation()">
+                                    <input
+                                        type="checkbox"
+                                        ${isSelected ? 'checked' : ''}
+                                        onchange="app.toggleSelectEmail('${em.id}', this.checked)"
+                                        class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-brand-600 focus:ring-brand-500 cursor-pointer"
+                                    >
+                                    <button onclick="app.toggleStar('${em.id}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400 transition-colors">
+                                        <i class="${em.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
+                                    </button>
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            ${em.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
+                                            <span class="text-xs truncate ${em.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-700 dark:text-slate-300'}">
+                                                ${this.escapeHtml(lastMsg.senderName)}
+                                            </span>
+                                            ${em.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">${em.messages.length}</span>` : ''}
+                                        </div>
+                                        <span class="row-timestamp text-[11px] whitespace-nowrap ${em.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">
+                                            ${this.escapeHtml(em.timestamp)}
+                                        </span>
+                                    </div>
+
+                                    <div class="text-xs truncate mt-0.5 ${em.unread ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}">
+                                        ${this.escapeHtml(em.subject)}
+                                    </div>
+
+                                    <p class="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                                        ${this.escapeHtml(plainSnippet.slice(0, 140))}
+                                    </p>
+
+                                    <div class="flex flex-wrap items-center gap-1 mt-1.5">
+                                        ${labelsHtml}
+                                        ${snoozedUntil ? `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center gap-0.5"><i class="ph ph-clock"></i> ${this.escapeHtml(snoozedUntil)}</span>` : ''}
+                                        ${em.attachments && em.attachments.length > 0 ? `<span class="text-[10px] text-slate-400 flex items-center gap-0.5 ml-auto"><i class="ph ph-paperclip"></i> ${em.attachments.length}</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="quick-actions absolute top-2.5 right-3 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
+                                <button onclick="app.quickArchive('${em.id}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-300" title="Archive">
+                                    <i class="ph ph-archive text-xs"></i>
+                                </button>
+                                <button onclick="app.quickToggleRead('${em.id}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-300" title="Toggle Read">
+                                    <i class="ph ${em.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i>
+                                </button>
+                                <button onclick="app.quickDelete('${em.id}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-slate-500 hover:text-rose-600" title="Trash">
+                                    <i class="ph ph-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            async openEmail(emailId, showMobilePane = true) {
+                const em = this.emails.find(e => e.id === emailId);
+                if (!em) return;
+
+                this.activeEmailId = emailId;
+                if (em.unread) {
+                    this.quickToggleRead(emailId, true);
+                }
+
+                if (showMobilePane && window.innerWidth < 768) {
+                    document.getElementById('emailListPane').classList.add('hidden');
+                    const readingPane = document.getElementById('readingPane');
+                    readingPane.classList.remove('hidden');
+                    readingPane.classList.add('flex');
+                }
+
+                this.setReplyMode('reply');
+                this.renderAll();
+            },
+
+            closeMobileReadingPane() {
+                document.getElementById('emailListPane').classList.remove('hidden');
+                const readingPane = document.getElementById('readingPane');
+                readingPane.classList.add('hidden');
+                readingPane.classList.remove('flex');
+            },
+
+            renderReadingPane() {
+                const emptyState = document.getElementById('readingEmptyState');
+                const wrapper = document.getElementById('readingContentWrapper');
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+
+                if (!em) {
+                    emptyState.classList.remove('hidden');
+                    wrapper.classList.add('hidden');
+                    return;
+                }
+
+                emptyState.classList.add('hidden');
+                wrapper.classList.remove('hidden');
+
+                const labels = this.getLabelsForThread(em.id);
+                const snoozedUntil = this.getSnoozeForThread(em.id);
+
+                const labelsBadges = labels.map(lName => {
+                    const meta = WORK_LABELS.find(w => w.name === lName);
+                    if (!meta) return '';
+                    return `
+                        <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-lg border ${meta.badge}">
+                            ${lName}
+                            <button onclick="app.toggleEmailLabel('${em.id}', '${lName}')" class="hover:opacity-75"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        </span>
+                    `;
+                }).join('');
+
+                document.getElementById('threadHeader').innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
+                            ${this.escapeHtml(em.subject)}
+                        </h1>
+                        <button onclick="app.toggleStar('${em.id}')" class="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 shrink-0">
+                            <i class="${em.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star text-slate-400'} text-xl"></i>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${em.folder}</span>
+                        ${labelsBadges}
+                        ${snoozedUntil ? `<span class="text-xs px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center gap-1"><i class="ph ph-clock"></i> Snoozed until ${this.escapeHtml(snoozedUntil)}</span>` : ''}
+                    </div>
+                `;
+
+                document.getElementById('labelDropdownItems').innerHTML = WORK_LABELS.map(lbl => {
+                    const checked = labels.includes(lbl.name);
+                    return `
+                        <button onclick="app.toggleEmailLabel('${em.id}', '${lbl.name}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${lbl.dot}"></span>
+                                <span>${lbl.name}</span>
+                            </span>
+                            ${checked ? '<i class="ph-bold ph-check text-brand-600 dark:text-brand-400"></i>' : ''}
+                        </button>
+                    `;
+                }).join('');
+
+                const attachmentsSection = (em.attachments && em.attachments.length > 0) ? `
+                    <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                            Attachments (${em.attachments.length})
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            ${em.attachments.map(att => `
+                                <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-left">
+                                    <div class="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-500/20 text-brand-600 dark:text-brand-300 flex items-center justify-center">
+                                        <i class="ph-bold ph-paperclip text-base"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs font-medium text-slate-800 dark:text-slate-100">${this.escapeHtml(att.name)}</div>
+                                        <div class="text-[10px] text-slate-400">${this.escapeHtml(att.size)}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : '';
+
+                document.getElementById('threadMessagesList').innerHTML = em.messages.map((m, idx) => {
+                    const initials = (m.senderName || 'U').trim().split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+                    const isLast = idx === em.messages.length - 1;
+                    return `
+                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 rounded-full ${m.avatarBg || 'bg-brand-600'} text-white font-semibold text-xs flex items-center justify-center shrink-0">
+                                        ${this.escapeHtml(initials)}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="text-sm font-semibold text-slate-900 dark:text-white">${this.escapeHtml(m.senderName)}</span>
+                                            <span class="text-xs text-slate-400 truncate">&lt;${this.escapeHtml(m.senderEmail)}&gt;</span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 truncate">
+                                            to ${this.escapeHtml(m.to || 'me')}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-slate-400 whitespace-nowrap">${this.escapeHtml(m.timestamp)}</span>
+                            </div>
+
+                            <div class="gmail-html-body mt-4 text-sm text-slate-700 dark:text-slate-200">
+                                ${m.body}
+                            </div>
+
+                            ${isLast ? attachmentsSection : ''}
+                        </article>
+                    `;
+                }).join('');
+
+                const lastMsg = em.messages[em.messages.length - 1];
+                document.getElementById('replyRecipientHint').textContent =
+                    this.replyMode === 'forward' ? 'Forwarding message' : `Replying to ${lastMsg.senderEmail}`;
+            },
+
+            // =====================================================================
+            // NAVIGATION, BULK ACTIONS, TASKS & COMPOSE HELPERS
+            // =====================================================================
+            selectFolder(folderId) {
+                this.currentFolder = folderId;
+                this.currentLabel = null;
+                this.selectedIds.clear();
+                this.toggleMobileSidebar(false);
+                if (window.innerWidth < 768) this.closeMobileReadingPane();
+
+                if (this.mode === 'live') {
+                    this.fetchLiveGmailThreads();
+                } else {
+                    this.renderAll();
+                }
+            },
+
+            selectLabel(labelName) {
+                this.currentLabel = this.currentLabel === labelName ? null : labelName;
+                this.selectedIds.clear();
+                this.toggleMobileSidebar(false);
+                this.renderAll();
+            },
+
+            clearLabelFilter() {
+                this.currentLabel = null;
+                this.renderAll();
+            },
+
+            setTabFilter(tab) {
+                this.tabFilter = tab;
+                document.querySelectorAll('.tab-filter-btn').forEach(btn => {
+                    const active = btn.dataset.tab === tab;
+                    btn.className = active
+                        ? 'tab-filter-btn px-2.5 py-1 rounded-md font-medium transition-all bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                        : 'tab-filter-btn px-2.5 py-1 rounded-md font-medium transition-all text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+                });
+                this.renderEmailList();
+            },
+
+            toggleSelectEmail(emailId, checked) {
+                if (checked) this.selectedIds.add(emailId);
+                else this.selectedIds.delete(emailId);
+                this.renderEmailList();
+            },
+
+            toggleSelectAll(checked) {
+                const visible = this.getFilteredEmails();
+                if (checked) visible.forEach(e => this.selectedIds.add(e.id));
+                else this.selectedIds.clear();
+                this.renderEmailList();
+            },
+
+            async bulkMarkRead(markRead) {
+                const ids = Array.from(this.selectedIds);
+                this.selectedIds.clear();
+                await Promise.all(ids.map(id => this.quickToggleRead(id, markRead)));
+                this.showToast(markRead ? 'Marked selected as read' : 'Marked selected as unread');
+            },
+
+            async bulkArchive() {
+                const ids = Array.from(this.selectedIds);
+                this.selectedIds.clear();
+                await Promise.all(ids.map(id => this.quickArchive(id)));
+            },
+
+            async bulkDelete() {
+                const ids = Array.from(this.selectedIds);
+                this.selectedIds.clear();
+                await Promise.all(ids.map(id => this.quickDelete(id)));
+            },
+
+            // Tasks Drawer
+            toggleTasksDrawer(forceState) {
+                const drawer = document.getElementById('tasksDrawer');
+                const nextShow = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+                drawer.classList.toggle('hidden', !nextShow);
+                drawer.classList.toggle('flex', nextShow);
+            },
+
+            async pinActiveEmailToTasks() {
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+                if (!em) return;
+                if (this.workspaceMeta.tasks.some(t => t.emailId === em.id && !t.done)) {
+                    this.toggleTasksDrawer(true);
+                    this.showToast('Already pinned in Work Tasks');
+                    return;
+                }
+                this.workspaceMeta.tasks.unshift({
+                    id: 'tsk_' + Date.now(),
+                    title: `Follow up: ${em.subject}`,
+                    due: new Date().toISOString().split('T')[0],
+                    done: false,
+                    emailId: em.id
+                });
+                await this.saveWorkspaceState();
+                this.renderTasks();
+                this.toggleTasksDrawer(true);
+                this.showToast('Pinned email to Work Tasks');
+            },
+
+            async addManualTask(event) {
+                event.preventDefault();
+                const titleInput = document.getElementById('newTaskTitle');
+                const dueInput = document.getElementById('newTaskDue');
+                const title = titleInput.value.trim();
+                if (!title) return;
+
+                this.workspaceMeta.tasks.unshift({
+                    id: 'tsk_' + Date.now(),
+                    title,
+                    due: dueInput.value || new Date().toISOString().split('T')[0],
+                    done: false,
+                    emailId: null
+                });
+                titleInput.value = '';
+                await this.saveWorkspaceState();
+                this.renderTasks();
+            },
+
+            async toggleTaskDone(taskId) {
+                const t = this.workspaceMeta.tasks.find(x => x.id === taskId);
+                if (!t) return;
+                t.done = !t.done;
+                await this.saveWorkspaceState();
+                this.renderTasks();
+            },
+
+            async deleteTask(taskId) {
+                this.workspaceMeta.tasks = this.workspaceMeta.tasks.filter(x => x.id !== taskId);
+                await this.saveWorkspaceState();
+                this.renderTasks();
+            },
+
+            renderTasks() {
+                const list = document.getElementById('tasksListContainer');
+                const tasks = this.workspaceMeta.tasks || [];
+                document.getElementById('headerTaskCount').textContent = tasks.filter(t => !t.done).length;
+
+                if (tasks.length === 0) {
+                    list.innerHTML = `<div class="text-center py-10 px-4"><p class="text-xs text-slate-400">No tasks yet. Pin an email or add a work item above.</p></div>`;
+                    return;
+                }
+
+                const sorted = [...tasks].sort((a, b) => Number(a.done) - Number(b.done));
+                list.innerHTML = sorted.map(t => `
+                    <div class="group p-3 rounded-xl border transition-all ${t.done ? 'bg-slate-50/60 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800/60 opacity-65' : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 shadow-2xs'}">
+                        <div class="flex items-start gap-2.5">
+                            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTaskDone('${t.id}')" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs font-medium leading-snug ${t.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${this.escapeHtml(t.title)}</p>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    ${t.due ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center gap-1"><i class="ph ph-calendar-blank"></i> ${this.escapeHtml(t.due)}</span>` : ''}
+                                    ${t.emailId ? `<button onclick="app.jumpToLinkedThread('${t.emailId}')" class="text-[10px] text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5 font-medium"><i class="ph ph-envelope-simple"></i> Open Thread</button>` : ''}
+                                </div>
+                            </div>
+                            <button onclick="app.deleteTask('${t.id}')" class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-400 hover:text-rose-500 transition-opacity"><i class="ph ph-trash text-xs"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            },
+
+            async jumpToLinkedThread(threadId) {
+                const existing = this.emails.find(e => e.id === threadId);
+                if (existing) {
+                    this.openEmail(threadId, true);
+                } else if (this.mode === 'live' && this.accessToken) {
+                    try {
+                        const fetched = await this.fetchSingleGmailThread(threadId);
+                        if (fetched) {
+                            this.emails.unshift(fetched);
+                            this.openEmail(threadId, true);
+                        }
+                    } catch (_) {
+                        this.showToast('Could not locate linked thread in current account.');
+                    }
+                }
+            },
+
+            // Compose & Templates
+            openCompose(prefill = {}) {
+                document.getElementById('composeModal').classList.remove('hidden');
+                this.composeState.minimized = false;
+                document.getElementById('composeBodyWrapper').classList.remove('hidden');
+
+                document.getElementById('composeTo').value = prefill.to || '';
+                document.getElementById('composeCc').value = prefill.cc || '';
+                document.getElementById('composeBcc').value = prefill.bcc || '';
+                document.getElementById('composeSubject').value = prefill.subject || '';
+                document.getElementById('composeEditor').innerHTML = prefill.body || '';
+                document.getElementById('composeLabelSelect').value = prefill.label || '';
+                setTimeout(() => document.getElementById('composeTo').focus(), 50);
+            },
+
+            closeCompose() {
+                document.getElementById('composeModal').classList.add('hidden');
+            },
+
+            discardDraft() {
+                document.getElementById('composeModal').classList.add('hidden');
+                this.showToast('Draft discarded');
+            },
+
+            toggleMinimizeCompose() {
+                this.composeState.minimized = !this.composeState.minimized;
+                document.getElementById('composeBodyWrapper').classList.toggle('hidden', this.composeState.minimized);
+            },
+
+            toggleExpandCompose() {
+                const modal = document.getElementById('composeModal');
+                this.composeState.expanded = !this.composeState.expanded;
+                const icon = document.getElementById('composeExpandIcon');
+                if (this.composeState.expanded) {
+                    modal.classList.remove('sm:w-[540px]', 'bottom-0', 'right-4', 'sm:right-6', 'rounded-t-2xl');
+                    modal.classList.add('inset-4', 'sm:inset-10', 'w-auto', 'rounded-2xl');
+                    icon.className = 'ph-bold ph-arrows-in-simple text-xs';
+                } else {
+                    modal.classList.add('sm:w-[540px]', 'bottom-0', 'right-4', 'sm:right-6', 'rounded-t-2xl');
+                    modal.classList.remove('inset-4', 'sm:inset-10', 'w-auto', 'rounded-2xl');
+                    icon.className = 'ph-bold ph-arrows-out-simple text-xs';
+                }
+            },
+
+            toggleCcBcc() {
+                document.getElementById('composeCcBccRow').classList.toggle('hidden');
+            },
+
+            execFormat(cmd) {
+                document.execCommand(cmd, false, null);
+                document.getElementById('composeEditor').focus();
+            },
+
+            applyTemplate(type) {
+                const subjectEl = document.getElementById('composeSubject');
+                const editorEl = document.getElementById('composeEditor');
+                const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+                if (type === 'standup') {
+                    subjectEl.value = `Daily Standup Update — ${today}`;
+                    editorEl.innerHTML = `<p>Hi Team,</p><p><br></p><ul><li><strong>Completed Yesterday:</strong> Finalized key deliverables and PR reviews.</li><li><strong>Focus Today:</strong> Advancing sprint priorities and testing edge cases.</li><li><strong>Blockers:</strong> None.</li></ul>`;
+                } else if (type === 'followup') {
+                    subjectEl.value = `Action Items & Follow-up — ${today} Sync`;
+                    editorEl.innerHTML = `<p>Hi everyone,</p><p><br></p><p>Thanks for the productive sync today. Summary of agreed action items:</p><ol><li><strong>[Deliverable 1]</strong> — Owner: @Name (Due: Friday)</li><li><strong>[Deliverable 2]</strong> — Owner: @Name (Due: Next Tuesday)</li></ol>`;
+                } else if (type === 'approval') {
+                    subjectEl.value = `[Approval Requested] Proposal & Sign-off`;
+                    editorEl.innerHTML = `<p>Hi,</p><p><br></p><p>Sharing the summary below for formal sign-off:</p><ul><li><strong>Objective:</strong> Streamline day-to-day workflow</li><li><strong>Timeline:</strong> Immediate kickoff upon approval</li></ul><p><br></p><p>Please reply with <strong>"Approved"</strong> to proceed.</p>`;
+                }
+            },
+
+            setReplyMode(mode) {
+                this.replyMode = mode;
+                document.querySelectorAll('.reply-mode-btn').forEach(btn => {
+                    const active = btn.dataset.rmode === mode;
+                    btn.className = active
+                        ? 'reply-mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white'
+                        : 'reply-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700';
+                });
+                document.getElementById('forwardToWrapper').classList.toggle('hidden', mode !== 'forward');
+            },
+
+            insertQuickReply(text) {
+                const box = document.getElementById('inlineReplyInput');
+                box.value = box.value ? `${box.value}\n${text}` : text;
+                box.focus();
+            },
+
+            popoutReplyToCompose() {
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+                if (!em) return;
+                const lastMsg = em.messages[em.messages.length - 1];
+                const txt = document.getElementById('inlineReplyInput').value;
+                this.openCompose({
+                    to: this.replyMode === 'forward' ? '' : lastMsg.senderEmail,
+                    subject: `${this.replyMode === 'forward' ? 'Fwd' : 'Re'}: ${em.subject}`,
+                    body: txt ? `<p>${this.escapeHtml(txt).replace(/\n/g, '<br>')}</p>` : ''
+                });
+            },
+
+            openActiveInDefaultMailApp() {
+                const em = this.emails.find(e => e.id === this.activeEmailId);
+                if (!em) return;
+                const lastMsg = em.messages[em.messages.length - 1];
+                window.location.href = `mailto:${encodeURIComponent(lastMsg.senderEmail)}?subject=${encodeURIComponent('Re: ' + em.subject)}`;
+            },
+
+            sendViaMailtoFromCompose() {
+                const to = document.getElementById('composeTo').value.trim();
+                const subject = document.getElementById('composeSubject').value.trim();
+                const body = document.getElementById('composeEditor').innerText.trim();
+                window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            },
+
+            // Theme & Global Shortcuts
+            initTheme() {
+                const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const isDark = saved ? saved === 'dark' : prefersDark;
+                document.documentElement.classList.toggle('dark', isDark);
+                this.updateThemeIcon(isDark);
+            },
+
+            toggleTheme() {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+                this.updateThemeIcon(isDark);
+            },
+
+            updateThemeIcon(isDark) {
+                const icon = document.getElementById('themeIcon');
+                if (icon) icon.className = isDark ? 'ph ph-sun text-lg text-amber-400' : 'ph ph-moon text-lg';
+            },
+
+            bindGlobalEvents() {
+                const searchInput = document.getElementById('searchInput');
+                const clearBtn = document.getElementById('clearSearchBtn');
+
+                searchInput.addEventListener('input', (e) => {
+                    this.searchQuery = e.target.value.trim();
+                    clearBtn.classList.toggle('hidden', !this.searchQuery);
+                    if (this.mode === 'demo') this.renderEmailList();
+                });
+
+                clearBtn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    this.searchQuery = '';
+                    clearBtn.classList.add('hidden');
+                    if (this.mode === 'live') this.fetchLiveGmailThreads();
+                    else this.renderEmailList();
+                });
+
+                document.getElementById('mobileMenuBtn').addEventListener('click', () => this.toggleMobileSidebar(true));
+
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.relative')) {
+                        document.querySelectorAll('.dropdown-menu').forEach(el => el.classList.add('hidden'));
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    const tag = document.activeElement?.tagName;
+                    const isEditable = document.activeElement?.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+                    if (e.key === 'Escape') {
+                        this.toggleShortcutsModal(false);
+                        this.closeFirebaseSetupModal();
+                        document.querySelectorAll('.dropdown-menu').forEach(el => el.classList.add('hidden'));
+                        if (isEditable) document.activeElement.blur();
+                        return;
+                    }
+                    if (isEditable) return;
+
+                    const k = e.key.toLowerCase();
+                    if (k === 'c' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); this.openCompose(); }
+                    else if (k === 'r' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); this.refreshCurrentMailbox(); }
+                    else if (e.key === '/') { e.preventDefault(); searchInput.focus(); }
+                    else if (k === 'e') { e.preventDefault(); this.archiveActiveEmail(); }
+                    else if (k === 's') { e.preventDefault(); if (this.activeEmailId) this.toggleStar(this.activeEmailId); }
+                    else if (k === 't') { e.preventDefault(); this.toggleTasksDrawer(); }
+                    else if (e.key === '?') { e.preventDefault(); this.toggleShortcutsModal(true); }
+                });
+            },
+
+            toggleDropdown(id) {
+                const target = document.getElementById(id);
+                const wasHidden = target.classList.contains('hidden');
+                document.querySelectorAll('.dropdown-menu').forEach(el => el.classList.add('hidden'));
+                if (wasHidden) target.classList.remove('hidden');
+            },
+
+            toggleMobileSidebar(show) {
+                document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
+                document.getElementById('sidebarBackdrop').classList.toggle('hidden', !show);
+            },
+
+            toggleShortcutsModal(show) {
+                document.getElementById('shortcutsModal').classList.toggle('hidden', !show);
+            },
+
+            showToast(message, undoCallback = null) {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                toast.className = 'pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium shadow-xl border border-slate-700 animate-slide-up';
+
+                const span = document.createElement('span');
+                span.textContent = message;
+                toast.appendChild(span);
+
+                if (undoCallback) {
+                    const btn = document.createElement('button');
+                    btn.className = 'text-brand-400 hover:text-brand-300 font-semibold underline ml-1';
+                    btn.textContent = 'Undo';
+                    btn.onclick = () => { undoCallback(); toast.remove(); };
+                    toast.appendChild(btn);
+                }
+
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.2s ease';
+                    setTimeout(() => toast.remove(), 200);
+                }, 4200);
+            },
+
+            escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str || '';
+                return div.innerHTML;
+            }
+        };
+
+        window.app = app;
+        window.addEventListener('DOMContentLoaded', () => app.init());
+    </script>
+</body>
+</html>
