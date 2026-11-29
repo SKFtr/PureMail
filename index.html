@@ -30,15 +30,34 @@
         .dark ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.6); }
         [contenteditable="true"]:empty:before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-slide-up { animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .email-row .quick-actions { opacity: 0; pointer-events: none; transition: opacity 0.15s ease; }
+        .animate-slide-up { animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .email-row .quick-actions { opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
         @media (min-width: 1024px) {
             .email-row:hover .quick-actions { opacity: 1; pointer-events: auto; }
             .email-row:hover .row-time { opacity: 0; }
         }
-        .gmail-html-body img, #composeEditor img, #inlineReplyEditor img, #sigEditor img { max-width: 100%; height: auto; border-radius: 0.5rem; }
-        .gmail-html-body a { color: #4f46e5; text-decoration: underline; }
-        .dark .gmail-html-body a { color: #818cf8; }
+        .gmail-html-body img, #composeEditor img, #inlineReplyEditor img, #sigEditor img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: box-shadow 0.15s ease, transform 0.15s ease;
+        }
+        #composeEditor a, #inlineReplyEditor a, #sigEditor a, .gmail-html-body a {
+            color: #4f46e5;
+            text-decoration: underline;
+        }
+        .dark #composeEditor a, .dark #inlineReplyEditor a, .dark #sigEditor a, .dark .gmail-html-body a {
+            color: #818cf8;
+        }
+        .pm-selected-img {
+            outline: 2px solid #4f46e5 !important;
+            outline-offset: 2px;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
+        }
+        .pane-smooth {
+            transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), max-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+        }
         @media print {
             body > *:not(#printContainer) { display: none !important; }
             #printContainer { display: block !important; padding: 24px !important; background: #fff !important; color: #0f172a !important; }
@@ -77,7 +96,7 @@
                     </div>
                     <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Sign in to PureMail</h1>
                     <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Connect one or multiple Google Mail accounts simultaneously with smart categorization, custom folders, filter rules, and real-time sync.
+                        Connect one or multiple Google Mail accounts simultaneously with instant caching, smart categorization, custom folders, filter rules, and real-time sync.
                     </p>
                 </div>
 
@@ -99,7 +118,7 @@
                 </div>
 
                 <div class="grid grid-cols-3 gap-2 pt-2 text-center text-[11px] text-slate-400">
-                    <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50"><i class="ph-bold ph-users-three block text-base text-brand-500 mx-auto mb-0.5"></i>Multi-Account</div>
+                    <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50"><i class="ph-bold ph-lightning block text-base text-brand-500 mx-auto mb-0.5"></i>Instant Sync</div>
                     <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50"><i class="ph-bold ph-folders block text-base text-emerald-500 mx-auto mb-0.5"></i>Smart Folders</div>
                     <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50"><i class="ph-bold ph-funnel block text-base text-amber-500 mx-auto mb-0.5"></i>Auto Filters</div>
                 </div>
@@ -299,7 +318,7 @@
             </div>
         </header>
 
-        <!-- 3-Pane Workspace + Far-Left Account Rail -->
+        <!-- Dynamic Split-View Workspace + Far-Left Account Rail -->
         <div class="flex-1 flex overflow-hidden relative">
             <!-- Far-Left Multi-Account Rail -->
             <div class="hidden sm:flex w-14 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-3 gap-2.5 z-20">
@@ -316,7 +335,7 @@
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
 
             <!-- Left Sidebar: System Mailboxes + Custom Folders + Filter Rules -->
-            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-56 xl:w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
                 <div class="p-3">
                     <button onclick="app.openCompose()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2">
                         <i class="ph-bold ph-pencil-simple text-sm"></i><span>Compose</span>
@@ -354,23 +373,24 @@
                 </nav>
             </aside>
 
-            <!-- Middle Pane: Category Tabs + Thread List -->
-            <section id="listPane" class="w-full md:w-[360px] xl:w-[415px] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full">
+            <!-- Overview List Pane: Dynamically Full-Width when no mail is open, Narrow when mail is open -->
+            <section id="listPane" class="pane-smooth flex-1 w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0">
                 <div class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             <input id="selectAllBox" type="checkbox" onchange="app.toggleSelectAll(this.checked)" class="w-4 h-4 rounded border-slate-300 text-brand-600 cursor-pointer">
                             <h2 id="listTitle" class="font-bold text-sm text-slate-900 dark:text-white truncate">Inbox</h2>
                             <span id="listCount" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">0</span>
+                            <span id="streamStatusChip" class="hidden text-[10px] font-medium text-brand-600 dark:text-brand-400 animate-pulse truncate"></span>
                         </div>
-                        <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
+                        <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] shrink-0">
                             <button onclick="app.setQuickTab('all')" data-qtab="all" class="qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs">All</button>
                             <button onclick="app.setQuickTab('unread')" data-qtab="unread" class="qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500">Unread</button>
                             <button onclick="app.setQuickTab('attachments')" data-qtab="attachments" class="qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500" title="Has Attachment"><i class="ph ph-paperclip"></i></button>
                         </div>
                     </div>
 
-                    <!-- Gmail Inbox Category Tabs Bar (Shown in Inbox) -->
+                    <!-- Gmail Inbox Category Tabs Bar (All + Primary + Promotions + Social + Updates + Forums) -->
                     <div id="categoryTabsBar" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
 
                     <!-- Bulk Selection Toolbar -->
@@ -389,54 +409,57 @@
                     </div>
                 </div>
 
-                <!-- Trash / Custom Folder Banner -->
+                <!-- Trash / Custom Folder Context Banner -->
                 <div id="contextBanner" class="hidden px-3.5 py-2 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200/70 dark:border-rose-800/60 items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200 shrink-0">
                     <span id="contextBannerText"></span>
                     <button id="contextBannerBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold whitespace-nowrap"></button>
                 </div>
 
                 <div id="listLoadingBar" class="hidden h-0.5 w-full bg-brand-500 animate-pulse shrink-0"></div>
-                <div id="threadListEl" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+                <div id="threadListEl" onscroll="app.onThreadListScroll(this)" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+                <div id="paginationFooter" class="hidden px-3.5 py-1.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+                    <span id="paginationFooterText"></span>
+                    <button id="paginationStopBtn" onclick="app.stopPagination()" class="text-brand-600 hover:underline font-semibold">Pause</button>
+                </div>
             </section>
 
-            <!-- Right Pane: Conversation Reader -->
-            <main id="readingPane" class="hidden md:flex flex-1 flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden">
-                <div id="emptyReader" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                    <div class="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 mb-3">
-                        <i class="ph ph-envelope-open text-2xl"></i>
-                    </div>
-                    <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Select a conversation</h3>
-                    <p class="text-xs text-slate-400 mt-1 max-w-xs">Categorize messages into tabs, organize into Custom Folders, or create automated Filter Rules.</p>
-                </div>
-
-                <div id="activeReader" class="hidden flex-1 flex flex-col h-full overflow-hidden">
-                    <!-- Reader Toolbar -->
+            <!-- Right Pane: Conversation Reader (Collapses smoothly when closed so Overview List gets Full Width!) -->
+            <main id="readingPane" class="pane-smooth hidden md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden">
+                <div id="activeReader" class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+                    <!-- Reader Toolbar with Minimize (—), Extra-Wide Toggle, and Cross (×) -->
                     <div class="h-13 shrink-0 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1">
-                            <button onclick="app.closeMobileReader()" class="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i class="ph-bold ph-arrow-left"></i></button>
+                        <div class="flex items-center gap-0.5 sm:gap-1 flex-wrap">
+                            <button onclick="app.closeActiveThread()" class="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Back to list"><i class="ph-bold ph-arrow-left"></i></button>
                             <button id="readerRestoreBtn" onclick="app.restoreActiveThread()" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold items-center gap-1">
                                 <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
+                            </button>
+                            <button id="readerUnsnoozeBtn" onclick="app.unsnoozeActiveThread()" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold items-center gap-1">
+                                <i class="ph-bold ph-sun"></i><span>Unsnooze</span>
+                            </button>
+                            <button id="readerResumeDraftBtn" onclick="app.resumeDraftFromReader()" class="hidden px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold items-center gap-1">
+                                <i class="ph-bold ph-pencil-simple"></i><span>Resume Draft</span>
                             </button>
                             <button id="readerArchiveBtn" onclick="app.archiveActiveThread()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Archive (E)"><i class="ph ph-archive text-lg"></i></button>
                             <button onclick="app.spamActiveThread()" class="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:text-amber-600" title="Report Spam"><i class="ph ph-warning-octagon text-lg"></i></button>
                             <button id="readerDeleteBtn" onclick="app.deleteActiveThread()" class="p-2 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600" title="Trash / Delete Forever"><i class="ph ph-trash text-lg"></i></button>
                             <button onclick="app.markActiveUnread()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Mark Unread"><i class="ph ph-envelope-simple text-lg"></i></button>
+                            <button id="readerImportantBtn" onclick="app.toggleImportantActive()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Toggle Important"><i class="ph ph-bookmark-simple text-lg"></i></button>
 
                             <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
 
                             <!-- Move to Custom Folder Dropdown -->
                             <div class="relative dropdown-root">
-                                <button onclick="app.togglePopover('readerFolderMenu')" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5" title="Move to Folder or Assign Category">
+                                <button onclick="app.togglePopover('readerFolderMenu')" class="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1" title="Move to Folder or Assign Category">
                                     <i class="ph-bold ph-folder-simple-plus text-brand-600 dark:text-brand-400 text-sm"></i>
-                                    <span class="hidden lg:inline">Move / Categorize</span>
+                                    <span class="hidden xl:inline">Folder</span>
                                 </button>
                                 <div id="readerFolderMenu" class="popover-panel hidden absolute left-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs"></div>
                             </div>
 
                             <!-- Filter Messages Like This -->
-                            <button onclick="app.openFilterFromActiveThread()" class="px-2.5 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-medium flex items-center gap-1" title="Filter messages like this">
+                            <button onclick="app.openFilterFromActiveThread()" class="px-2 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-medium flex items-center gap-1" title="Filter messages like this">
                                 <i class="ph-bold ph-funnel-simple text-sm"></i>
-                                <span class="hidden xl:inline">Filter like this</span>
+                                <span class="hidden 2xl:inline">Filter</span>
                             </button>
 
                             <!-- Snooze -->
@@ -450,12 +473,12 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1 shrink-0">
                             <!-- Download Chat History Dropdown -->
                             <div class="relative dropdown-root">
-                                <button onclick="app.togglePopover('exportMenu')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1">
+                                <button onclick="app.togglePopover('exportMenu')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center gap-1" title="Download Conversation History">
                                     <i class="ph-bold ph-download-simple text-sm"></i>
-                                    <span class="hidden sm:inline">Download History</span>
+                                    <span class="hidden xl:inline">Export</span>
                                 </button>
                                 <div id="exportMenu" class="popover-panel hidden absolute right-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs">
                                     <button onclick="app.exportHistory('html')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"><i class="ph-bold ph-file-html text-brand-500 text-base"></i><span>Styled Chat HTML (.html)</span></button>
@@ -467,8 +490,22 @@
                                 </div>
                             </div>
 
-                            <button onclick="app.pinActiveToTasks()" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1">
-                                <i class="ph-bold ph-push-pin text-sm"></i><span class="hidden xl:inline">Task</span>
+                            <button onclick="app.pinActiveToTasks()" class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1" title="Pin to Tasks">
+                                <i class="ph-bold ph-push-pin text-sm"></i>
+                            </button>
+
+                            <button id="wideReaderToggleBtn" onclick="app.toggleExtraWideReader()" class="hidden md:inline-flex p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Toggle Extra-Wide Reader">
+                                <i class="ph-bold ph-arrows-out-line-horizontal text-sm"></i>
+                            </button>
+
+                            <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+
+                            <!-- Conversation Minimize (—) & Cross (×) Window Controls -->
+                            <button onclick="app.minimizeActiveThread()" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="Minimize message to bottom dock (widens list)">
+                                <i class="ph-bold ph-minus text-sm"></i>
+                            </button>
+                            <button onclick="app.closeActiveThread()" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:hover:bg-rose-600 dark:text-rose-300 dark:hover:text-white transition-colors" title="Close message (widens list)">
+                                <i class="ph-bold ph-x text-sm"></i>
                             </button>
                         </div>
                     </div>
@@ -493,19 +530,34 @@
                                 <div class="flex items-center gap-2"><span class="w-8 text-slate-400">To:</span><input id="inlineFwdTo" type="text" placeholder="recipient@company.com" class="flex-1 bg-transparent outline-none"></div>
                                 <div class="flex items-center gap-2"><span class="w-8 text-slate-400">Cc:</span><input id="inlineFwdCc" type="text" placeholder="Optional Cc" class="flex-1 bg-transparent outline-none"></div>
                             </div>
-                            <div class="px-4 py-1.5 bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1 text-xs">
-                                <button type="button" onclick="app.fmt('inlineReplyEditor','bold')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-text-b"></i></button>
-                                <button type="button" onclick="app.fmt('inlineReplyEditor','italic')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-text-italic"></i></button>
-                                <button type="button" onclick="app.fmt('inlineReplyEditor','insertUnorderedList')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-list-bullets"></i></button>
-                                <label class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Insert Picture">
+
+                            <!-- Unified Gmail Rich Toolbar for Inline Reply -->
+                            <div id="inlineToolbarWrap" class="px-3 py-1.5 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold (Ctrl+B)"><i class="ph-bold ph-text-b"></i></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic (Ctrl+I)"><i class="ph-bold ph-text-italic"></i></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline (Ctrl+U)"><i class="ph-bold ph-text-underline"></i></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                                <label onmousedown="app.saveEditorSelection('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
+                                    <i class="ph-bold ph-palette text-brand-600"></i>
+                                    <input type="color" value="#4f46e5" onchange="app.applyTextColor('inlineReplyEditor', this.value)" class="sr-only">
+                                </label>
+                                <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('inlineReplyEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link for Text or Selected Picture (Ctrl+K)">
+                                    <i class="ph-bold ph-link"></i><span class="hidden sm:inline text-[11px]">Link</span>
+                                </button>
+                                <label onmousedown="app.saveEditorSelection('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Upload &amp; Insert Picture">
                                     <i class="ph-bold ph-image"></i>
                                     <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'inlineReplyEditor')" class="hidden">
                                 </label>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                                 <button type="button" onclick="app.openSignatureModal()" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50"><i class="ph-bold ph-signature"></i> Signature</button>
                                 <div id="inlineSnippetsBar" class="flex items-center gap-1 ml-auto overflow-x-auto"></div>
                             </div>
+
                             <div class="p-4">
-                                <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply (Press R)..." class="min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
+                                <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply (Press R)... Select any text or click any picture to insert a link!" class="rich-editor min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
                                 <div id="inlineFwdAtts" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
                                 <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                                     <button onclick="app.popoutInlineReply()" class="text-xs text-slate-500 hover:text-brand-600 flex items-center gap-1"><i class="ph ph-arrows-out-simple"></i> Full editor</button>
@@ -542,16 +594,20 @@
         </div>
     </div>
 
-    <!-- RICH COMPOSE MODAL -->
-    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[550px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
-        <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between cursor-pointer" onclick="document.getElementById('composeBodyWrap').classList.toggle('hidden')">
-            <span class="text-xs font-semibold flex items-center gap-2"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
-            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
-                <button onclick="document.getElementById('composeBodyWrap').classList.toggle('hidden')" class="p-1 rounded hover:bg-slate-700"><i class="ph-bold ph-minus text-xs"></i></button>
-                <button onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600"><i class="ph-bold ph-x text-xs"></i></button>
+    <!-- MINIMIZED OPEN MESSAGES DOCK (Bottom-Right Tray for Minimized Conversations & Compose) -->
+    <div id="minimizedDock" class="fixed bottom-0 right-4 z-40 flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"></div>
+
+    <!-- RICH COMPOSE MODAL (With Minimize to Dock, Expand/Maximize, Save Draft, and Cross) -->
+    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
+        <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between cursor-pointer" onclick="app.minimizeComposeToDock()">
+            <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
+            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                <button onclick="app.minimizeComposeToDock()" class="p-1 rounded hover:bg-slate-700" title="Minimize to dock"><i class="ph-bold ph-minus text-xs"></i></button>
+                <button onclick="app.toggleMaximizeCompose()" class="p-1 rounded hover:bg-slate-700" title="Maximize / Restore"><i class="ph-bold ph-arrows-out-simple text-xs"></i></button>
+                <button onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-xs"></i></button>
             </div>
         </div>
-        <div id="composeBodyWrap" class="flex flex-col max-h-[80vh]">
+        <div id="composeBodyWrap" class="flex flex-col max-h-[82vh]">
             <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-1 overflow-x-auto">
                     <button type="button" onclick="app.insertPresetTemplate('standup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Standup</button>
@@ -571,23 +627,37 @@
                     <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Cc</span><input id="compCc" type="text" class="flex-1 bg-transparent outline-none select-text"></div>
                     <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Bcc</span><input id="compBcc" type="text" class="flex-1 bg-transparent outline-none select-text"></div>
                 </div>
-                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">Subject</span><input id="compSubject" type="text" placeholder="Subject" class="flex-1 bg-transparent font-medium outline-none select-text"></div>
+                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 bg-transparent font-medium outline-none select-text"></div>
             </div>
-            <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex items-center gap-1 text-xs">
-                <button type="button" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-text-b"></i></button>
-                <button type="button" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-text-italic"></i></button>
-                <button type="button" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-text-underline"></i></button>
-                <button type="button" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"><i class="ph-bold ph-list-bullets"></i></button>
-                <label class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Embed Picture">
+
+            <!-- Unified Gmail Rich Toolbar for Compose -->
+            <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold (Ctrl+B)"><i class="ph-bold ph-text-b"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic (Ctrl+I)"><i class="ph-bold ph-text-italic"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline (Ctrl+U)"><i class="ph-bold ph-text-underline"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
+                    <i class="ph-bold ph-palette text-brand-600"></i>
+                    <input type="color" value="#4f46e5" onchange="app.applyTextColor('composeEditor', this.value)" class="sr-only">
+                </label>
+                <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('composeEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link for Text or Selected Picture (Ctrl+K)">
+                    <i class="ph-bold ph-link"></i><span class="text-[11px]">Link</span>
+                </button>
+                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Upload &amp; Embed Picture">
                     <i class="ph-bold ph-image"></i>
                     <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'composeEditor')" class="hidden">
                 </label>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                 <button type="button" onclick="app.openSignatureModal()" class="ml-auto text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1"><i class="ph-bold ph-signature"></i> Signature</button>
             </div>
-            <div id="composeEditor" contenteditable="true" data-placeholder="Write your message..." class="p-4 min-h-[180px] max-h-[300px] overflow-y-auto text-sm outline-none leading-relaxed select-text"></div>
+
+            <div id="composeEditor" contenteditable="true" data-placeholder="Write your message... Select text or click any picture to attach a link!" class="rich-editor p-4 min-h-[190px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed select-text flex-1"></div>
             <div id="compAttList" class="px-4 py-1.5 flex flex-wrap gap-1.5 empty:hidden border-t border-slate-100 dark:border-slate-800"></div>
             <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5">
                     <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
                         <button onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
                             <i class="ph-bold ph-paper-plane-right"></i><span>Send</span>
@@ -600,10 +670,94 @@
                         <i class="ph ph-paperclip text-lg"></i>
                         <input type="file" multiple onchange="app.attachFiles(event)" class="hidden">
                     </label>
+                    <button type="button" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200" title="Save to Gmail Drafts">
+                        Save Draft
+                    </button>
                 </div>
-                <button onclick="app.closeCompose()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600"><i class="ph ph-trash text-lg"></i></button>
+                <button onclick="app.closeCompose()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600" title="Discard"><i class="ph ph-trash text-lg"></i></button>
             </div>
         </div>
+    </div>
+
+    <!-- FLOATING GMAIL-STYLE IMAGE & LINK ACTION BUBBLE (For Signature, Compose, and Inline Reply) -->
+    <div id="editorMediaBubble" class="hidden fixed z-[70] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
+
+    <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL (Supports Text Selection, Cursor Insertion, AND Selected Pictures!) -->
+    <div id="linkModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
+        <form onsubmit="app.applyLinkModal(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="ph-bold ph-link text-brand-600 text-base"></i>
+                    <span id="linkModalTitle">Edit Link</span>
+                </h3>
+                <button type="button" onclick="app.closeModal('linkModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700"><i class="ph-bold ph-x"></i></button>
+            </div>
+
+            <!-- Shown when linking a Selected Picture -->
+            <div id="linkImgPreviewWrap" class="hidden p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center gap-3">
+                <img id="linkImgThumb" src="" alt="Selected picture" class="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white shrink-0">
+                <div class="min-w-0">
+                    <div class="font-semibold text-brand-700 dark:text-brand-300">Linking selected picture</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Recipients who click this image will open the URL below.</div>
+                </div>
+            </div>
+
+            <!-- Shown when linking Text -->
+            <div id="linkTextDisplayWrap">
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Text to display</label>
+                <input id="linkTextIn" type="text" placeholder="Clickable label text..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-brand-500">
+            </div>
+
+            <!-- Link Type Selector -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Link to</label>
+                    <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
+                        <button type="button" id="linkTypeWebBtn" onclick="app.setLinkModalType('web')" class="px-2.5 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs">Web address</button>
+                        <button type="button" id="linkTypeMailBtn" onclick="app.setLinkModalType('email')" class="px-2.5 py-0.5 rounded-md font-medium text-slate-500">Email address</button>
+                    </div>
+                </div>
+                <input id="linkUrlIn" type="text" required oninput="app.updateLinkTestHref()" placeholder="https://example.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-brand-500 font-mono text-[11px]">
+                <div class="flex items-center justify-between pt-0.5">
+                    <a id="linkTestAnchor" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:underline inline-flex items-center gap-1">
+                        <i class="ph-bold ph-arrow-square-out"></i><span>Test this link</span>
+                    </a>
+                    <span class="text-[10px] text-slate-400">Opens in new tab</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+                <button type="button" id="linkRemoveBtn" onclick="app.removeCurrentLinkFromModal()" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold">
+                    Remove Link
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="app.closeModal('linkModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Apply</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- INSERT PICTURE BY URL MINI MODAL -->
+    <div id="imgUrlModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('imgUrlModal')">
+        <form onsubmit="app.applyImgUrlModal(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="ph-bold ph-image text-brand-600"></i> Insert Picture from Web URL</h3>
+                <button type="button" onclick="app.closeModal('imgUrlModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
+            </div>
+            <div>
+                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Image URL (PNG, JPG, GIF, SVG, WebP)</label>
+                <input id="imgUrlModalInput" type="url" required placeholder="https://example.com/banner.png" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            </div>
+            <div>
+                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Optional Click-Through Link URL on Picture</label>
+                <input id="imgUrlModalLink" type="text" placeholder="https://yourwebsite.com (optional)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="app.closeModal('imgUrlModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">Cancel</button>
+                <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 text-white font-semibold">Insert Picture</button>
+            </div>
+        </form>
     </div>
 
     <!-- GMAIL FILTER RULES & AUTO-CATEGORIZATION MODAL -->
@@ -702,9 +856,9 @@
         </form>
     </div>
 
-    <!-- SIGNATURE & SNIPPETS STUDIO MODAL -->
+    <!-- SIGNATURE & SNIPPETS STUDIO MODAL (With Full Formatting + Text & Image Link Insertion) -->
     <div id="sigModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4 text-xs select-text" onclick="event.stopPropagation()">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
                 <h3 class="font-bold text-base flex items-center gap-2"><i class="ph-bold ph-signature text-brand-600"></i> Signature &amp; Composer Snippets</h3>
                 <button onclick="app.closeModal('sigModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
@@ -724,16 +878,33 @@
                 <button type="button" onclick="app.applySigPreset('exec')" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">Executive Card</button>
                 <button type="button" onclick="app.applySigPreset('minimal')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Minimal Clean</button>
                 <button type="button" onclick="app.applySigPreset('badge')" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">Photo Badge</button>
-                <label class="ml-auto px-2.5 py-1 rounded-lg bg-brand-600 text-white font-semibold cursor-pointer flex items-center gap-1">
-                    <i class="ph-bold ph-image"></i><span>Upload Picture</span>
-                    <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'sigEditor')" class="hidden">
-                </label>
             </div>
-            <div class="flex gap-1.5">
-                <input id="sigImgUrl" type="url" placeholder="Or paste image/logo URL..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-                <button type="button" onclick="app.insertSigUrl()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold">Add Image</button>
+
+            <!-- Signature Rich Formatting + Text/Picture Link Toolbar -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950">
+                <div class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-0.5">
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><i class="ph-bold ph-list-bullets"></i></button>
+                    <label onmousedown="app.saveEditorSelection('sigEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
+                        <i class="ph-bold ph-palette text-brand-600"></i>
+                        <input type="color" value="#4f46e5" onchange="app.applyTextColor('sigEditor', this.value)" class="sr-only">
+                    </label>
+                    <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('sigEditor')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 font-semibold flex items-center gap-1" title="Insert or Edit Link on Selected Text or Picture (Ctrl+K)">
+                        <i class="ph-bold ph-link"></i><span>Insert Link</span>
+                    </button>
+                    <label onmousedown="app.saveEditorSelection('sigEditor')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-semibold cursor-pointer flex items-center gap-1" title="Upload Picture / Logo">
+                        <i class="ph-bold ph-image text-brand-600"></i><span>Upload Picture</span>
+                        <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'sigEditor')" class="hidden">
+                    </label>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('sigEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture from URL"><i class="ph-bold ph-file-image"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 ml-auto" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
+                </div>
+                <div id="sigEditor" contenteditable="true" data-placeholder="Write signature text or insert logo... Click any picture or select text to add a clickable link!" class="rich-editor p-3.5 min-h-[130px] max-h-[220px] overflow-y-auto text-sm outline-none"></div>
             </div>
-            <div id="sigEditor" contenteditable="true" data-placeholder="Write signature text or insert logo..." class="p-3.5 min-h-[120px] max-h-[200px] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none"></div>
+            <p class="text-[11px] text-slate-400">Tip: Click any picture/logo inside the editor above to resize it or attach a clickable website link.</p>
 
             <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                 <div class="flex items-center justify-between gap-2">
@@ -799,11 +970,11 @@
 
     <!-- CONTAINERS FOR PRINT, NEW MAIL CARDS & TOASTS -->
     <div id="printContainer" class="hidden"></div>
-    <div id="newMailStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+    <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script type="module">
-        import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js';
+        import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js';
         import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js';
         import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js';
 
@@ -831,19 +1002,21 @@
         const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
 
         const SYSTEM_FOLDERS = [
-            { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox' },
-            { id: 'starred', name: 'Starred', icon: 'ph-star', q: 'is:starred' },
-            { id: 'important', name: 'Important', icon: 'ph-bookmark-simple', q: 'is:important' },
-            { id: 'snoozed', name: 'Snoozed', icon: 'ph-clock', q: '' },
-            { id: 'sent', name: 'Sent', icon: 'ph-paper-plane-tilt', q: 'in:sent' },
-            { id: 'drafts', name: 'Drafts', icon: 'ph-file-dashed', q: 'in:drafts' },
-            { id: 'allmail', name: 'All Mail', icon: 'ph-folders', q: '-in:trash -in:spam' },
-            { id: 'spam', name: 'Spam', icon: 'ph-warning-octagon', q: 'in:spam' },
-            { id: 'trash', name: 'Trash', icon: 'ph-trash', q: 'in:trash' }
+            { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox', labelMatch: 'INBOX' },
+            { id: 'starred', name: 'Starred', icon: 'ph-star', q: 'is:starred', labelMatch: 'STARRED' },
+            { id: 'important', name: 'Important', icon: 'ph-bookmark-simple', q: 'is:important', labelMatch: 'IMPORTANT' },
+            { id: 'snoozed', name: 'Snoozed', icon: 'ph-clock', q: '', labelMatch: null },
+            { id: 'sent', name: 'Sent', icon: 'ph-paper-plane-tilt', q: 'in:sent', labelMatch: 'SENT' },
+            { id: 'drafts', name: 'Drafts', icon: 'ph-file-dashed', q: 'in:drafts', labelMatch: 'DRAFT' },
+            { id: 'allmail', name: 'All Mail', icon: 'ph-folders', q: '-in:trash -in:spam', labelMatch: 'ALLMAIL' },
+            { id: 'spam', name: 'Spam', icon: 'ph-warning-octagon', q: 'in:spam', labelMatch: 'SPAM' },
+            { id: 'trash', name: 'Trash', icon: 'ph-trash', q: 'in:trash', labelMatch: 'TRASH' }
         ];
 
+        // Fixed Category Tabs: "All" shows every message in Inbox without hiding anything; "Primary" filters primary mail
         const CATEGORIES = [
-            { id: 'ALL', name: 'Primary', icon: 'ph-tray', gmailLabel: 'CATEGORY_PERSONAL' },
+            { id: 'ALL', name: 'All', icon: 'ph-tray', gmailLabel: null },
+            { id: 'PRIMARY', name: 'Primary', icon: 'ph-user', gmailLabel: 'CATEGORY_PERSONAL' },
             { id: 'PROMOTIONS', name: 'Promotions', icon: 'ph-tag', gmailLabel: 'CATEGORY_PROMOTIONS' },
             { id: 'SOCIAL', name: 'Social', icon: 'ph-users', gmailLabel: 'CATEGORY_SOCIAL' },
             { id: 'UPDATES', name: 'Updates', icon: 'ph-bell-ringing', gmailLabel: 'CATEGORY_UPDATES' },
@@ -861,6 +1034,47 @@
 
         const PALETTE = ['bg-indigo-600', 'bg-emerald-600', 'bg-rose-600', 'bg-amber-600', 'bg-purple-600', 'bg-sky-600'];
 
+        // =====================================================================
+        // ULTRA-FAST INDEXEDDB PERSISTENT CACHE ENGINE (PureMailFastDB_v1)
+        // =====================================================================
+        const FastDB = {
+            dbPromise: null,
+            open() {
+                if (this.dbPromise) return this.dbPromise;
+                this.dbPromise = new Promise((resolve) => {
+                    if (!window.indexedDB) return resolve(null);
+                    const req = indexedDB.open('PureMailFastDB_v1', 1);
+                    req.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                });
+                return this.dbPromise;
+            },
+            async get(key) {
+                const db = await this.open();
+                if (!db) return null;
+                return new Promise((resolve) => {
+                    try {
+                        const tx = db.transaction('kv', 'readonly');
+                        const req = tx.objectStore('kv').get(key);
+                        req.onsuccess = () => resolve(req.result ?? null);
+                        req.onerror = () => resolve(null);
+                    } catch (_) { resolve(null); }
+                });
+            },
+            async set(key, val) {
+                const db = await this.open();
+                if (!db) return;
+                try {
+                    const tx = db.transaction('kv', 'readwrite');
+                    tx.objectStore('kv').put(val, key);
+                } catch (_) {}
+            }
+        };
+
         const esc = (s) => {
             const d = document.createElement('div');
             d.textContent = s ?? '';
@@ -870,7 +1084,8 @@
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
         async function batchRun(items, limit, fn) {
-            const out = [];
+            if (!items.length) return [];
+            const out = new Array(items.length);
             let i = 0;
             async function worker() {
                 while (i < items.length) {
@@ -902,6 +1117,17 @@
         function encodeMimeSubject(str) {
             if (!str) return '';
             return /^[\x20-\x7E]*$/.test(str) ? str : `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(str)))}?=`;
+        }
+
+        function normalizeHref(raw, forceMail = false) {
+            const val = (raw || '').trim();
+            if (!val) return '';
+            if (forceMail) {
+                return val.toLowerCase().startsWith('mailto:') ? val : `mailto:${val}`;
+            }
+            if (/^(https?:\/\/|mailto:|tel:)/i.test(val)) return val;
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return `mailto:${val}`;
+            return `https://${val}`;
         }
 
         function renderAvatar(photo, name, email, bgClass = 'bg-indigo-600', size = 'w-8 h-8', round = 'rounded-xl') {
@@ -984,7 +1210,7 @@
         function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, inReplyTo, references, attachments }) {
             const hdrs = [
                 `From: ${fromName ? `"${fromName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail}`,
-                `To: ${to}`
+                `To: ${to || ''}`
             ];
             if (cc) hdrs.push(`Cc: ${cc}`);
             if (bcc) hdrs.push(`Bcc: ${bcc}`);
@@ -993,10 +1219,13 @@
             if (references) hdrs.push(`References: ${references}`);
             hdrs.push('MIME-Version: 1.0');
 
+            // Clean any editor selection classes before sending
+            const cleanHtml = (htmlBody || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+
             if (attachments?.length) {
                 const bnd = `pm_${Date.now().toString(36)}`;
                 hdrs.push(`Content-Type: multipart/mixed; boundary="${bnd}"`);
-                let raw = hdrs.join('\r\n') + `\r\n\r\n--${bnd}\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${htmlBody || '<p></p>'}\r\n\r\n`;
+                let raw = hdrs.join('\r\n') + `\r\n\r\n--${bnd}\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${cleanHtml}\r\n\r\n`;
                 attachments.forEach(a => {
                     const cleanB64 = (a.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
                     const wrapped = cleanB64.match(/.{1,76}/g)?.join('\r\n') || '';
@@ -1005,10 +1234,10 @@
                 return b64EncodeUtf8(raw + `--${bnd}--`);
             }
             hdrs.push('Content-Type: text/html; charset="UTF-8"');
-            return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + (htmlBody || '<p></p>'));
+            return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + cleanHtml);
         }
 
-        async function compressImg(file, maxW = 300) {
+        async function compressImg(file, maxW = 540) {
             return new Promise((res, rej) => {
                 const r = new FileReader();
                 r.onerror = rej;
@@ -1021,7 +1250,7 @@
                         c.width = Math.max(1, Math.round(img.width * sc));
                         c.height = Math.max(1, Math.round(img.height * sc));
                         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                        res(file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
+                        res(file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86));
                     };
                     img.src = r.result;
                 };
@@ -1042,9 +1271,17 @@
             searchQuery: '',
             threads: [],
             threadCache: new Map(),
+            folderCache: new Map(),
+            attachmentIdsByAcc: {},
             knownIds: {},
             lastHistoryId: {},
             activeKey: null,
+            extraWideReader: false,
+            minimizedThreads: [],
+            composeMinimized: false,
+            composeMaximized: false,
+            hiddenMsgIds: {},
+            collapsedMsgIds: {},
             selectedKeys: new Set(),
             replyMode: 'reply',
             inlineFwdAtts: [],
@@ -1054,6 +1291,21 @@
             scheduleTarget: 'compose',
             prefs: { intervalSec: 60, sound: true },
             syncTimer: null,
+            idbSaveTimer: null,
+
+            // Fast Pagination & Virtual Scroll State
+            loadReqId: 0,
+            isPaginating: false,
+            renderLimit: 80,
+            hoverTimer: null,
+
+            // Rich Editor Selection, Image & Link State
+            savedRanges: {},
+            selectedImg: null,
+            selectedAnchor: null,
+            activeEditorId: 'composeEditor',
+            linkModalState: { editorId: 'composeEditor', mode: 'text', linkType: 'web', targetImg: null, targetAnchor: null },
+            imgUrlTargetEditor: 'composeEditor',
 
             meta: {
                 customFolders: [
@@ -1076,6 +1328,7 @@
                 this.initTheme();
                 this.loadStorage();
                 this.bindKeysAndOutsideClicks();
+                this.bindRichEditors();
                 this.renderColorPicker();
 
                 for (const acc of this.accounts) {
@@ -1086,10 +1339,20 @@
                 this.startSyncLoop();
 
                 if (this.accounts.length > 0) {
+                    // 1. Hydrate IndexedDB cache first (~15ms) so inbox renders immediately!
+                    await this.hydrateFastCache();
+                    const initialKey = this.getViewCacheKey();
+                    const cachedKeys = this.folderCache.get(initialKey);
+                    if (cachedKeys?.length) {
+                        this.threads = cachedKeys.map(k => this.threadCache.get(k)).filter(Boolean);
+                        this.renderAll();
+                    }
+
+                    // 2. Kick off live mailbox stream immediately in parallel with background tasks
+                    this.loadCurrentMailbox();
                     this.fetchUserPhotos();
-                    await this.loadCloudMeta();
-                    await this.syncGmailLabelsWithCustomFolders();
-                    await this.loadCurrentMailbox();
+                    this.refreshAttachmentIdsIndex();
+                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
                 }
             },
 
@@ -1122,6 +1385,29 @@
                 document.getElementById('oauthClientIdIn').value = this.oauthClientId;
                 document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
                 document.getElementById('soundToggleBtn').textContent = this.prefs.sound ? 'On' : 'Muted';
+            },
+
+            async hydrateFastCache() {
+                try {
+                    const savedThreads = await FastDB.get('threadCache_v1');
+                    if (Array.isArray(savedThreads)) {
+                        savedThreads.forEach(([k, v]) => this.threadCache.set(k, v));
+                    }
+                    const savedFolders = await FastDB.get('folderCache_v1');
+                    if (Array.isArray(savedFolders)) {
+                        savedFolders.forEach(([k, v]) => this.folderCache.set(k, v));
+                    }
+                } catch (_) {}
+            },
+
+            schedulePersistFastCache() {
+                if (this.idbSaveTimer) clearTimeout(this.idbSaveTimer);
+                this.idbSaveTimer = setTimeout(() => {
+                    // Keep up to 2,500 recent threads in IndexedDB for instant startup
+                    const entries = [...this.threadCache.entries()].slice(-2500);
+                    FastDB.set('threadCache_v1', entries);
+                    FastDB.set('folderCache_v1', [...this.folderCache.entries()]);
+                }, 900);
             },
 
             saveMeta() {
@@ -1173,6 +1459,462 @@
             },
 
             // =====================================================================
+            // 1. GMAIL-STYLE RICH EDITORS: TEXT & PICTURE LINKING + MEDIA BUBBLE
+            // =====================================================================
+            bindRichEditors() {
+                ['composeEditor', 'inlineReplyEditor', 'sigEditor'].forEach(editorId => {
+                    const ed = document.getElementById(editorId);
+                    if (!ed) return;
+
+                    const trackSel = () => {
+                        this.activeEditorId = editorId;
+                        this.saveEditorSelection(editorId);
+                    };
+
+                    ed.addEventListener('keyup', (e) => {
+                        trackSel();
+                        this.inspectCaretForLinkBubble(editorId);
+                    });
+                    ed.addEventListener('mouseup', () => {
+                        trackSel();
+                    });
+                    ed.addEventListener('focus', () => {
+                        this.activeEditorId = editorId;
+                    });
+                    ed.addEventListener('scroll', () => this.hideMediaBubble());
+
+                    ed.addEventListener('click', (e) => {
+                        this.activeEditorId = editorId;
+                        const img = e.target.closest('img');
+                        if (img && ed.contains(img)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            this.selectEditorImage(editorId, img);
+                            return;
+                        }
+                        this.clearSelectedImage();
+                        const anchor = e.target.closest('a');
+                        if (anchor && ed.contains(anchor)) {
+                            this.showAnchorBubble(editorId, anchor);
+                        } else {
+                            this.hideMediaBubble();
+                        }
+                    });
+                });
+            },
+
+            saveEditorSelection(editorId) {
+                const ed = document.getElementById(editorId);
+                const sel = window.getSelection();
+                if (!ed || !sel || sel.rangeCount === 0) return;
+                const range = sel.getRangeAt(0);
+                if (ed.contains(range.commonAncestorContainer)) {
+                    this.savedRanges[editorId] = range.cloneRange();
+                }
+            },
+
+            restoreEditorSelection(editorId) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return null;
+                ed.focus();
+                const saved = this.savedRanges[editorId];
+                const sel = window.getSelection();
+                if (saved && sel) {
+                    try {
+                        sel.removeAllRanges();
+                        sel.addRange(saved);
+                        return saved;
+                    } catch (_) {}
+                }
+                return sel?.rangeCount ? sel.getRangeAt(0) : null;
+            },
+
+            clearSelectedImage() {
+                document.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+                this.selectedImg = null;
+            },
+
+            selectEditorImage(editorId, img) {
+                this.clearSelectedImage();
+                this.activeEditorId = editorId;
+                this.selectedImg = img;
+                img.classList.add('pm-selected-img');
+                this.showImageBubble(editorId, img);
+            },
+
+            inspectCaretForLinkBubble(editorId) {
+                if (this.selectedImg) return;
+                const sel = window.getSelection();
+                if (!sel || !sel.anchorNode) return;
+                const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+                const anchor = el?.closest?.('a');
+                const ed = document.getElementById(editorId);
+                if (anchor && ed?.contains(anchor)) {
+                    this.showAnchorBubble(editorId, anchor);
+                } else {
+                    this.hideMediaBubble();
+                }
+            },
+
+            positionBubbleNear(targetEl) {
+                const bubble = document.getElementById('editorMediaBubble');
+                const rect = targetEl.getBoundingClientRect();
+                bubble.classList.remove('hidden');
+                const bw = bubble.offsetWidth || 320;
+                const bh = bubble.offsetHeight || 38;
+                let top = rect.bottom + 6;
+                if (top + bh > window.innerHeight - 12) {
+                    top = Math.max(12, rect.top - bh - 8);
+                }
+                let left = Math.max(12, Math.min(rect.left, window.innerWidth - bw - 12));
+                bubble.style.top = `${top}px`;
+                bubble.style.left = `${left}px`;
+            },
+
+            showImageBubble(editorId, img) {
+                const bubble = document.getElementById('editorMediaBubble');
+                const parentLink = img.closest('a');
+                const href = parentLink?.getAttribute('href') || '';
+                const shortHref = href.length > 28 ? href.slice(0, 26) + '…' : href;
+
+                bubble.innerHTML = `
+                    <span class="font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1 pr-1 border-r border-slate-200 dark:border-slate-700">
+                        <i class="ph-bold ph-image text-brand-600"></i> Picture
+                    </span>
+                    ${href ? `
+                        <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-medium hover:underline max-w-[140px] truncate" title="${esc(href)}">${esc(shortHref)}</a>
+                        <button type="button" onclick="app.openLinkModal('${editorId}', true)" class="px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 font-semibold">Edit Link</button>
+                        <button type="button" onclick="app.unlinkSelectedImage()" class="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold">Unlink</button>
+                    ` : `
+                        <button type="button" onclick="app.openLinkModal('${editorId}', true)" class="px-2 py-0.5 rounded bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1">
+                            <i class="ph-bold ph-link"></i> Add Link
+                        </button>
+                    `}
+                    <span class="h-3.5 w-px bg-slate-200 dark:bg-slate-700"></span>
+                    <button type="button" onclick="app.resizeSelectedImage('120px')" class="px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800" title="Small (120px)">S</button>
+                    <button type="button" onclick="app.resizeSelectedImage('240px')" class="px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800" title="Medium (240px)">M</button>
+                    <button type="button" onclick="app.resizeSelectedImage('420px')" class="px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800" title="Large (420px)">L</button>
+                    <button type="button" onclick="app.resizeSelectedImage('100%')" class="px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800" title="Original Fit">100%</button>
+                    <button type="button" onclick="app.removeSelectedImage()" class="p-1 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15" title="Remove Picture"><i class="ph-bold ph-trash"></i></button>
+                `;
+                this.positionBubbleNear(img);
+            },
+
+            showAnchorBubble(editorId, anchor) {
+                this.selectedAnchor = anchor;
+                const bubble = document.getElementById('editorMediaBubble');
+                const href = anchor.getAttribute('href') || '#';
+                const shortHref = href.length > 34 ? href.slice(0, 32) + '…' : href;
+
+                bubble.innerHTML = `
+                    <span class="text-slate-400 flex items-center gap-1"><i class="ph-bold ph-link text-brand-600"></i></span>
+                    <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline max-w-[190px] truncate" title="${esc(href)}">${esc(shortHref)}</a>
+                    <span class="text-slate-300 dark:text-slate-700">|</span>
+                    <button type="button" onclick="app.openLinkModalForAnchor('${editorId}')" class="px-2 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200">Change</button>
+                    <button type="button" onclick="app.unlinkSelectedAnchor()" class="px-2 py-0.5 rounded hover:bg-rose-50 dark:hover:bg-rose-500/15 font-semibold text-rose-600">Remove</button>
+                `;
+                this.positionBubbleNear(anchor);
+            },
+
+            hideMediaBubble() {
+                document.getElementById('editorMediaBubble')?.classList.add('hidden');
+            },
+
+            resizeSelectedImage(maxWidthVal) {
+                if (!this.selectedImg) return;
+                this.selectedImg.style.width = maxWidthVal === '100%' ? '' : maxWidthVal;
+                this.selectedImg.style.maxWidth = maxWidthVal;
+                this.selectedImg.style.height = 'auto';
+                this.positionBubbleNear(this.selectedImg);
+            },
+
+            unlinkSelectedImage() {
+                if (!this.selectedImg) return;
+                const parentA = this.selectedImg.closest('a');
+                if (parentA) {
+                    parentA.replaceWith(this.selectedImg);
+                    this.toast('Removed link from picture');
+                }
+                this.showImageBubble(this.activeEditorId, this.selectedImg);
+            },
+
+            removeSelectedImage() {
+                if (!this.selectedImg) return;
+                const parentA = this.selectedImg.closest('a');
+                if (parentA && parentA.childNodes.length === 1) parentA.remove();
+                else this.selectedImg.remove();
+                this.selectedImg = null;
+                this.hideMediaBubble();
+            },
+
+            unlinkSelectedAnchor() {
+                const a = this.selectedAnchor;
+                if (!a) return;
+                const frag = document.createDocumentFragment();
+                while (a.firstChild) frag.appendChild(a.firstChild);
+                a.replaceWith(frag);
+                this.selectedAnchor = null;
+                this.hideMediaBubble();
+                this.toast('Link removed');
+            },
+
+            openLinkModalForAnchor(editorId) {
+                if (!this.selectedAnchor) return;
+                const imgInside = this.selectedAnchor.querySelector('img');
+                if (imgInside) {
+                    this.selectEditorImage(editorId, imgInside);
+                    this.openLinkModal(editorId, true);
+                    return;
+                }
+                this.linkModalState = {
+                    editorId,
+                    mode: 'anchor',
+                    linkType: (this.selectedAnchor.getAttribute('href') || '').startsWith('mailto:') ? 'email' : 'web',
+                    targetImg: null,
+                    targetAnchor: this.selectedAnchor
+                };
+                this.populateAndShowLinkModal(
+                    this.selectedAnchor.textContent || '',
+                    (this.selectedAnchor.getAttribute('href') || '').replace(/^mailto:/i, ''),
+                    true
+                );
+            },
+
+            openLinkModal(editorId, forceImage = false) {
+                this.activeEditorId = editorId;
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+
+                // Case 1: Image is currently selected inside this editor
+                if ((forceImage || this.selectedImg) && this.selectedImg && ed.contains(this.selectedImg)) {
+                    const parentA = this.selectedImg.closest('a');
+                    const rawHref = parentA?.getAttribute('href') || '';
+                    const isMail = rawHref.toLowerCase().startsWith('mailto:');
+                    this.linkModalState = {
+                        editorId,
+                        mode: 'image',
+                        linkType: isMail ? 'email' : 'web',
+                        targetImg: this.selectedImg,
+                        targetAnchor: parentA || null
+                    };
+                    document.getElementById('linkImgThumb').src = this.selectedImg.src;
+                    this.populateAndShowLinkModal('', rawHref.replace(/^mailto:/i, ''), Boolean(parentA));
+                    return;
+                }
+
+                // Case 2: Check if selection contains an <img> or lies inside an existing <a>
+                const range = this.restoreEditorSelection(editorId);
+                if (range) {
+                    const frag = range.cloneContents();
+                    const fragImg = frag.querySelector?.('img');
+                    if (fragImg) {
+                        // Locate actual image in DOM
+                        const domImg = [...ed.querySelectorAll('img')].find(i => i.src === fragImg.src);
+                        if (domImg) {
+                            this.selectEditorImage(editorId, domImg);
+                            this.openLinkModal(editorId, true);
+                            return;
+                        }
+                    }
+                    const containerEl = range.commonAncestorContainer.nodeType === 1
+                        ? range.commonAncestorContainer
+                        : range.commonAncestorContainer.parentElement;
+                    const existingA = containerEl?.closest?.('a');
+                    if (existingA && ed.contains(existingA)) {
+                        this.selectedAnchor = existingA;
+                        this.openLinkModalForAnchor(editorId);
+                        return;
+                    }
+                }
+
+                // Case 3: Selected text or empty cursor insertion
+                const selectedText = range ? range.toString() : '';
+                this.linkModalState = {
+                    editorId,
+                    mode: 'text',
+                    linkType: 'web',
+                    targetImg: null,
+                    targetAnchor: null
+                };
+                this.populateAndShowLinkModal(selectedText, '', false);
+            },
+
+            populateAndShowLinkModal(displayText, rawUrl, canRemove) {
+                const isImg = this.linkModalState.mode === 'image';
+                document.getElementById('linkModalTitle').textContent = isImg ? 'Insert / Edit Picture Link' : (canRemove ? 'Edit Link' : 'Insert Link');
+                document.getElementById('linkImgPreviewWrap').classList.toggle('hidden', !isImg);
+                document.getElementById('linkTextDisplayWrap').classList.toggle('hidden', isImg);
+                document.getElementById('linkTextIn').value = displayText;
+                document.getElementById('linkUrlIn').value = rawUrl;
+                document.getElementById('linkRemoveBtn').classList.toggle('hidden', !canRemove);
+                this.setLinkModalType(this.linkModalState.linkType);
+                this.updateLinkTestHref();
+                this.hideMediaBubble();
+                this.openModal('linkModal');
+                setTimeout(() => document.getElementById('linkUrlIn').focus(), 40);
+            },
+
+            setLinkModalType(type) {
+                this.linkModalState.linkType = type;
+                const webBtn = document.getElementById('linkTypeWebBtn');
+                const mailBtn = document.getElementById('linkTypeMailBtn');
+                const urlIn = document.getElementById('linkUrlIn');
+                if (type === 'web') {
+                    webBtn.className = 'px-2.5 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs';
+                    mailBtn.className = 'px-2.5 py-0.5 rounded-md font-medium text-slate-500';
+                    urlIn.placeholder = 'https://example.com';
+                } else {
+                    mailBtn.className = 'px-2.5 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs';
+                    webBtn.className = 'px-2.5 py-0.5 rounded-md font-medium text-slate-500';
+                    urlIn.placeholder = 'name@company.com';
+                }
+                this.updateLinkTestHref();
+            },
+
+            updateLinkTestHref() {
+                const raw = document.getElementById('linkUrlIn').value;
+                const href = normalizeHref(raw, this.linkModalState.linkType === 'email');
+                const testA = document.getElementById('linkTestAnchor');
+                testA.href = href || '#';
+            },
+
+            removeCurrentLinkFromModal() {
+                if (this.linkModalState.mode === 'image' && this.linkModalState.targetImg) {
+                    this.selectedImg = this.linkModalState.targetImg;
+                    this.unlinkSelectedImage();
+                } else if (this.linkModalState.targetAnchor) {
+                    this.selectedAnchor = this.linkModalState.targetAnchor;
+                    this.unlinkSelectedAnchor();
+                }
+                this.closeModal('linkModal');
+            },
+
+            applyLinkModal(e) {
+                e.preventDefault();
+                const { editorId, mode, linkType, targetImg, targetAnchor } = this.linkModalState;
+                const ed = document.getElementById(editorId);
+                const rawUrl = document.getElementById('linkUrlIn').value.trim();
+                const href = normalizeHref(rawUrl, linkType === 'email');
+                if (!ed || !href) return;
+
+                if (mode === 'image' && targetImg) {
+                    let parentA = targetImg.closest('a');
+                    if (parentA && ed.contains(parentA)) {
+                        parentA.href = href;
+                        parentA.target = '_blank';
+                        parentA.rel = 'noopener noreferrer';
+                    } else {
+                        const a = document.createElement('a');
+                        a.href = href;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.style.display = 'inline-block';
+                        targetImg.parentNode.insertBefore(a, targetImg);
+                        a.appendChild(targetImg);
+                    }
+                    this.closeModal('linkModal');
+                    this.selectEditorImage(editorId, targetImg);
+                    this.toast('Link attached to picture');
+                    return;
+                }
+
+                const labelText = document.getElementById('linkTextIn').value.trim() || rawUrl;
+
+                if (mode === 'anchor' && targetAnchor && ed.contains(targetAnchor)) {
+                    targetAnchor.href = href;
+                    targetAnchor.target = '_blank';
+                    targetAnchor.rel = 'noopener noreferrer';
+                    targetAnchor.textContent = labelText;
+                    this.closeModal('linkModal');
+                    this.toast('Link updated');
+                    return;
+                }
+
+                // Insert or replace text range inside editor
+                const range = this.restoreEditorSelection(editorId);
+                const a = document.createElement('a');
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.textContent = labelText;
+
+                if (range && ed.contains(range.commonAncestorContainer)) {
+                    range.deleteContents();
+                    range.insertNode(a);
+                    // Move caret right after inserted link
+                    const after = document.createRange();
+                    after.setStartAfter(a);
+                    after.collapse(true);
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(after);
+                    this.savedRanges[editorId] = after.cloneRange();
+                } else {
+                    ed.appendChild(a);
+                }
+
+                this.closeModal('linkModal');
+                this.toast('Link inserted');
+            },
+
+            applyTextColor(editorId, hexColor) {
+                this.restoreEditorSelection(editorId);
+                document.execCommand('foreColor', false, hexColor);
+                this.saveEditorSelection(editorId);
+            },
+
+            promptImageUrl(editorId) {
+                this.saveEditorSelection(editorId);
+                this.imgUrlTargetEditor = editorId;
+                document.getElementById('imgUrlModalInput').value = '';
+                document.getElementById('imgUrlModalLink').value = '';
+                this.openModal('imgUrlModal');
+                setTimeout(() => document.getElementById('imgUrlModalInput').focus(), 40);
+            },
+
+            applyImgUrlModal(e) {
+                e.preventDefault();
+                const imgUrl = document.getElementById('imgUrlModalInput').value.trim();
+                const clickUrl = document.getElementById('imgUrlModalLink').value.trim();
+                if (!imgUrl) return;
+                this.insertImageElementAtCursor(this.imgUrlTargetEditor, imgUrl, clickUrl ? normalizeHref(clickUrl) : '');
+                this.closeModal('imgUrlModal');
+            },
+
+            insertImageElementAtCursor(editorId, src, optionalHref = '') {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                const img = document.createElement('img');
+                img.src = src;
+                img.setAttribute('referrerpolicy', 'no-referrer');
+                img.style.maxWidth = '280px';
+                img.style.height = 'auto';
+                img.style.borderRadius = '8px';
+
+                let nodeToInsert = img;
+                if (optionalHref) {
+                    const a = document.createElement('a');
+                    a.href = optionalHref;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.style.display = 'inline-block';
+                    a.appendChild(img);
+                    nodeToInsert = a;
+                }
+
+                const range = this.restoreEditorSelection(editorId);
+                if (range && ed.contains(range.commonAncestorContainer)) {
+                    range.collapse(false);
+                    range.insertNode(nodeToInsert);
+                } else {
+                    const p = document.createElement('p');
+                    p.appendChild(nodeToInsert);
+                    ed.appendChild(p);
+                }
+                setTimeout(() => this.selectEditorImage(editorId, img), 30);
+            },
+
+            // =====================================================================
             // MULTI-ACCOUNT AUTHENTICATION & SILENT 45M TOKEN AUTO-RENEWAL
             // =====================================================================
             async signInAccount(hintEmail = '') {
@@ -1206,20 +1948,19 @@
                     if (pIdx >= 0) this.savedProfiles[pIdx] = { email, displayName: accObj.displayName, photoURL: accObj.photoURL };
                     else this.savedProfiles.push({ email, displayName: accObj.displayName, photoURL: accObj.photoURL });
 
-                    // Also ensure named slot under exact email
                     this.slots['puremail_slot_' + email.replace(/[^a-z0-9]/gi, '_')] = slot;
 
                     this.saveAccounts();
                     document.getElementById('topAlertBanner').classList.add('hidden');
                     this.updateShellVisibility();
                     this.fetchUserPhotos();
-                    await this.loadCloudMeta();
-                    await this.syncGmailLabelsWithCustomFolders();
-                    await this.loadCurrentMailbox();
+                    this.refreshAttachmentIdsIndex();
+                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
+                    await this.loadCurrentMailbox(true);
                     this.toast(`Connected ${email}`);
                 } catch (err) {
                     const msg = err.code === 'auth/unauthorized-domain'
-                        ? `Domain "${location.hostname || 'preview-iframe'}" is not authorized in Firebase Auth yet. Deploy index.html to GitHub Pages and add yourusername.github.io under Firebase Console → Authentication → Settings → Authorized domains.`
+                        ? `Domain "${location.hostname || 'preview-iframe'}" is not authorized in Firebase Auth yet. Add this domain under Firebase Console → Authentication → Settings → Authorized domains.`
                         : `Sign-in error: ${err.message}`;
                     const b = document.getElementById('loginBanner');
                     b.textContent = msg;
@@ -1257,6 +1998,8 @@
                 try { await signOut(slot.auth); } catch (_) {}
                 this.accounts = this.accounts.filter(a => a.email !== email);
                 this.threads = this.threads.filter(t => t.accountEmail !== email);
+                this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
+                if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
                 if (this.accountScope === email) this.accountScope = 'ALL';
                 this.saveAccounts();
                 this.updateShellVisibility();
@@ -1264,7 +2007,7 @@
 
             async fetchUserPhotos() {
                 let changed = false;
-                for (const acc of this.accounts) {
+                await Promise.all(this.accounts.map(async (acc) => {
                     try {
                         const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
                             headers: { Authorization: `Bearer ${acc.accessToken}` }
@@ -1277,12 +2020,31 @@
                             }
                         }
                     } catch (_) {}
-                }
+                }));
                 if (changed) { this.saveAccounts(); this.renderAccountControls(); }
             },
 
+            async refreshAttachmentIdsIndex() {
+                // Lightweight background index so hasAttachment works accurately on ALL metadata rows!
+                await Promise.all(this.accounts.map(async (acc) => {
+                    try {
+                        const res = await this.gmailReq(acc.email, '/threads?maxResults=500&q=has:attachment');
+                        const set = new Set((res.threads || []).map(t => t.id));
+                        this.attachmentIdsByAcc[acc.email] = set;
+                        let updated = false;
+                        this.threadCache.forEach(th => {
+                            if (th.accountEmail === acc.email && set.has(th.id) && !th.hasAttachment) {
+                                th.hasAttachment = true;
+                                updated = true;
+                            }
+                        });
+                        if (updated && this.quickTab === 'attachments') this.renderThreadList();
+                    } catch (_) {}
+                }));
+            },
+
             // =====================================================================
-            // QUOTA-SAFE GMAIL API CLIENT (WITH BACKOFF & 401/403 SEPARATION)
+            // QUOTA-SAFE GMAIL API CLIENT
             // =====================================================================
             async gmailReq(email, path, opts = {}, retry = 0) {
                 const acc = this.accounts.find(a => a.email === email);
@@ -1309,11 +2071,11 @@
                     const reason = errJson?.error?.errors?.[0]?.reason || '';
                     const isQuota = res.status === 429 || /quota|rateLimit|userRateLimit/i.test(reason + (errJson?.error?.message || ''));
                     if (isQuota) {
-                        if (retry < 2) {
-                            await sleep(1400 * (retry + 1));
+                        if (retry < 3) {
+                            await sleep(900 * (retry + 1));
                             return this.gmailReq(email, path, opts, retry + 1);
                         }
-                        throw new Error('Gmail burst rate limit reached — cooling down automatically');
+                        throw new Error('Gmail rate limit reached — cooling down');
                     }
                     this.showTopBanner(`Permission needed on ${email} for full folder/delete actions.`, 'Grant Access', () => this.signInAccount(email));
                     throw new Error(errJson?.error?.message || 'Permission denied');
@@ -1339,20 +2101,18 @@
             // CUSTOM FOLDERS <-> GMAIL USER LABELS SYNC & AUTO-FILTER ENGINE
             // =====================================================================
             async syncGmailLabelsWithCustomFolders() {
-                for (const acc of this.accounts) {
+                await Promise.all(this.accounts.map(async (acc) => {
                     try {
                         const data = await this.gmailReq(acc.email, '/labels');
                         const userLabels = (data.labels || []).filter(l => l.type === 'user');
 
-                        // Ensure PureMail custom folders link to matching Gmail labels
                         for (const cf of this.meta.customFolders) {
                             cf.gmailLabelIds = cf.gmailLabelIds || {};
                             const match = userLabels.find(l => l.name.toLowerCase() === cf.name.toLowerCase());
                             if (match) cf.gmailLabelIds[acc.email] = match.id;
                         }
 
-                        // Also import existing top-level Gmail user labels into Custom Folders if not present
-                        userLabels.slice(0, 15).forEach((gl, idx) => {
+                        userLabels.slice(0, 20).forEach((gl, idx) => {
                             if (gl.name.startsWith('CATEGORY_')) return;
                             const exists = this.meta.customFolders.find(c => c.name.toLowerCase() === gl.name.toLowerCase());
                             if (!exists) {
@@ -1365,7 +2125,7 @@
                             }
                         });
                     } catch (_) {}
-                }
+                }));
                 this.saveMeta();
                 this.renderSidebar();
             },
@@ -1420,9 +2180,7 @@
                 this.meta.customFolders.push(newF);
                 this.closeModal('newFolderModal');
 
-                for (const acc of this.accounts) {
-                    await this.ensureGmailLabelForFolder(newF, acc.email);
-                }
+                await Promise.all(this.accounts.map(acc => this.ensureGmailLabelForFolder(newF, acc.email)));
                 this.saveMeta();
                 this.renderAll();
                 this.toast(`Created folder "${name}"`);
@@ -1456,19 +2214,22 @@
                 const addLabelIds = labelId ? [labelId] : [];
                 const removeLabelIds = skipInbox ? ['INBOX'] : [];
 
+                if (labelId && !t.labelIds.includes(labelId)) t.labelIds.push(labelId);
+                if (skipInbox) t.labelIds = t.labelIds.filter(l => l !== 'INBOX');
+
                 if (addLabelIds.length || removeLabelIds.length) {
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ addLabelIds, removeLabelIds })
-                        });
-                    } catch (_) {}
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ addLabelIds, removeLabelIds })
+                    }).catch(() => {});
                 }
 
                 if (skipInbox && this.currentFolder === 'inbox') {
                     this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
+                    if (this.activeKey === compositeKey) this.activeKey = null;
                 }
                 this.saveMeta();
+                this.schedulePersistFastCache();
                 this.renderAll();
             },
 
@@ -1476,35 +2237,34 @@
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 const folder = this.meta.customFolders.find(f => f.id === folderId);
                 this.meta.threadFolders[compositeKey] = (this.meta.threadFolders[compositeKey] || []).filter(id => id !== folderId);
-                if (t && folder?.gmailLabelIds?.[t.accountEmail]) {
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ removeLabelIds: [folder.gmailLabelIds[t.accountEmail]] })
-                        });
-                    } catch (_) {}
+                const gid = folder?.gmailLabelIds?.[t?.accountEmail];
+                if (t && gid) {
+                    t.labelIds = t.labelIds.filter(l => l !== gid);
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ removeLabelIds: [gid] })
+                    }).catch(() => {});
                 }
                 if (this.currentFolder === folderId) {
                     this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
+                    if (this.activeKey === compositeKey) this.activeKey = null;
                 }
                 this.saveMeta();
                 this.renderAll();
             },
 
             async setThreadCategory(compositeKey, catId) {
-                const t = this.threads.find(x => x.compositeKey === compositeKey);
+                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
                 this.meta.threadCategories[compositeKey] = catId;
                 t.category = catId;
                 const catMeta = CATEGORIES.find(c => c.id === catId);
                 if (catMeta?.gmailLabel) {
-                    const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(l => l !== catMeta.gmailLabel);
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ addLabelIds: [catMeta.gmailLabel], removeLabelIds: otherLabels })
-                        });
-                    } catch (_) {}
+                    const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(Boolean).filter(l => l !== catMeta.gmailLabel);
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ addLabelIds: [catMeta.gmailLabel], removeLabelIds: otherLabels })
+                    }).catch(() => {});
                 }
                 this.closeAllPopovers();
                 this.saveMeta();
@@ -1513,7 +2273,7 @@
             },
 
             // =====================================================================
-            // GMAIL FILTER RULES ENGINE (AUTO-CATEGORIZE & AUTO-FOLDER)
+            // GMAIL FILTER RULES ENGINE
             // =====================================================================
             populateFilterFolderDropdown() {
                 const sel = document.getElementById('frFolderSelect');
@@ -1555,7 +2315,7 @@
             },
 
             openFilterFromActiveThread() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey);
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
                 const last = t.messages[t.messages.length - 1];
                 this.openFilterModal({ from: last?.senderEmail || '' });
@@ -1610,7 +2370,7 @@
                 if (r.skipInbox) removeLabelIds.push('INBOX');
                 if (r.star) { t.starred = true; addLabelIds.push('STARRED'); }
                 if (r.markRead) { t.unread = false; removeLabelIds.push('UNREAD'); }
-                if (r.important) addLabelIds.push('IMPORTANT');
+                if (r.important) { t.important = true; addLabelIds.push('IMPORTANT'); }
 
                 if (addLabelIds.length || removeLabelIds.length) {
                     try {
@@ -1642,7 +2402,7 @@
                     if (!nfName) { this.toast('Enter a name for the new folder'); return; }
                     const createdF = { id: 'cf_' + Date.now(), name: nfName, color: 'indigo', gmailLabelIds: {} };
                     this.meta.customFolders.push(createdF);
-                    for (const acc of this.accounts) await this.ensureGmailLabelForFolder(createdF, acc.email);
+                    await Promise.all(this.accounts.map(acc => this.ensureGmailLabelForFolder(createdF, acc.email)));
                     folderId = createdF.id;
                 }
 
@@ -1665,12 +2425,11 @@
 
                 if (applyNow) {
                     let matchCount = 0;
-                    // Apply to loaded threads + query matching threads from Gmail
                     const q = this.buildRuleGmailQuery(rule);
                     if (q) {
                         for (const acc of this.getTargetAccounts()) {
                             try {
-                                const res = await this.gmailReq(acc.email, `/threads?maxResults=20&q=${encodeURIComponent(q)}`);
+                                const res = await this.gmailReq(acc.email, `/threads?maxResults=50&q=${encodeURIComponent(q)}`);
                                 for (const item of (res.threads || [])) {
                                     const ck = `${acc.email}::${item.id}`;
                                     let th = this.threadCache.get(ck) || await this.fetchThreadSummary(acc.email, item.id);
@@ -1690,7 +2449,7 @@
                         }
                     }
                     this.saveMeta();
-                    await this.loadCurrentMailbox();
+                    await this.loadCurrentMailbox(true);
                     this.toast(`Filter saved & applied to ${matchCount} conversation(s)`);
                 } else {
                     this.toast('Filter rule saved for incoming mail');
@@ -1740,10 +2499,14 @@
             },
 
             // =====================================================================
-            // MAILBOX LOADING, PARSING & BACKGROUND AUTO-SYNC
+            // 2 & 3. ULTRA-FAST FULL MAILBOX STREAMING (ALL MESSAGES + 0ms SWITCHING)
             // =====================================================================
             getTargetAccounts() {
                 return this.accountScope === 'ALL' ? this.accounts : this.accounts.filter(a => a.email === this.accountScope);
+            },
+
+            getViewCacheKey() {
+                return `${this.accountScope}::${this.currentFolder}::${this.currentCategory}::${this.searchQuery || ''}`;
             },
 
             detectThreadCategory(labelIds, ck) {
@@ -1752,7 +2515,40 @@
                 if (labelIds.includes('CATEGORY_SOCIAL')) return 'SOCIAL';
                 if (labelIds.includes('CATEGORY_UPDATES')) return 'UPDATES';
                 if (labelIds.includes('CATEGORY_FORUMS')) return 'FORUMS';
-                return 'ALL';
+                return 'PRIMARY';
+            },
+
+            projectThreadsFromLocalCache() {
+                // Instant 0ms local fallback projection when switching folders before network completes
+                if (this.searchQuery) return null;
+                const targetEmails = new Set(this.getTargetAccounts().map(a => a.email));
+                const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                const sysF = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                const out = [];
+
+                this.threadCache.forEach((th, ck) => {
+                    if (!targetEmails.has(th.accountEmail)) return;
+                    if (customF) {
+                        const gid = customF.gmailLabelIds?.[th.accountEmail];
+                        if ((this.meta.threadFolders[ck] || []).includes(customF.id) || (gid && th.labelIds.includes(gid))) {
+                            out.push(th);
+                        }
+                        return;
+                    }
+                    if (!sysF?.labelMatch) return;
+                    if (sysF.labelMatch === 'ALLMAIL') {
+                        if (!th.inTrash && !th.inSpam) out.push(th);
+                    } else if (th.labelIds.includes(sysF.labelMatch)) {
+                        if (this.currentFolder === 'inbox' && this.currentCategory !== 'ALL') {
+                            if (th.category === this.currentCategory) out.push(th);
+                        } else {
+                            out.push(th);
+                        }
+                    }
+                });
+
+                out.sort((a, b) => b.lastDate - a.lastDate);
+                return out.length ? out : null;
             },
 
             async fetchThreadSummary(email, threadId, format = 'metadata') {
@@ -1799,7 +2595,6 @@
                     };
                 });
 
-                // Map any Gmail user labels back to Custom Folders automatically
                 this.meta.customFolders.forEach(cf => {
                     const gid = cf.gmailLabelIds?.[email];
                     if (gid && allLabels.has(gid)) {
@@ -1811,6 +2606,11 @@
 
                 const last = parsedMsgs[parsedMsgs.length - 1];
                 const labelArr = [...allLabels];
+                const knownAttSet = this.attachmentIdsByAcc[email];
+                const hasAttachment = allAtts.length > 0
+                    || Boolean(cached?.hasAttachment)
+                    || Boolean(knownAttSet?.has(raw.id));
+
                 const threadObj = {
                     compositeKey: ck,
                     id: raw.id,
@@ -1819,24 +2619,26 @@
                     snippet: last.snippet,
                     unread: labelArr.includes('UNREAD'),
                     starred: labelArr.includes('STARRED'),
+                    important: labelArr.includes('IMPORTANT'),
+                    isDraft: labelArr.includes('DRAFT'),
                     inTrash: labelArr.includes('TRASH'),
                     inSpam: labelArr.includes('SPAM'),
                     labelIds: labelArr,
                     category: this.detectThreadCategory(labelArr, ck),
-                    hasAttachment: allAtts.length > 0 || labelArr.includes('HAS_ATTACHMENT'),
+                    hasAttachment,
                     lastDate: last.internalDate,
                     timeShort: new Date(last.internalDate).toDateString() === new Date().toDateString()
                         ? new Date(last.internalDate).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
                         : new Date(last.internalDate).toLocaleDateString([], { month: 'short', day: 'numeric' }),
                     messages: parsedMsgs,
-                    attachments: allAtts,
+                    attachments: allAtts.length ? allAtts : (cached?.attachments || []),
                     fullLoaded: format === 'full'
                 };
                 this.threadCache.set(ck, threadObj);
                 return threadObj;
             },
 
-            buildActiveQuery(email) {
+            buildActiveQuery() {
                 if (this.searchQuery) return this.searchQuery;
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
                 if (customF) {
@@ -1850,63 +2652,232 @@
                 return q;
             },
 
-            async loadCurrentMailbox() {
+            stopPagination() {
+                this.loadReqId++;
+                this.isPaginating = false;
+                document.getElementById('listLoadingBar').classList.add('hidden');
+                document.getElementById('paginationFooter').classList.add('hidden');
+                document.getElementById('streamStatusChip').classList.add('hidden');
+            },
+
+            async refreshUnreadBadgesAsync(accounts) {
+                await Promise.all(accounts.map(async (acc) => {
+                    try {
+                        const [prof, inboxLbl] = await Promise.all([
+                            this.gmailReq(acc.email, '/profile').catch(() => null),
+                            this.gmailReq(acc.email, '/labels/INBOX').catch(() => null)
+                        ]);
+                        if (prof?.historyId) this.lastHistoryId[acc.email] = prof.historyId;
+                        if (inboxLbl) acc.unread = inboxLbl.threadsUnread || 0;
+                    } catch (_) {}
+                }));
+                this.updateDocTitle();
+                this.renderAccountControls();
+                this.renderSidebar();
+            },
+
+            renderSkeletonList() {
+                const listEl = document.getElementById('threadListEl');
+                listEl.innerHTML = Array.from({ length: 9 }).map(() => `
+                    <div class="px-4 py-3 flex items-center gap-3 animate-pulse">
+                        <div class="w-4 h-4 rounded bg-slate-200 dark:bg-slate-800"></div>
+                        <div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+                        <div class="flex-1 space-y-2 min-w-0">
+                            <div class="flex justify-between gap-4">
+                                <div class="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800"></div>
+                                <div class="h-2.5 w-14 rounded bg-slate-100 dark:bg-slate-800"></div>
+                            </div>
+                            <div class="h-2.5 w-3/4 rounded bg-slate-100 dark:bg-slate-800"></div>
+                        </div>
+                    </div>
+                `).join('');
+            },
+
+            async loadCurrentMailbox(forceFresh = false) {
                 if (!this.accounts.length) return;
+                const reqId = ++this.loadReqId;
+                this.renderLimit = 80;
+
                 if (this.currentFolder === 'snoozed') {
+                    this.isPaginating = false;
                     this.threads = Object.values(this.meta.snoozed || {});
+                    document.getElementById('listLoadingBar').classList.add('hidden');
+                    document.getElementById('paginationFooter').classList.add('hidden');
                     this.renderAll();
                     return;
                 }
 
-                document.getElementById('listLoadingBar').classList.remove('hidden');
-                const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
-                const collected = [];
+                const viewKey = this.getViewCacheKey();
+                const cachedKeys = this.folderCache.get(viewKey);
 
-                for (const acc of this.getTargetAccounts()) {
-                    try {
-                        const prof = await this.gmailReq(acc.email, '/profile');
-                        this.lastHistoryId[acc.email] = prof.historyId;
-
-                        const inboxLbl = await this.gmailReq(acc.email, '/labels/INBOX').catch(() => null);
-                        if (inboxLbl) acc.unread = inboxLbl.threadsUnread || 0;
-
-                        const q = this.buildActiveQuery(acc.email);
-                        const listRes = await this.gmailReq(acc.email, `/threads?maxResults=22&q=${encodeURIComponent(q)}`);
-                        const rawThreads = listRes.threads || [];
-
-                        if (!this.knownIds[acc.email]) {
-                            this.knownIds[acc.email] = new Set(rawThreads.map(x => x.id));
-                        } else {
-                            rawThreads.forEach(x => this.knownIds[acc.email].add(x.id));
-                        }
-
-                        const summaries = await batchRun(rawThreads, 3, (it) => this.fetchThreadSummary(acc.email, it.id, 'metadata').catch(() => null));
-                        summaries.filter(Boolean).forEach(t => collected.push(t));
-                    } catch (err) {
-                        console.warn('Mailbox fetch notice:', err.message);
+                // 0ms Instant UI Update from folderCache or local label projection!
+                if (cachedKeys?.length && !forceFresh) {
+                    this.threads = cachedKeys.map(k => this.threadCache.get(k)).filter(Boolean);
+                    this.renderAll();
+                } else {
+                    const projected = this.projectThreadsFromLocalCache();
+                    if (projected?.length) {
+                        this.threads = projected;
+                        this.renderAll();
+                    } else {
+                        this.threads = [];
+                        this.renderSidebar();
+                        this.renderCategoryTabs();
+                        this.renderReader();
+                        this.renderSkeletonList();
                     }
                 }
 
-                // Also merge locally assigned threads for Custom Folders
+                document.getElementById('listLoadingBar').classList.remove('hidden');
+                const targetAccounts = this.getTargetAccounts();
+
+                // Fire unread badge refresh completely in parallel (non-blocking!)
+                this.refreshUnreadBadgesAsync(targetAccounts);
+
+                const q = this.buildActiveQuery();
+                const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+
+                // Track multi-page tokens per account so ALL messages load cleanly
+                const pageStates = targetAccounts.map(acc => ({ email: acc.email, nextPageToken: null, done: false }));
+                const seenMap = new Map();
+                let pageRound = 0;
+
+                this.isPaginating = true;
+
+                while (reqId === this.loadReqId && pageStates.some(s => !s.done)) {
+                    pageRound++;
+
+                    // 1. Fetch 100 thread IDs per account concurrently
+                    const pageResponses = await Promise.all(pageStates.map(async (st) => {
+                        if (st.done) return { email: st.email, items: [] };
+                        try {
+                            const tokenParam = st.nextPageToken ? `&pageToken=${encodeURIComponent(st.nextPageToken)}` : '';
+                            const res = await this.gmailReq(st.email, `/threads?maxResults=100&q=${encodeURIComponent(q)}${tokenParam}`);
+                            st.nextPageToken = res.nextPageToken || null;
+                            if (!st.nextPageToken) st.done = true;
+                            const items = res.threads || [];
+                            if (!items.length) st.done = true;
+
+                            if (!this.knownIds[st.email]) this.knownIds[st.email] = new Set();
+                            items.forEach(x => this.knownIds[st.email].add(x.id));
+                            return { email: st.email, items };
+                        } catch (_) {
+                            st.done = true;
+                            return { email: st.email, items: [] };
+                        }
+                    }));
+
+                    if (reqId !== this.loadReqId) return;
+
+                    // 2. Separate already-cached threads (0ms) vs uncached threads
+                    const uncachedTasks = [];
+                    pageResponses.forEach(({ email, items }) => {
+                        items.forEach(it => {
+                            const ck = `${email}::${it.id}`;
+                            const existing = this.threadCache.get(ck);
+                            if (existing) {
+                                seenMap.set(ck, existing);
+                            } else {
+                                uncachedTasks.push({ email, id: it.id, ck });
+                            }
+                        });
+                    });
+
+                    // Render immediately if cached hits already exist on round 1
+                    if (pageRound === 1 && seenMap.size > 0) {
+                        this.commitStreamedThreads(seenMap, customF, viewKey);
+                    }
+
+                    // 3. Stream uncached metadata in fast chunks of 25 with concurrency 14
+                    const CHUNK = 25;
+                    for (let c = 0; c < uncachedTasks.length; c += CHUNK) {
+                        if (reqId !== this.loadReqId) return;
+                        const slice = uncachedTasks.slice(c, c + CHUNK);
+                        const fetched = await batchRun(slice, 14, (task) =>
+                            this.fetchThreadSummary(task.email, task.id, 'metadata').catch(() => null)
+                        );
+                        if (reqId !== this.loadReqId) return;
+                        fetched.filter(Boolean).forEach(th => seenMap.set(th.compositeKey, th));
+
+                        this.commitStreamedThreads(seenMap, customF, viewKey);
+                        this.updatePaginationStatusUI(seenMap.size, pageStates.some(s => !s.done) || (c + CHUNK < uncachedTasks.length));
+                    }
+
+                    if (uncachedTasks.length === 0) {
+                        this.commitStreamedThreads(seenMap, customF, viewKey);
+                        this.updatePaginationStatusUI(seenMap.size, pageStates.some(s => !s.done));
+                    }
+
+                    // Tiny breather between 100-item pages to keep UI silky & respect Gmail burst limits
+                    if (pageStates.some(s => !s.done)) await sleep(90);
+                }
+
+                if (reqId === this.loadReqId) {
+                    this.isPaginating = false;
+                    this.commitStreamedThreads(seenMap, customF, viewKey);
+                    this.updatePaginationStatusUI(this.threads.length, false);
+                    document.getElementById('listLoadingBar').classList.add('hidden');
+                    this.schedulePersistFastCache();
+                }
+            },
+
+            commitStreamedThreads(seenMap, customF, viewKey) {
                 if (customF) {
-                    const have = new Set(collected.map(x => x.compositeKey));
                     this.threadCache.forEach((th, ck) => {
-                        if (!have.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
-                            collected.push(th);
+                        if (!seenMap.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
+                            seenMap.set(ck, th);
                         }
                     });
                 }
+                const arr = [...seenMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                this.threads = arr;
+                this.folderCache.set(viewKey, arr.map(t => t.compositeKey));
+                this.renderCategoryTabs();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+            },
 
-                collected.sort((a, b) => b.lastDate - a.lastDate);
-                this.threads = collected;
-                if (!this.activeKey || !this.threads.some(t => t.compositeKey === this.activeKey)) {
-                    this.activeKey = window.innerWidth >= 768 ? (this.threads[0]?.compositeKey || null) : null;
+            updatePaginationStatusUI(loadedCount, hasMore) {
+                const chip = document.getElementById('streamStatusChip');
+                const footer = document.getElementById('paginationFooter');
+                const footerTxt = document.getElementById('paginationFooterText');
+                if (hasMore) {
+                    chip.textContent = `Loading all (${loadedCount})…`;
+                    chip.classList.remove('hidden');
+                    footerTxt.textContent = `Loaded ${loadedCount} conversations — syncing remaining messages…`;
+                    footer.classList.remove('hidden');
+                } else {
+                    chip.classList.add('hidden');
+                    footer.classList.add('hidden');
                 }
+            },
 
-                document.getElementById('listLoadingBar').classList.add('hidden');
-                this.updateDocTitle();
-                this.renderAll();
-                if (this.activeKey) this.openThread(this.activeKey, false);
+            onThreadListScroll(el) {
+                if (!el) return;
+                if (el.scrollTop + el.clientHeight >= el.scrollHeight - 300) {
+                    const totalVis = this.getVisibleThreads().length;
+                    if (this.renderLimit < totalVis) {
+                        this.renderLimit += 80;
+                        this.renderThreadList();
+                    }
+                }
+            },
+
+            onRowHover(ck) {
+                if (this.hoverTimer) clearTimeout(this.hoverTimer);
+                this.hoverTimer = setTimeout(() => {
+                    const cached = this.threadCache.get(ck);
+                    if (cached && !cached.fullLoaded && this.currentFolder !== 'snoozed') {
+                        this.fetchThreadSummary(cached.accountEmail, cached.id, 'full').catch(() => {});
+                    }
+                }, 130);
+            },
+
+            onRowLeave() {
+                if (this.hoverTimer) {
+                    clearTimeout(this.hoverTimer);
+                    this.hoverTimer = null;
+                }
             },
 
             startSyncLoop() {
@@ -1929,28 +2900,27 @@
                 const icon = document.getElementById('syncSpinnerIcon');
                 icon.classList.add('animate-spin');
                 await this.backgroundDeltaCheck(true);
-                await this.loadCurrentMailbox();
+                await this.loadCurrentMailbox(true);
                 icon.classList.remove('animate-spin');
                 if (manualToast) this.toast('All Gmail accounts synced');
             },
 
             async backgroundDeltaCheck(force = false) {
                 const newArrivals = [];
-                for (const acc of this.accounts) {
+                await Promise.all(this.accounts.map(async (acc) => {
                     try {
-                        // 1-unit lightweight history check
                         const prof = await this.gmailReq(acc.email, '/profile');
-                        if (!force && this.lastHistoryId[acc.email] && this.lastHistoryId[acc.email] === prof.historyId) continue;
+                        if (!force && this.lastHistoryId[acc.email] && this.lastHistoryId[acc.email] === prof.historyId) return;
                         this.lastHistoryId[acc.email] = prof.historyId;
 
                         const inboxLbl = await this.gmailReq(acc.email, '/labels/INBOX').catch(() => null);
                         if (inboxLbl) acc.unread = inboxLbl.threadsUnread || 0;
 
-                        const list = await this.gmailReq(acc.email, '/threads?maxResults=10&q=in:inbox');
+                        const list = await this.gmailReq(acc.email, '/threads?maxResults=15&q=in:inbox');
                         const items = list.threads || [];
                         if (!this.knownIds[acc.email]) {
                             this.knownIds[acc.email] = new Set(items.map(x => x.id));
-                            continue;
+                            return;
                         }
 
                         for (const it of items) {
@@ -1958,7 +2928,6 @@
                                 this.knownIds[acc.email].add(it.id);
                                 const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata').catch(() => null);
                                 if (summary) {
-                                    // Auto-run active Filter Rules on newly arrived thread!
                                     for (const rule of this.meta.filterRules) {
                                         if (this.threadMatchesRule(summary, rule)) {
                                             await this.applyRuleActionsToThread(summary, rule);
@@ -1972,11 +2941,12 @@
                             }
                         }
                     } catch (_) {}
-                }
+                }));
 
                 document.getElementById('lastSyncLabel').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
                 if (newArrivals.length > 0) {
                     this.saveMeta();
+                    this.schedulePersistFastCache();
                     this.notifyNewMessages(newArrivals);
                     this.renderAll();
                 } else {
@@ -1992,7 +2962,6 @@
                 const first = arr[0];
                 const lastM = first.messages[first.messages.length - 1];
 
-                // Floating New Mail Card
                 const stack = document.getElementById('newMailStack');
                 const card = document.createElement('div');
                 card.className = 'pointer-events-auto p-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700 animate-slide-up space-y-1.5 text-xs';
@@ -2021,7 +2990,7 @@
 
             testNotification() {
                 this.notifyNewMessages([{
-                    compositeKey: this.activeKey || '',
+                    compositeKey: this.activeKey || this.threads[0]?.compositeKey || '',
                     accountEmail: this.accounts[0]?.email || 'you@gmail.com',
                     subject: 'PureMail Live Notification & Chime Test',
                     messages: [{ senderName: 'PureMail Workspace' }]
@@ -2034,15 +3003,176 @@
             },
 
             // =====================================================================
-            // UI RENDERING (SIDEBAR, CATEGORY TABS, THREAD LIST, READER)
+            // 4 & 5. DYNAMIC SPLIT-VIEW LAYOUT + MINIMIZE (—) & CROSS (×) CONTROLS
+            // =====================================================================
+            updateSplitPaneLayout() {
+                const listPane = document.getElementById('listPane');
+                const readingPane = document.getElementById('readingPane');
+                if (!listPane || !readingPane) return;
+
+                const hasOpenMail = Boolean(this.activeKey);
+                const isMobile = window.innerWidth < 768;
+
+                if (!hasOpenMail) {
+                    // No message open -> Left overview list automatically widens to 100%, right panel collapses
+                    listPane.className = 'pane-smooth flex-1 w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0';
+                    readingPane.className = 'pane-smooth hidden md:flex md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                } else if (isMobile) {
+                    // Mobile -> Full-screen reader when open
+                    listPane.className = 'hidden';
+                    readingPane.className = 'pane-smooth flex flex-1 w-full opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                } else {
+                    // Desktop -> Left overview list gets narrower, right reading panel gets wide!
+                    const narrowWidth = this.extraWideReader
+                        ? 'md:w-[250px] lg:w-[275px] xl:w-[300px]'
+                        : 'md:w-[300px] lg:w-[335px] xl:w-[370px]';
+                    listPane.className = `pane-smooth ${narrowWidth} shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0`;
+                    readingPane.className = 'pane-smooth flex flex-1 min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                }
+            },
+
+            toggleExtraWideReader() {
+                this.extraWideReader = !this.extraWideReader;
+                const btn = document.getElementById('wideReaderToggleBtn');
+                if (btn) {
+                    btn.classList.toggle('bg-brand-50', this.extraWideReader);
+                    btn.classList.toggle('text-brand-600', this.extraWideReader);
+                }
+                this.updateSplitPaneLayout();
+            },
+
+            minimizeActiveThread() {
+                if (!this.activeKey) return;
+                if (!this.minimizedThreads.includes(this.activeKey)) {
+                    this.minimizedThreads.push(this.activeKey);
+                }
+                this.activeKey = null;
+                this.hideMediaBubble();
+                this.updateSplitPaneLayout();
+                this.renderThreadList();
+                this.renderMinimizedDock();
+            },
+
+            closeActiveThread() {
+                if (!this.activeKey) return;
+                const closingKey = this.activeKey;
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
+                delete this.hiddenMsgIds[closingKey];
+                delete this.collapsedMsgIds[closingKey];
+                this.activeKey = null;
+                this.hideMediaBubble();
+                this.updateSplitPaneLayout();
+                this.renderThreadList();
+                this.renderMinimizedDock();
+            },
+
+            restoreMinimizedThread(ck) {
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
+                this.renderMinimizedDock();
+                this.openThread(ck, true);
+            },
+
+            closeMinimizedThread(ck) {
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
+                if (this.activeKey === ck) this.closeActiveThread();
+                else this.renderMinimizedDock();
+            },
+
+            renderMinimizedDock() {
+                const dock = document.getElementById('minimizedDock');
+                if (!dock) return;
+                const pills = [];
+
+                // Minimized Compose Pill
+                if (this.composeMinimized) {
+                    const sub = document.getElementById('compSubject')?.value?.trim() || 'New Message';
+                    pills.push(`
+                        <div class="pointer-events-auto w-60 bg-slate-900 text-white rounded-t-xl shadow-2xl border border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs animate-slide-up">
+                            <button onclick="app.restoreComposeFromDock()" class="flex items-center gap-2 truncate flex-1 text-left font-semibold">
+                                <i class="ph-bold ph-pencil-simple text-brand-400 shrink-0"></i>
+                                <span class="truncate">${esc(sub)}</span>
+                            </button>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button onclick="app.restoreComposeFromDock()" class="p-1 rounded hover:bg-slate-700" title="Restore compose"><i class="ph-bold ph-arrows-out-simple text-[11px]"></i></button>
+                                <button onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-[11px]"></i></button>
+                            </div>
+                        </div>
+                    `);
+                }
+
+                // Minimized Open Conversation Pills
+                this.minimizedThreads.forEach(ck => {
+                    const t = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
+                    if (!t) return;
+                    pills.push(`
+                        <div class="pointer-events-auto w-64 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-t-xl shadow-2xl border border-slate-300 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs animate-slide-up">
+                            <button onclick="app.restoreMinimizedThread('${esc(ck)}')" class="flex items-center gap-2 truncate flex-1 text-left font-semibold hover:text-brand-600 dark:hover:text-brand-400">
+                                <i class="ph-bold ph-envelope-open text-brand-600 shrink-0"></i>
+                                <span class="truncate">${esc(t.subject)}</span>
+                            </button>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button onclick="app.restoreMinimizedThread('${esc(ck)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800" title="Open conversation"><i class="ph-bold ph-arrows-out-simple text-[11px]"></i></button>
+                                <button onclick="app.closeMinimizedThread('${esc(ck)}')" class="p-1 rounded hover:bg-rose-500 hover:text-white text-slate-400" title="Close message"><i class="ph-bold ph-x text-[11px]"></i></button>
+                            </div>
+                        </div>
+                    `);
+                });
+
+                dock.innerHTML = pills.join('');
+            },
+
+            toggleMinimizeMsgCard(ck, msgId) {
+                this.collapsedMsgIds[ck] = this.collapsedMsgIds[ck] || {};
+                const cur = this.collapsedMsgIds[ck][msgId];
+                this.collapsedMsgIds[ck][msgId] = cur === undefined ? true : !cur;
+                this.renderReader();
+            },
+
+            closeMsgCard(ck, msgId) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                if (t.messages.length <= 1) {
+                    this.closeActiveThread();
+                    return;
+                }
+                if (!this.hiddenMsgIds[ck]) this.hiddenMsgIds[ck] = new Set();
+                this.hiddenMsgIds[ck].add(msgId);
+                if (this.hiddenMsgIds[ck].size >= t.messages.length) {
+                    this.hiddenMsgIds[ck].clear();
+                    this.closeActiveThread();
+                    return;
+                }
+                this.renderReader();
+            },
+
+            restoreHiddenMsgCards(ck) {
+                delete this.hiddenMsgIds[ck];
+                this.renderReader();
+            },
+
+            toggleExpandAllMsgs(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                const map = this.collapsedMsgIds[ck] || {};
+                const anyCollapsed = t.messages.some((m, idx) => map[m.id] !== undefined ? map[m.id] : idx < t.messages.length - 1);
+                const nextMap = {};
+                t.messages.forEach(m => { nextMap[m.id] = !anyCollapsed; });
+                this.collapsedMsgIds[ck] = nextMap;
+                this.renderReader();
+            },
+
+            // =====================================================================
+            // UI RENDERING (SIDEBAR, CATEGORY TABS, OVERVIEW LIST, READER)
             // =====================================================================
             renderAll() {
+                this.updateSplitPaneLayout();
                 this.renderAccountControls();
                 this.renderSidebar();
                 this.renderCategoryTabs();
                 this.renderScopeDropdownInSearch();
                 this.renderThreadList();
                 this.renderReader();
+                this.renderMinimizedDock();
                 this.renderTasks();
                 this.renderSnippetBars();
             },
@@ -2085,11 +3215,15 @@
 
             renderSidebar() {
                 const totalUnread = this.getTargetAccounts().reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                const snoozedCount = Object.keys(this.meta.snoozed || {}).length;
                 document.getElementById('systemFolderList').innerHTML = SYSTEM_FOLDERS.map(f => {
                     const active = this.currentFolder === f.id;
-                    const badge = f.id === 'inbox' && totalUnread > 0
-                        ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">${totalUnread}</span>`
-                        : '';
+                    let badge = '';
+                    if (f.id === 'inbox' && totalUnread > 0) {
+                        badge = `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">${totalUnread}</span>`;
+                    } else if (f.id === 'snoozed' && snoozedCount > 0) {
+                        badge = `<span class="ml-auto text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">${snoozedCount}</span>`;
+                    }
                     return `
                         <li>
                             <button onclick="app.selectFolder('${f.id}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}">
@@ -2144,6 +3278,7 @@
                     `<option value="in:anywhere">All Mail (Include Spam &amp; Trash)</option>`,
                     `<option value="in:inbox">Inbox</option>`,
                     `<option value="in:sent">Sent Mail</option>`,
+                    `<option value="in:drafts">Drafts</option>`,
                     `<option value="in:spam">Spam</option>`,
                     `<option value="in:trash">Trash</option>`,
                     ...this.meta.customFolders.map(cf => `<option value="label:${esc(cf.name)}">Custom Folder: ${esc(cf.name)}</option>`)
@@ -2164,16 +3299,17 @@
             renderThreadList() {
                 const listEl = document.getElementById('threadListEl');
                 const visible = this.getVisibleThreads();
+                const sliced = visible.slice(0, this.renderLimit);
                 const inTrash = this.currentFolder === 'trash';
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
                 const sysF = SYSTEM_FOLDERS.find(f => f.id === this.currentFolder);
+                const isWideOverview = !this.activeKey;
 
                 document.getElementById('listTitle').textContent = this.searchQuery
                     ? `Search: ${this.searchQuery}`
                     : (customF ? customF.name : (sysF?.name || 'Inbox'));
                 document.getElementById('listCount').textContent = visible.length;
 
-                // Trash Empty Banner
                 const banner = document.getElementById('contextBanner');
                 if (inTrash && visible.length > 0) {
                     banner.classList.remove('hidden');
@@ -2187,7 +3323,6 @@
                     banner.classList.remove('flex');
                 }
 
-                // Bulk Bar
                 const bulkBar = document.getElementById('bulkBar');
                 if (this.selectedKeys.size > 0) {
                     bulkBar.classList.remove('hidden');
@@ -2205,7 +3340,11 @@
                     document.getElementById('selectAllBox').checked = false;
                 }
 
-                if (!visible.length) {
+                if (!sliced.length) {
+                    if (this.isPaginating) {
+                        this.renderSkeletonList();
+                        return;
+                    }
                     listEl.innerHTML = `
                         <div class="py-16 px-6 text-center text-xs text-slate-400">
                             <i class="ph ph-tray text-3xl block mx-auto mb-2"></i>
@@ -2218,7 +3357,7 @@
 
                 const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
 
-                listEl.innerHTML = visible.map(t => {
+                listEl.innerHTML = sliced.map(t => {
                     const last = t.messages[t.messages.length - 1] || {};
                     const active = this.activeKey === t.compositeKey;
                     const checked = this.selectedKeys.has(t.compositeKey);
@@ -2233,12 +3372,51 @@
                         return `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded border ${col.chip}">${esc(fObj.name)}</span>`;
                     }).join('');
 
-                    const catChip = (t.category && t.category !== 'ALL')
+                    const catChip = (t.category && t.category !== 'PRIMARY')
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">${esc(t.category.toLowerCase())}</span>`
                         : '';
 
+                    // Adaptive Gmail-style wide horizontal row when no message is open, compact stack when split reader is open
+                    if (isWideOverview) {
+                        return `
+                            <div onmouseenter="app.onRowHover('${esc(t.compositeKey)}')" onmouseleave="app.onRowLeave()" onclick="app.openThread('${esc(t.compositeKey)}', true)" class="email-row group relative px-3.5 py-2.5 cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/35 dark:bg-slate-900/40'}">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex items-center gap-2 shrink-0" onclick="event.stopPropagation()">
+                                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
+                                        <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400" title="Star">
+                                            <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
+                                        </button>
+                                    </div>
+                                    ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
+                                    <div class="w-36 sm:w-48 shrink-0 flex items-center gap-1.5 min-w-0">
+                                        ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
+                                        <span class="text-xs truncate ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-700 dark:text-slate-300'}">${esc(last.senderName || last.senderEmail)}</span>
+                                        ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
+                                    </div>
+                                    <div class="flex-1 min-w-0 flex items-center gap-2">
+                                        ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white shrink-0 ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
+                                        ${folderChips}
+                                        ${catChip}
+                                        <span class="text-xs truncate ${t.unread ? 'font-semibold text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}">${esc(t.subject)}</span>
+                                        <span class="hidden md:inline text-xs text-slate-400 dark:text-slate-500 truncate">&mdash; ${esc(t.snippet)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400"></i>` : ''}
+                                        <span class="row-time text-[11px] whitespace-nowrap ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(t.timeShort)}</span>
+                                    </div>
+                                </div>
+                                <div class="quick-actions absolute top-1/2 -translate-y-1/2 right-3 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
+                                    ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
+                                    <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
+                                    <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // Compact Narrow Column Row when a conversation is open on the right
                     return `
-                        <div onclick="app.openThread('${esc(t.compositeKey)}', true)" class="email-row group relative px-3 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                        <div onmouseenter="app.onRowHover('${esc(t.compositeKey)}')" onmouseleave="app.onRowLeave()" onclick="app.openThread('${esc(t.compositeKey)}', true)" class="email-row group relative px-3 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5">
                                 <div class="flex flex-col items-center gap-1.5 pt-0.5" onclick="event.stopPropagation()">
                                     <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
@@ -2274,20 +3452,21 @@
                             </div>
                         </div>
                     `;
-                }).join('');
+                }).join('') + (visible.length > sliced.length ? `
+                    <div class="py-3 text-center">
+                        <button onclick="app.renderLimit += 100; app.renderThreadList()" class="px-4 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                            Showing ${sliced.length} of ${visible.length} — Show More
+                        </button>
+                    </div>
+                ` : '');
             },
 
             async openThread(compositeKey, showMobile = true) {
                 this.activeKey = compositeKey;
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
+
                 let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
-
-                if (showMobile && window.innerWidth < 768) {
-                    document.getElementById('listPane').classList.add('hidden');
-                    const rp = document.getElementById('readingPane');
-                    rp.classList.remove('hidden');
-                    rp.classList.add('flex');
-                }
 
                 if (t.unread) {
                     t.unread = false;
@@ -2300,8 +3479,11 @@
                     }).catch(() => {});
                 }
 
+                // Smoothly narrow left overview list and widen right reading pane!
+                this.updateSplitPaneLayout();
                 this.renderThreadList();
                 this.renderReader();
+                this.renderMinimizedDock();
 
                 if (!t.fullLoaded && this.currentFolder !== 'snoozed') {
                     try {
@@ -2310,6 +3492,7 @@
                             full.unread = false;
                             const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
                             if (idx >= 0) this.threads[idx] = full;
+                            this.schedulePersistFastCache();
                             if (this.activeKey === compositeKey) {
                                 this.renderReader();
                                 this.setReplyMode(this.replyMode);
@@ -2321,34 +3504,39 @@
                 }
             },
 
-            closeMobileReader() {
-                document.getElementById('listPane').classList.remove('hidden');
-                const rp = document.getElementById('readingPane');
-                rp.classList.add('hidden');
-                rp.classList.remove('flex');
-            },
-
             renderReader() {
-                const empty = document.getElementById('emptyReader');
-                const active = document.getElementById('activeReader');
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                this.updateSplitPaneLayout();
+                if (!this.activeKey) return;
 
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) {
-                    empty.classList.remove('hidden');
-                    active.classList.add('hidden');
+                    this.closeActiveThread();
                     return;
                 }
-                empty.classList.add('hidden');
-                active.classList.remove('hidden');
 
                 const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam;
                 const restoreBtn = document.getElementById('readerRestoreBtn');
                 restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
                 restoreBtn.classList.toggle('inline-flex', inTrashOrSpam);
+
+                const unsnoozeBtn = document.getElementById('readerUnsnoozeBtn');
+                const isSnoozed = this.currentFolder === 'snoozed' || Boolean(this.meta.snoozed?.[t.compositeKey]);
+                unsnoozeBtn.classList.toggle('hidden', !isSnoozed);
+                unsnoozeBtn.classList.toggle('inline-flex', isSnoozed);
+
+                const resumeDraftBtn = document.getElementById('readerResumeDraftBtn');
+                const isDraftView = this.currentFolder === 'drafts' || Boolean(t.isDraft);
+                resumeDraftBtn.classList.toggle('hidden', !isDraftView);
+                resumeDraftBtn.classList.toggle('inline-flex', isDraftView);
+
                 document.getElementById('readerArchiveBtn').classList.toggle('hidden', inTrashOrSpam);
                 document.getElementById('readerDeleteBtn').title = (this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash';
 
-                // Populate Move to Folder / Categorize Menu
+                const impBtn = document.getElementById('readerImportantBtn');
+                if (impBtn) {
+                    impBtn.innerHTML = `<i class="${t.important ? 'ph-fill ph-bookmark-simple text-amber-500' : 'ph ph-bookmark-simple'} text-lg"></i>`;
+                }
+
                 const folderIds = this.meta.threadFolders[t.compositeKey] || [];
                 document.getElementById('readerFolderMenu').innerHTML = `
                     <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Move to Custom Folder</div>
@@ -2370,7 +3558,7 @@
                     <button onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left text-brand-600 dark:text-brand-400 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700">+ New Custom Folder</button>
                     <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
                     <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Gmail Category Tab</div>
-                    ${CATEGORIES.map(c => `
+                    ${CATEGORIES.filter(c => c.id !== 'ALL').map(c => `
                         <button onclick="app.setThreadCategory('${esc(t.compositeKey)}','${c.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between">
                             <span>${c.name}</span>
                             ${t.category === c.id ? '<i class="ph-bold ph-check text-brand-600"></i>' : ''}
@@ -2390,23 +3578,39 @@
                     `;
                 }).join('');
 
+                const hiddenSet = this.hiddenMsgIds[t.compositeKey] || new Set();
+                const collapsedMap = this.collapsedMsgIds[t.compositeKey] || {};
+
                 document.getElementById('threadHeadEl').innerHTML = `
                     <div class="flex items-start justify-between gap-3">
                         <h1 class="text-base sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">${esc(t.subject)}</h1>
-                        <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 shrink-0">
-                            <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star text-slate-400'} text-xl"></i>
-                        </button>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${t.messages.length > 1 ? `
+                                <button onclick="app.toggleExpandAllMsgs('${esc(t.compositeKey)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300" title="Expand / Minimize all messages">
+                                    <i class="ph-bold ph-arrows-out-line-vertical"></i> All (${t.messages.length})
+                                </button>
+                            ` : ''}
+                            <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800">
+                                <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star text-slate-400'} text-xl"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${esc(t.accountEmail)}</span>
-                        ${t.category && t.category !== 'ALL' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
+                        ${t.category && t.category !== 'PRIMARY' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
                         ${assignedChips}
+                        ${hiddenSet.size > 0 ? `
+                            <button onclick="app.restoreHiddenMsgCards('${esc(t.compositeKey)}')" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:underline">
+                                Restore ${hiddenSet.size} closed message(s)
+                            </button>
+                        ` : ''}
                     </div>
                 `;
 
                 document.getElementById('threadMsgsEl').innerHTML = t.messages.map((m, idx) => {
+                    if (hiddenSet.has(m.id)) return '';
                     const isLast = idx === t.messages.length - 1;
-                    const bodyId = `mbody_${idx}`;
+                    const isCollapsed = collapsedMap[m.id] !== undefined ? collapsedMap[m.id] : !isLast;
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (m.senderEmail || '').toLowerCase());
                     const attsHtml = (m.attachments?.length) ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
@@ -2423,8 +3627,8 @@
                     ` : '';
 
                     return `
-                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs">
-                            <div onclick="document.getElementById('${bodyId}').classList.toggle('hidden')" class="flex items-start justify-between gap-3 cursor-pointer">
+                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs transition-all">
+                            <div onclick="app.toggleMinimizeMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start justify-between gap-3 cursor-pointer">
                                 <div class="flex items-center gap-3 min-w-0">
                                     ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-9 h-9', 'rounded-full')}
                                     <div class="min-w-0">
@@ -2432,12 +3636,22 @@
                                             <span class="text-sm font-semibold text-slate-900 dark:text-white">${esc(m.senderName)}</span>
                                             <span class="text-xs text-slate-400 truncate">&lt;${esc(m.senderEmail)}&gt;</span>
                                         </div>
-                                        <div class="text-[11px] text-slate-400 truncate">to ${esc(m.to || t.accountEmail)}${m.cc ? ` • cc: ${esc(m.cc)}` : ''}</div>
+                                        <div class="text-[11px] text-slate-400 truncate">
+                                            ${isCollapsed ? esc(m.snippet || '') : `to ${esc(m.to || t.accountEmail)}${m.cc ? ` • cc: ${esc(m.cc)}` : ''}`}
+                                        </div>
                                     </div>
                                 </div>
-                                <span class="text-xs text-slate-400 whitespace-nowrap">${esc(m.timestamp)}</span>
+                                <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                    <span class="text-xs text-slate-400 whitespace-nowrap mr-1">${esc(m.timestamp)}</span>
+                                    <button onclick="app.toggleMinimizeMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">
+                                        <i class="ph-bold ${isCollapsed ? 'ph-plus' : 'ph-minus'} text-xs"></i>
+                                    </button>
+                                    <button onclick="app.closeMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-rose-600 text-slate-500 hover:text-white dark:bg-slate-800 dark:hover:bg-rose-600 transition-colors" title="Close this message">
+                                        <i class="ph-bold ph-x text-xs"></i>
+                                    </button>
+                                </div>
                             </div>
-                            <div id="${bodyId}" class="${isLast ? '' : 'hidden'} mt-4 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
+                            <div class="${isCollapsed ? 'hidden' : ''} mt-4 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
                                 ${m.bodyHtml}
                                 ${attsHtml}
                             </div>
@@ -2468,7 +3682,7 @@
             },
 
             // =====================================================================
-            // REPLY, REPLY ALL & FORWARD (WITH FULL CONVERSATION HISTORY)
+            // REPLY, REPLY ALL & FORWARD
             // =====================================================================
             buildForwardedThreadHtml(t) {
                 const blocks = t.messages.map(m => `
@@ -2712,15 +3926,17 @@
             },
 
             // =====================================================================
-            // PERMANENT TRASH DELETION, ARCHIVE, SPAM, SNOOZE & BULK ACTIONS
+            // TRASH, ARCHIVE, SPAM, SNOOZE, UNSNOOZE, IMPORTANT, DRAFTS & BULK
             // =====================================================================
             purgeThreadLocally(ck) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.threadCache.delete(ck);
                 this.selectedKeys.delete(ck);
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
                 if (t) this.knownIds[t.accountEmail]?.delete(t.id);
-                if (this.activeKey === ck) this.activeKey = this.threads[0]?.compositeKey || null;
+                if (this.activeKey === ck) this.activeKey = null;
+                this.schedulePersistFastCache();
             },
 
             async quickDeleteThread(ck) {
@@ -2747,7 +3963,7 @@
                     await this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' });
                     this.toast('Moved to Trash', async () => {
                         await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
-                        await this.loadCurrentMailbox();
+                        await this.loadCurrentMailbox(true);
                     });
                 } catch (err) {
                     this.toast(`Trash failed: ${err.message}`);
@@ -2762,7 +3978,7 @@
                 const trashItems = [...this.threads];
                 if (!trashItems.length) return;
                 this.confirm('Empty Trash Now?', `Permanently delete all ${trashItems.length} conversation(s) in Trash forever?`, async () => {
-                    await batchRun(trashItems, 3, async (t) => {
+                    await batchRun(trashItems, 6, async (t) => {
                         await this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {});
                         this.purgeThreadLocally(t.compositeKey);
                     });
@@ -2772,7 +3988,7 @@
             },
 
             async restoreActiveThread() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey);
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
                 try {
                     if (t.inTrash || this.currentFolder === 'trash') {
@@ -2782,17 +3998,68 @@
                         method: 'POST',
                         body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
                     });
-                    this.purgeThreadLocally(t.compositeKey);
+                    t.inTrash = false;
+                    t.inSpam = false;
+                    if (!t.labelIds.includes('INBOX')) t.labelIds.push('INBOX');
+                    this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
+                    this.activeKey = null;
                     this.renderAll();
                     this.toast('Restored to Inbox');
                 } catch (err) { this.toast(err.message); }
             },
 
-            async quickArchiveThread(ck) {
-                const t = this.threads.find(x => x.compositeKey === ck);
+            async unsnoozeActiveThread() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.meta.snoozed?.[this.activeKey];
                 if (!t) return;
+                delete t.snoozedUntil;
+                delete this.meta.snoozed[t.compositeKey];
+                this.saveMeta();
+                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST',
+                    body: JSON.stringify({ addLabelIds: ['INBOX'] })
+                }).catch(() => {});
+                if (this.currentFolder === 'snoozed') {
+                    this.threads = Object.values(this.meta.snoozed || {});
+                    this.activeKey = null;
+                }
+                this.renderAll();
+                this.toast('Moved back to Inbox');
+            },
+
+            async toggleImportantActive() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                t.important = !t.important;
+                if (t.important && !t.labelIds.includes('IMPORTANT')) t.labelIds.push('IMPORTANT');
+                if (!t.important) t.labelIds = t.labelIds.filter(l => l !== 'IMPORTANT');
+                this.renderReader();
+                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST',
+                    body: JSON.stringify(t.important ? { addLabelIds: ['IMPORTANT'] } : { removeLabelIds: ['IMPORTANT'] })
+                }).catch(() => {});
+                this.toast(t.important ? 'Marked as Important' : 'Removed Important marker');
+            },
+
+            resumeDraftFromReader() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                const last = t.messages[t.messages.length - 1] || {};
+                this.openCompose({
+                    fromEmail: t.accountEmail,
+                    to: last.to || '',
+                    cc: last.cc || '',
+                    subject: t.subject === '(No Subject)' ? '' : t.subject,
+                    bodyHtml: last.bodyHtml || '',
+                    threadId: t.id
+                });
+            },
+
+            async quickArchiveThread(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                t.labelIds = t.labelIds.filter(l => l !== 'INBOX');
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
-                if (this.activeKey === ck) this.activeKey = this.threads[0]?.compositeKey || null;
+                if (this.activeKey === ck) this.activeKey = null;
                 this.renderAll();
                 await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST',
@@ -2821,7 +4088,10 @@
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
                 t.starred = !t.starred;
-                this.renderAll();
+                if (t.starred && !t.labelIds.includes('STARRED')) t.labelIds.push('STARRED');
+                if (!t.starred) t.labelIds = t.labelIds.filter(l => l !== 'STARRED');
+                this.renderThreadList();
+                if (this.activeKey === ck) this.renderReader();
                 await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST',
                     body: JSON.stringify(t.starred ? { addLabelIds: ['STARRED'] } : { removeLabelIds: ['STARRED'] })
@@ -2829,9 +4099,10 @@
             },
 
             async quickToggleUnread(ck) {
-                const t = this.threads.find(x => x.compositeKey === ck);
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
                 t.unread = !t.unread;
+                if (t.unread && this.activeKey === ck) this.activeKey = null;
                 this.renderAll();
                 await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST',
@@ -2904,11 +4175,11 @@
                 if (!keys.length) return;
                 if (this.currentFolder === 'trash') {
                     this.confirm('Delete Selected Forever?', `Permanently delete ${keys.length} conversation(s)?`, async () => {
-                        for (const ck of keys) {
+                        await batchRun(keys, 6, async (ck) => {
                             const t = this.threads.find(x => x.compositeKey === ck);
                             if (t) await this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {});
                             this.purgeThreadLocally(ck);
-                        }
+                        });
                         this.renderAll();
                         this.toast('Deleted forever');
                     });
@@ -2925,33 +4196,36 @@
             },
 
             // =====================================================================
-            // NAVIGATION & ADVANCED GMAIL SEARCH
+            // INSTANT NAVIGATION & ADVANCED GMAIL SEARCH
             // =====================================================================
-            async selectAccountScope(scope) {
+            selectAccountScope(scope) {
                 this.accountScope = scope;
+                this.activeKey = null;
                 this.selectedKeys.clear();
                 this.closeAllPopovers();
-                await this.loadCurrentMailbox();
+                this.loadCurrentMailbox();
             },
 
-            async selectFolder(folderId) {
+            selectFolder(folderId) {
                 this.currentFolder = folderId;
+                this.activeKey = null;
                 this.searchQuery = '';
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
                 this.selectedKeys.clear();
                 this.toggleMobileSidebar(false);
-                if (window.innerWidth < 768) this.closeMobileReader();
-                await this.loadCurrentMailbox();
+                this.loadCurrentMailbox();
             },
 
-            async selectCategory(catId) {
+            selectCategory(catId) {
                 this.currentCategory = catId;
-                await this.loadCurrentMailbox();
+                this.activeKey = null;
+                this.loadCurrentMailbox();
             },
 
             setQuickTab(tab) {
                 this.quickTab = tab;
+                this.renderLimit = 80;
                 document.querySelectorAll('.qtab-btn').forEach(b => {
                     const on = b.dataset.qtab === tab;
                     b.className = on
@@ -2961,28 +4235,31 @@
                 this.renderThreadList();
             },
 
-            async runSearchForm(e) {
+            runSearchForm(e) {
                 e.preventDefault();
                 this.searchQuery = document.getElementById('searchInput').value.trim();
+                this.activeKey = null;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 this.closeAllPopovers();
-                await this.loadCurrentMailbox();
+                this.loadCurrentMailbox(true);
             },
 
-            async clearSearch() {
+            clearSearch() {
                 this.searchQuery = '';
+                this.activeKey = null;
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
-                await this.loadCurrentMailbox();
+                this.loadCurrentMailbox();
             },
 
             quickChip(op) {
                 const inp = document.getElementById('searchInput');
                 inp.value = `${inp.value.trim()} ${op}`.trim();
                 this.searchQuery = inp.value;
+                this.activeKey = null;
                 document.getElementById('clearSearchBtn').classList.remove('hidden');
                 this.closeAllPopovers();
-                this.loadCurrentMailbox();
+                this.loadCurrentMailbox(true);
             },
 
             resetAdvSearch() {
@@ -2993,7 +4270,7 @@
                 document.getElementById('asUnread').checked = false;
             },
 
-            async applyAdvSearch() {
+            applyAdvSearch() {
                 const parts = [];
                 const scope = document.getElementById('asScope').value;
                 if (scope) parts.push(scope);
@@ -3010,14 +4287,15 @@
                 if (document.getElementById('asUnread').checked) parts.push('is:unread');
 
                 this.searchQuery = parts.join(' ').trim();
+                this.activeKey = null;
                 document.getElementById('searchInput').value = this.searchQuery;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 this.closeAllPopovers();
-                await this.loadCurrentMailbox();
+                this.loadCurrentMailbox(true);
             },
 
             // =====================================================================
-            // SIGNATURES, SAVED SNIPPETS, RICH COMPOSE, UNDO & SCHEDULE SEND
+            // SIGNATURES, SNIPPETS, RICH COMPOSE, SAVE DRAFT, UNDO & SCHEDULE SEND
             // =====================================================================
             getSignatureBlockHtml(email, kind = 'new') {
                 if (kind === 'new' && !this.meta.sigPrefs?.autoNew) return '';
@@ -3050,7 +4328,7 @@
                 const acc = this.accounts.find(a => a.email === sc) || this.accounts[0] || { displayName: 'Your Name', email: 'you@gmail.com', photoURL: '' };
                 const ed = document.getElementById('sigEditor');
                 if (kind === 'exec') {
-                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><span style="color:#64748b;">${esc(acc.email)}</span><br><span style="font-size:11px;color:#94a3b8;">Sent via PureMail Workspace</span></div>`;
+                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a><br><span style="font-size:11px;color:#94a3b8;">Sent via PureMail Workspace</span></div>`;
                 } else if (kind === 'minimal') {
                     ed.innerHTML = `<div style="font-size:13px;color:#334155;">Best regards,<br><strong>${esc(acc.displayName)}</strong></div>`;
                 } else {
@@ -3059,14 +4337,9 @@
                 }
             },
 
-            insertSigUrl() {
-                const url = document.getElementById('sigImgUrl').value.trim();
-                if (!url) return;
-                document.getElementById('sigEditor').innerHTML += `<p><img src="${esc(url)}" referrerpolicy="no-referrer" style="max-width:220px;border-radius:8px;"></p>`;
-                document.getElementById('sigImgUrl').value = '';
-            },
-
             saveSignature() {
+                this.clearSelectedImage();
+                this.hideMediaBubble();
                 const sc = document.getElementById('sigScope').value;
                 this.meta.signatures[sc] = document.getElementById('sigEditor').innerHTML.trim();
                 this.meta.sigPrefs = {
@@ -3079,6 +4352,7 @@
             },
 
             saveSnippetFromSigModal() {
+                this.clearSelectedImage();
                 const title = document.getElementById('snippetNameIn').value.trim() || `Snippet ${this.meta.snippets.length + 1}`;
                 const html = document.getElementById('sigEditor').innerHTML.trim();
                 if (!html) { this.toast('Write text or add an image first'); return; }
@@ -3091,6 +4365,7 @@
             },
 
             saveCurrentComposeSnippet() {
+                this.clearSelectedImage();
                 const html = document.getElementById('composeEditor').innerHTML.trim();
                 if (!html) { this.toast('Write content in Compose first'); return; }
                 const sub = document.getElementById('compSubject').value.trim();
@@ -3137,23 +4412,25 @@
             },
 
             fmt(editorId, cmd) {
-                const ed = document.getElementById(editorId);
-                ed.focus();
+                this.restoreEditorSelection(editorId);
                 document.execCommand(cmd, false, null);
+                this.saveEditorSelection(editorId);
             },
 
             async insertInlineImg(event, editorId) {
                 const f = event.target.files?.[0];
                 if (!f) return;
                 try {
-                    const dataUrl = await compressImg(f, 480);
-                    const ed = document.getElementById(editorId);
-                    ed.innerHTML += `<p><img src="${dataUrl}" style="max-width:260px;border-radius:8px;"></p>`;
-                } catch (_) { this.toast('Could not process image'); }
+                    const dataUrl = await compressImg(f, 560);
+                    this.insertImageElementAtCursor(editorId, dataUrl);
+                } catch (_) {
+                    this.toast('Could not process image');
+                }
                 event.target.value = '';
             },
 
             openCompose(prefill = {}) {
+                this.composeMinimized = false;
                 const modal = document.getElementById('composeModal');
                 modal.classList.remove('hidden');
                 document.getElementById('composeBodyWrap').classList.remove('hidden');
@@ -3166,13 +4443,49 @@
                 document.getElementById('compCc').value = prefill.cc || '';
                 document.getElementById('compBcc').value = prefill.bcc || '';
                 document.getElementById('compSubject').value = prefill.subject || '';
+                this.updateComposeTitle();
                 this.composeAtts = prefill.attachments ? [...prefill.attachments] : [];
                 this.composeReplyMeta = { threadId: prefill.threadId || null };
 
                 const ed = document.getElementById('composeEditor');
                 ed.innerHTML = prefill.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(fromSel.value, 'new')}`;
                 this.renderCompAtts();
+                this.renderMinimizedDock();
                 setTimeout(() => document.getElementById('compTo').focus(), 40);
+            },
+
+            updateComposeTitle() {
+                const sub = document.getElementById('compSubject')?.value?.trim();
+                const el = document.getElementById('composeHeaderTitle');
+                if (el) {
+                    el.innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-400"></i> ${esc(sub || 'New Message')}`;
+                }
+            },
+
+            minimizeComposeToDock() {
+                this.composeMinimized = true;
+                this.hideMediaBubble();
+                document.getElementById('composeModal').classList.add('hidden');
+                this.renderMinimizedDock();
+            },
+
+            restoreComposeFromDock() {
+                this.composeMinimized = false;
+                document.getElementById('composeModal').classList.remove('hidden');
+                this.renderMinimizedDock();
+            },
+
+            toggleMaximizeCompose() {
+                this.composeMaximized = !this.composeMaximized;
+                const modal = document.getElementById('composeModal');
+                const ed = document.getElementById('composeEditor');
+                if (this.composeMaximized) {
+                    modal.className = 'fixed inset-4 sm:inset-8 z-50 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
+                    ed.classList.remove('max-h-[340px]');
+                } else {
+                    modal.className = 'fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
+                    ed.classList.add('max-h-[340px]');
+                }
             },
 
             refreshComposeSignature() {
@@ -3194,6 +4507,7 @@
                     sub.value = `Follow-up & Next Steps — ${today}`;
                     ed.innerHTML = `<p>Hi,</p><p>Following up on our discussion — here are the agreed action items and owners:</p><ol><li>Action item 1</li><li>Action item 2</li></ol>${sig}`;
                 }
+                this.updateComposeTitle();
             },
 
             attachFiles(event) {
@@ -3227,14 +4541,18 @@
             },
 
             closeCompose() {
+                this.composeMinimized = false;
+                this.clearSelectedImage();
+                this.hideMediaBubble();
                 document.getElementById('composeModal').classList.add('hidden');
+                this.renderMinimizedDock();
             },
 
-            buildComposePayload() {
+            buildComposePayload(requireTo = true) {
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
                 const to = document.getElementById('compTo').value.trim();
-                if (!to) { this.toast('Add at least one recipient in To'); return null; }
+                if (requireTo && !to) { this.toast('Add at least one recipient in To'); return null; }
                 return {
                     fromEmail: acc.email,
                     fromName: acc.displayName,
@@ -3248,8 +4566,26 @@
                 };
             },
 
+            async saveComposeAsDraft() {
+                const payload = this.buildComposePayload(false);
+                if (!payload) return;
+                try {
+                    const raw = buildMimeRaw(payload);
+                    const message = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
+                    await this.gmailReq(payload.fromEmail, '/drafts', {
+                        method: 'POST',
+                        body: JSON.stringify({ message })
+                    });
+                    this.closeCompose();
+                    this.toast('Saved to Gmail Drafts');
+                    if (this.currentFolder === 'drafts') this.loadCurrentMailbox(true);
+                } catch (err) {
+                    this.toast(`Could not save draft: ${err.message}`);
+                }
+            },
+
             sendCompose() {
-                const payload = this.buildComposePayload();
+                const payload = this.buildComposePayload(true);
                 if (!payload) return;
                 this.closeCompose();
                 this.queueSendWithUndo(payload);
@@ -3274,7 +4610,7 @@
                 setTimeout(async () => {
                     if (canceled) return;
                     await this.dispatchRawEmail(payload);
-                }, 4500);
+                }, 4200);
             },
 
             async dispatchRawEmail(payload) {
@@ -3287,22 +4623,23 @@
                     });
                     this.toast(`Sent from ${payload.fromEmail}`);
                     if (payload.threadId) {
-                        this.threadCache.delete(`${payload.fromEmail}::${payload.threadId}`);
+                        const ck = `${payload.fromEmail}::${payload.threadId}`;
+                        this.threadCache.delete(ck);
+                        if (this.activeKey === ck) this.openThread(ck, false);
                     }
-                    await this.loadCurrentMailbox();
+                    this.backgroundDeltaCheck(true);
                 } catch (err) {
                     this.toast(`Send failed: ${err.message}`);
                 }
             },
 
-            // Schedule Send
             openScheduleModal(target) {
                 this.scheduleTarget = target;
                 this.openModal('scheduleModal');
             },
 
             async commitSchedule(sendAtMs) {
-                const payload = this.scheduleTarget === 'compose' ? this.buildComposePayload() : await this.buildInlinePayload();
+                const payload = this.scheduleTarget === 'compose' ? this.buildComposePayload(true) : await this.buildInlinePayload();
                 if (!payload) return;
                 this.meta.scheduled.push({ id: 'sch_' + Date.now(), sendAt: sendAtMs, payload });
                 this.saveMeta();
@@ -3349,7 +4686,7 @@
             },
 
             pinActiveToTasks() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey);
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
                 this.meta.tasks.unshift({
                     id: 'tsk_' + Date.now(),
@@ -3536,16 +4873,33 @@
             },
 
             bindKeysAndOutsideClicks() {
+                window.addEventListener('resize', () => this.updateSplitPaneLayout());
+
                 document.addEventListener('click', (e) => {
                     if (!e.target.closest('.dropdown-root')) this.closeAllPopovers();
+                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal')) {
+                        this.clearSelectedImage();
+                        this.hideMediaBubble();
+                    }
                 });
 
                 document.addEventListener('keydown', (e) => {
+                    // Ctrl+K / Cmd+K shortcut for Gmail-style Link Modal inside any Rich Editor
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                        const activeEd = document.activeElement?.closest?.('.rich-editor');
+                        if (activeEd) {
+                            e.preventDefault();
+                            this.openLinkModal(activeEd.id);
+                            return;
+                        }
+                    }
+
                     const tag = document.activeElement?.tagName;
                     const editing = document.activeElement?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
                     if (e.key === 'Escape') {
                         this.closeAllPopovers();
-                        ['filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
+                        this.hideMediaBubble();
+                        ['linkModal', 'imgUrlModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
                         return;
                     }
                     if (editing || !this.accounts.length) return;
