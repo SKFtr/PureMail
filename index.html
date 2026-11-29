@@ -283,6 +283,11 @@
                     <i class="ph ph-signature text-lg"></i>
                 </button>
 
+                <!-- Contacts & Mail Groups Button -->
+                <button onclick="app.openContactsModal()" class="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Contacts &amp; Mail Groups">
+                    <i class="ph ph-address-book text-lg"></i>
+                </button>
+
                 <!-- Tasks Drawer Button -->
                 <button onclick="app.toggleTasksDrawer()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">
                     <i class="ph-bold ph-check-square-offset text-brand-600 dark:text-brand-400 text-sm"></i>
@@ -347,6 +352,22 @@
                     <div>
                         <div class="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Mailboxes</div>
                         <ul id="systemFolderList" class="space-y-0.5"></ul>
+                    </div>
+
+                    <!-- Contacts & Mail Groups Section -->
+                    <div>
+                        <div class="px-2.5 mb-1.5 flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Contacts &amp; Groups</span>
+                            <button onclick="app.openContactsModal('NEW_CONTACT')" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5">
+                                <i class="ph-bold ph-user-plus text-[10px]"></i> Save New
+                            </button>
+                        </div>
+                        <button onclick="app.openContactsModal()" class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <i class="ph ph-address-book text-base text-emerald-600 dark:text-emerald-400"></i>
+                            <span>All Contacts</span>
+                            <span id="sidebarContactsCount" class="ml-auto text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">0</span>
+                        </button>
+                        <ul id="sidebarGroupList" class="mt-0.5 space-y-0.5"></ul>
                     </div>
 
                     <!-- Custom Folders Section -->
@@ -527,8 +548,12 @@
                                 <span id="inlineFromHint" class="text-[11px] text-slate-400"></span>
                             </div>
                             <div id="inlineFwdFields" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                                <div class="flex items-center gap-2"><span class="w-8 text-slate-400">To:</span><input id="inlineFwdTo" type="text" placeholder="recipient@company.com" class="flex-1 bg-transparent outline-none"></div>
-                                <div class="flex items-center gap-2"><span class="w-8 text-slate-400">Cc:</span><input id="inlineFwdCc" type="text" placeholder="Optional Cc" class="flex-1 bg-transparent outline-none"></div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="app.openContactsModal('PICK_FWD_TO')" class="w-8 text-left text-slate-400 hover:text-brand-600 font-semibold" title="Select from Contacts or Groups">To:</button>
+                                    <input id="inlineFwdTo" type="text" autocomplete="off" placeholder="Type name, email ID, or group name..." class="flex-1 bg-transparent outline-none">
+                                    <button type="button" onclick="app.openContactsModal('PICK_FWD_TO')" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 text-[11px] text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1"><i class="ph-bold ph-users"></i> Contacts</button>
+                                </div>
+                                <div class="flex items-center gap-2"><span class="w-8 text-slate-400">Cc:</span><input id="inlineFwdCc" type="text" autocomplete="off" placeholder="Optional Cc (name, email ID, or group)" class="flex-1 bg-transparent outline-none"></div>
                             </div>
 
                             <!-- Unified Gmail Rich Toolbar for Inline Reply -->
@@ -619,13 +644,20 @@
             <div class="px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">From</span><select id="compFrom" onchange="app.refreshComposeSignature()" class="flex-1 bg-transparent font-semibold outline-none"></select></div>
                 <div class="py-1.5 flex items-center gap-2">
-                    <span class="w-12 text-slate-400">To</span>
-                    <input id="compTo" type="text" placeholder="recipient@email.com" class="flex-1 bg-transparent outline-none select-text">
+                    <button type="button" onclick="app.openContactsModal('PICK_COMP_TO')" class="w-12 text-left text-slate-400 hover:text-brand-600 font-semibold" title="Pick from Saved Contacts &amp; Groups">To</button>
+                    <input id="compTo" type="text" autocomplete="off" placeholder="Type email ID, contact name, or group..." class="flex-1 bg-transparent outline-none select-text">
+                    <button type="button" onclick="app.openContactsModal('PICK_COMP_TO')" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 text-[11px] text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Choose Contacts or Mail Group"><i class="ph-bold ph-users"></i><span>Contacts</span></button>
                     <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600">Cc/Bcc</button>
                 </div>
                 <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
-                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Cc</span><input id="compCc" type="text" class="flex-1 bg-transparent outline-none select-text"></div>
-                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Bcc</span><input id="compBcc" type="text" class="flex-1 bg-transparent outline-none select-text"></div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="app.openContactsModal('PICK_COMP_CC')" class="w-12 text-left text-slate-400 hover:text-brand-600">Cc</button>
+                        <input id="compCc" type="text" autocomplete="off" placeholder="Type email ID, name, or group..." class="flex-1 bg-transparent outline-none select-text">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="app.openContactsModal('PICK_COMP_BCC')" class="w-12 text-left text-slate-400 hover:text-brand-600">Bcc</button>
+                        <input id="compBcc" type="text" autocomplete="off" placeholder="Type email ID, name, or group..." class="flex-1 bg-transparent outline-none select-text">
+                    </div>
                 </div>
                 <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 bg-transparent font-medium outline-none select-text"></div>
             </div>
@@ -956,6 +988,137 @@
         </div>
     </div>
 
+    <!-- REAL-TIME GMAIL AUTOCOMPLETE SUGGESTIONS POPUP (Contacts + Mail Groups + Quick Save) -->
+    <div id="emailSuggestPopup" class="hidden fixed z-[95] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden text-xs max-h-72 overflow-y-auto select-none"></div>
+
+    <!-- GMAIL-STYLE CONTACTS & MAIL GROUPS MANAGER MODAL -->
+    <div id="contactsModal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5" onclick="app.closeModal('contactsModal')">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full h-[86vh] max-h-[700px] shadow-2xl flex flex-col overflow-hidden text-xs select-text" onclick="event.stopPropagation()">
+            <!-- Top Header -->
+            <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i class="ph-bold ph-address-book text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base text-slate-900 dark:text-white">Contacts &amp; Mail Groups</h3>
+                        <p class="text-[11px] text-slate-400">All saved &amp; mail contacts with Gmail-style group labels for instant multi-recipient emailing</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="app.syncGoogleContacts(false)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold flex items-center gap-1.5 text-slate-700 dark:text-slate-200" title="Sync contacts from Mail &amp; Google Contacts">
+                        <i class="ph-bold ph-arrows-clockwise"></i><span class="hidden sm:inline">Sync Contacts</span>
+                    </button>
+                    <button type="button" onclick="app.openContactForm(null)" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1.5 shadow-xs">
+                        <i class="ph-bold ph-user-plus"></i><span>+ Save Contact</span>
+                    </button>
+                    <button type="button" onclick="app.closeModal('contactsModal')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i class="ph-bold ph-x text-sm"></i></button>
+                </div>
+            </div>
+
+            <!-- Picker Mode Banner (Shown when opened from Compose To/Cc/Bcc or Forward) -->
+            <div id="contactsPickBanner" class="hidden px-5 py-2 bg-brand-50 dark:bg-brand-500/15 border-b border-brand-200 dark:border-brand-500/30 items-center justify-between gap-2 shrink-0">
+                <span id="contactsPickBannerText" class="font-semibold text-brand-700 dark:text-brand-300">Select contacts or click a Mail Group to insert into message</span>
+                <button type="button" onclick="app.insertSelectedContactsIntoTarget()" class="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Insert Selected</button>
+            </div>
+
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <!-- Left Rail: Views + Mail Groups (Labels) -->
+                <div class="w-full md:w-60 shrink-0 bg-slate-50/80 dark:bg-slate-950/60 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 p-3 overflow-y-auto space-y-4">
+                    <ul id="contactsNavList" class="space-y-0.5"></ul>
+
+                    <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                        <div class="px-2 flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mail Groups (Labels)</span>
+                            <button type="button" onclick="document.getElementById('newGroupFormWrap').classList.toggle('hidden'); document.getElementById('cgNewNameIn').focus()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline">+ New Group</button>
+                        </div>
+
+                        <!-- Inline Create Mail Group Form -->
+                        <form id="newGroupFormWrap" onsubmit="app.createContactGroupSubmit(event)" class="hidden p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
+                            <input id="cgNewNameIn" type="text" required placeholder="Group name (e.g. Sales Team)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+                            <div id="cgColorPicker" class="flex items-center gap-1.5"></div>
+                            <div class="flex justify-end gap-1.5">
+                                <button type="button" onclick="document.getElementById('newGroupFormWrap').classList.add('hidden')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px]">Cancel</button>
+                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-semibold text-[11px]">Create</button>
+                            </div>
+                        </form>
+
+                        <ul id="contactsGroupNavList" class="space-y-0.5"></ul>
+                    </div>
+                </div>
+
+                <!-- Right Main Area: Search + Save/Edit Contact Card + Contact List -->
+                <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+                    <div class="p-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 shrink-0">
+                        <div class="relative flex-1 min-w-[180px]">
+                            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input id="contactsSearchIn" type="text" oninput="app.onContactsSearch(this.value)" placeholder="Search saved &amp; mail contacts by name, email, company, or group..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none">
+                        </div>
+                        <button type="button" id="emailActiveGroupBtn" onclick="app.composeToActiveGroupView()" class="hidden px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold items-center gap-1.5">
+                            <i class="ph-bold ph-paper-plane-tilt"></i><span>Email Entire Group</span>
+                        </button>
+                    </div>
+
+                    <!-- Bulk Selection Bar inside Contacts -->
+                    <div id="contactsBulkBar" class="hidden px-4 py-2 bg-indigo-50 dark:bg-indigo-500/15 border-b border-indigo-200 dark:border-indigo-500/30 items-center justify-between gap-2 shrink-0">
+                        <span id="contactsBulkCount" class="font-semibold text-brand-700 dark:text-brand-300">1 selected</span>
+                        <div class="flex items-center gap-1.5 relative dropdown-root">
+                            <button type="button" onclick="app.composeToSelectedContacts()" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1">
+                                <i class="ph-bold ph-paper-plane-tilt"></i><span>Email Selected</span>
+                            </button>
+                            <button type="button" onclick="app.togglePopover('contactsBulkGroupMenu')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold flex items-center gap-1">
+                                <i class="ph-bold ph-users-three text-brand-600"></i><span>Add to Group</span>
+                            </button>
+                            <div id="contactsBulkGroupMenu" class="popover-panel hidden absolute right-14 top-8 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50"></div>
+                            <button type="button" onclick="app.bulkDeleteSelectedContacts()" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600" title="Delete selected"><i class="ph-bold ph-trash"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Save / Edit Contact Form -->
+                    <form id="contactFormCard" onsubmit="app.saveContactForm(event)" class="hidden p-4 bg-slate-50/90 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 space-y-3 shrink-0">
+                        <div class="flex items-center justify-between">
+                            <span id="ctFormTitle" class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-user-plus text-brand-600"></i> Save New Mail Contact</span>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-amber-600 dark:text-amber-400">
+                                <input id="ctStarIn" type="checkbox" class="rounded text-amber-500"><span>Starred VIP</span>
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Full Name</label>
+                                <input id="ctNameIn" type="text" placeholder="e.g. Sarah Jenkins" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Email ID *</label>
+                                <input id="ctEmailIn" type="email" required placeholder="sarah@company.com" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none focus:border-brand-500 font-mono text-[11px]">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Company / Title (Optional)</label>
+                                <input id="ctCompanyIn" type="text" placeholder="Product Lead, Acme Inc." class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Phone (Optional)</label>
+                                <input id="ctPhoneIn" type="text" placeholder="+1 555 019 2834" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1.5">Assign to Mail Groups (Labels)</label>
+                            <div id="ctGroupsCheckList" class="flex flex-wrap items-center gap-1.5"></div>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button" onclick="app.closeContactForm()" class="px-3.5 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 font-medium">Cancel</button>
+                            <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Contact</button>
+                        </div>
+                    </form>
+
+                    <!-- Contacts List -->
+                    <div id="contactsListEl" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- CONFIRM MODAL -->
     <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('confirmModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3 text-xs" onclick="event.stopPropagation()">
@@ -999,7 +1162,7 @@
         };
 
         const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
-        const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+        const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly';
 
         const SYSTEM_FOLDERS = [
             { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox', labelMatch: 'INBOX' },
@@ -1128,6 +1291,40 @@
             if (/^(https?:\/\/|mailto:|tel:)/i.test(val)) return val;
             if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return `mailto:${val}`;
             return `https://${val}`;
+        }
+
+        function parseEmailAddressList(raw) {
+            if (!raw) return [];
+            const parts = [];
+            let cur = '', inQuotes = false;
+            for (let i = 0; i < raw.length; i++) {
+                const ch = raw[i];
+                if (ch === '"') inQuotes = !inQuotes;
+                if ((ch === ',' || ch === ';') && !inQuotes) {
+                    if (cur.trim()) parts.push(cur.trim());
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+            if (cur.trim()) parts.push(cur.trim());
+            const out = [];
+            parts.forEach(p => {
+                const m = p.match(/^(?:"?([^"<]*)"?\s*)?<?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})>?$/);
+                if (m) {
+                    const email = m[2].trim();
+                    const name = (m[1] || '').replace(/^"+|"+$/g, '').trim();
+                    out.push({ name, email });
+                }
+            });
+            return out;
+        }
+
+        function formatRecipientToken(name, email) {
+            const cleanEmail = (email || '').trim();
+            const cleanName = (name || '').replace(/"/g, '').trim();
+            if (!cleanName || cleanName.toLowerCase() === cleanEmail.toLowerCase()) return cleanEmail;
+            return `"${cleanName}" <${cleanEmail}>`;
         }
 
         function renderAvatar(photo, name, email, bgClass = 'bg-indigo-600', size = 'w-8 h-8', round = 'rounded-xl') {
@@ -1272,6 +1469,7 @@
             threads: [],
             threadCache: new Map(),
             folderCache: new Map(),
+            completedViews: new Set(),
             attachmentIdsByAcc: {},
             knownIds: {},
             lastHistoryId: {},
@@ -1292,6 +1490,17 @@
             prefs: { intervalSec: 60, sound: true },
             syncTimer: null,
             idbSaveTimer: null,
+            contactsSaveTimer: null,
+
+            // Contacts, Groups & Real-Time Autocomplete State
+            contactMap: new Map(),
+            contactsModalView: 'ALL',
+            contactsSearch: '',
+            selectedContactIds: new Set(),
+            editingContactId: null,
+            cgSelectedColor: 'indigo',
+            contactPickTarget: null,
+            suggestState: { inputEl: null, multi: true, items: [], activeIdx: 0, rawToken: '' },
 
             // Fast Pagination & Virtual Scroll State
             loadReqId: 0,
@@ -1313,6 +1522,12 @@
                     { id: 'cf_finance', name: 'Invoices & Finance', color: 'emerald', gmailLabelIds: {} },
                     { id: 'cf_projects', name: 'Work Projects', color: 'amber', gmailLabelIds: {} }
                 ],
+                contacts: [],
+                contactGroups: [
+                    { id: 'cg_team', name: 'Work Team', color: 'indigo' },
+                    { id: 'cg_clients', name: 'Clients', color: 'emerald' },
+                    { id: 'cg_vip', name: 'VIP', color: 'amber' }
+                ],
                 threadFolders: {},
                 threadCategories: {},
                 filterRules: [],
@@ -1327,9 +1542,12 @@
             async init() {
                 this.initTheme();
                 this.loadStorage();
+                this.rebuildContactMap();
                 this.bindKeysAndOutsideClicks();
                 this.bindRichEditors();
+                this.bindEmailAutocompleteInputs();
                 this.renderColorPicker();
+                this.renderGroupColorPicker();
 
                 for (const acc of this.accounts) {
                     this.getSlot(acc.email);
@@ -1339,8 +1557,9 @@
                 this.startSyncLoop();
 
                 if (this.accounts.length > 0) {
-                    // 1. Hydrate IndexedDB cache first (~15ms) so inbox renders immediately!
+                    // 1. Hydrate IndexedDB cache first (~15ms) so inbox & contacts render immediately!
                     await this.hydrateFastCache();
+                    this.harvestContactsFromThreads([...this.threadCache.values()], false);
                     const initialKey = this.getViewCacheKey();
                     const cachedKeys = this.folderCache.get(initialKey);
                     if (cachedKeys?.length) {
@@ -1348,11 +1567,16 @@
                         this.renderAll();
                     }
 
-                    // 2. Kick off live mailbox stream immediately in parallel with background tasks
-                    this.loadCurrentMailbox();
+                    // 2. Load Inbox completely ONE time on entry, plus sync photos/contacts in parallel
+                    this.loadCurrentMailbox(false);
                     this.fetchUserPhotos();
+                    this.syncGoogleContacts(true);
                     this.refreshAttachmentIdsIndex();
-                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
+                    this.loadCloudMeta().then(() => {
+                        this.rebuildContactMap();
+                        this.renderSidebar();
+                        this.syncGmailLabelsWithCustomFolders();
+                    });
                 }
             },
 
@@ -1951,11 +2175,16 @@
                     this.slots['puremail_slot_' + email.replace(/[^a-z0-9]/gi, '_')] = slot;
 
                     this.saveAccounts();
+                    this.completedViews.clear();
                     document.getElementById('topAlertBanner').classList.add('hidden');
                     this.updateShellVisibility();
                     this.fetchUserPhotos();
+                    this.syncGoogleContacts(true);
                     this.refreshAttachmentIdsIndex();
-                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
+                    this.loadCloudMeta().then(() => {
+                        this.rebuildContactMap();
+                        this.syncGmailLabelsWithCustomFolders();
+                    });
                     await this.loadCurrentMailbox(true);
                     this.toast(`Connected ${email}`);
                 } catch (err) {
@@ -1999,6 +2228,7 @@
                 this.accounts = this.accounts.filter(a => a.email !== email);
                 this.threads = this.threads.filter(t => t.accountEmail !== email);
                 this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
+                this.completedViews.clear();
                 if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
                 if (this.accountScope === email) this.accountScope = 'ALL';
                 this.saveAccounts();
@@ -2551,6 +2781,22 @@
                 return out.length ? out : null;
             },
 
+            getLiveThreadsForCompletedView(viewKey) {
+                // Returns instant, 100% live-accurate threads for any already-loaded view without touching the network!
+                if (this.searchQuery) {
+                    return (this.folderCache.get(viewKey) || [])
+                        .map(k => this.threadCache.get(k))
+                        .filter(t => t && !t.inTrash);
+                }
+                const projected = this.projectThreadsFromLocalCache() || [];
+                const cachedOrder = this.folderCache.get(viewKey) || [];
+                if (!projected.length && cachedOrder.length) {
+                    return cachedOrder.map(k => this.threadCache.get(k)).filter(Boolean);
+                }
+                this.folderCache.set(viewKey, projected.map(t => t.compositeKey));
+                return projected;
+            },
+
             async fetchThreadSummary(email, threadId, format = 'metadata') {
                 const ck = `${email}::${threadId}`;
                 const cached = this.threadCache.get(ck);
@@ -2708,9 +2954,19 @@
                 }
 
                 const viewKey = this.getViewCacheKey();
+
+                // ONE-TIME SESSION LOAD: If this folder/view already finished loading once in this session,
+                // return immediately from live memory in 0ms without re-fetching or showing any loading spinner!
+                if (!forceFresh && this.completedViews.has(viewKey)) {
+                    this.stopPagination();
+                    this.threads = this.getLiveThreadsForCompletedView(viewKey);
+                    this.renderAll();
+                    return;
+                }
+
                 const cachedKeys = this.folderCache.get(viewKey);
 
-                // 0ms Instant UI Update from folderCache or local label projection!
+                // 0ms Instant UI Update from folderCache or local label projection while initial one-time sync runs!
                 if (cachedKeys?.length && !forceFresh) {
                     this.threads = cachedKeys.map(k => this.threadCache.get(k)).filter(Boolean);
                     this.renderAll();
@@ -2737,8 +2993,8 @@
                 const q = this.buildActiveQuery();
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
 
-                // Track multi-page tokens per account so ALL messages load cleanly
-                const pageStates = targetAccounts.map(acc => ({ email: acc.email, nextPageToken: null, done: false }));
+                // Track multi-page tokens per account so ALL messages load cleanly once
+                const pageStates = targetAccounts.map(acc => ({ email: acc.email, nextPageToken: null, done: false, failed: false }));
                 const seenMap = new Map();
                 let pageRound = 0;
 
@@ -2763,6 +3019,7 @@
                             return { email: st.email, items };
                         } catch (_) {
                             st.done = true;
+                            st.failed = true;
                             return { email: st.email, items: [] };
                         }
                     }));
@@ -2815,6 +3072,14 @@
                 if (reqId === this.loadReqId) {
                     this.isPaginating = false;
                     this.commitStreamedThreads(seenMap, customF, viewKey);
+                    // Mark view as completely loaded for this session so returning to Inbox/Folder never reloads!
+                    if (!pageStates.every(s => s.failed)) {
+                        this.completedViews.add(viewKey);
+                        if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery) {
+                            CATEGORIES.forEach(c => this.completedViews.add(`${this.accountScope}::inbox::${c.id}::`));
+                        }
+                    }
+                    this.harvestContactsFromThreads(this.threads, true);
                     this.updatePaginationStatusUI(this.threads.length, false);
                     document.getElementById('listLoadingBar').classList.add('hidden');
                     this.schedulePersistFastCache();
@@ -2832,6 +3097,7 @@
                 const arr = [...seenMap.values()].sort((a, b) => b.lastDate - a.lastDate);
                 this.threads = arr;
                 this.folderCache.set(viewKey, arr.map(t => t.compositeKey));
+                this.harvestContactsFromThreads(arr, false);
                 this.renderCategoryTabs();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
@@ -2928,6 +3194,7 @@
                                 this.knownIds[acc.email].add(it.id);
                                 const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata').catch(() => null);
                                 if (summary) {
+                                    this.harvestContactsFromThreads([summary], true);
                                     for (const rule of this.meta.filterRules) {
                                         if (this.threadMatchesRule(summary, rule)) {
                                             await this.applyRuleActionsToThread(summary, rule);
@@ -3234,6 +3501,27 @@
                         </li>
                     `;
                 }).join('');
+
+                const ctCountEl = document.getElementById('sidebarContactsCount');
+                if (ctCountEl) ctCountEl.textContent = (this.meta.contacts || []).length;
+
+                const sbGrpEl = document.getElementById('sidebarGroupList');
+                if (sbGrpEl) {
+                    sbGrpEl.innerHTML = (this.meta.contactGroups || []).map(g => {
+                        const col = FOLDER_COLORS.find(c => c.id === g.color) || FOLDER_COLORS[0];
+                        const count = (this.meta.contacts || []).filter(c => (c.groupIds || []).includes(g.id)).length;
+                        return `
+                            <li class="group flex items-center">
+                                <button onclick="app.openContactsModal('${esc(g.id)}')" class="flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-w-0">
+                                    <span class="w-2 h-2 rounded-full ${col.dot} shrink-0"></span>
+                                    <span class="truncate">${esc(g.name)}</span>
+                                    <span class="ml-auto text-[10px] text-slate-400">${count}</span>
+                                </button>
+                                <button onclick="app.composeToGroup('${esc(g.id)}')" class="opacity-0 group-hover:opacity-100 p-1 text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-500/20 rounded" title="Compose mail to ${esc(g.name)} group"><i class="ph-bold ph-paper-plane-tilt text-xs"></i></button>
+                            </li>
+                        `;
+                    }).join('');
+                }
 
                 document.getElementById('customFolderList').innerHTML = this.meta.customFolders.map(cf => {
                     const active = this.currentFolder === cf.id;
@@ -3612,6 +3900,10 @@
                     const isLast = idx === t.messages.length - 1;
                     const isCollapsed = collapsedMap[m.id] !== undefined ? collapsedMap[m.id] : !isLast;
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (m.senderEmail || '').toLowerCase());
+                    const existingCt = this.contactMap.get((m.senderEmail || '').toLowerCase());
+                    const contactChipBtn = existingCt?.source === 'saved'
+                        ? `<button onclick="event.stopPropagation(); app.openContactsModalForEmail('${esc(m.senderName)}','${esc(m.senderEmail)}')" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:underline inline-flex items-center gap-1" title="Saved in Contacts — click to edit or assign group"><i class="ph-fill ph-user-check"></i> Saved</button>`
+                        : `<button onclick="event.stopPropagation(); app.openContactsModalForEmail('${esc(m.senderName)}','${esc(m.senderEmail)}')" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-brand-500/20 text-slate-600 hover:text-brand-600 dark:text-slate-300 inline-flex items-center gap-1" title="Save sender to Contacts &amp; Groups"><i class="ph-bold ph-user-plus"></i> Save Contact</button>`;
                     const attsHtml = (m.attachments?.length) ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
                             ${m.attachments.map((att, aIdx) => `
@@ -3635,6 +3927,7 @@
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             <span class="text-sm font-semibold text-slate-900 dark:text-white">${esc(m.senderName)}</span>
                                             <span class="text-xs text-slate-400 truncate">&lt;${esc(m.senderEmail)}&gt;</span>
+                                            ${contactChipBtn}
                                         </div>
                                         <div class="text-[11px] text-slate-400 truncate">
                                             ${isCollapsed ? esc(m.snippet || '') : `to ${esc(m.to || t.accountEmail)}${m.cc ? ` • cc: ${esc(m.cc)}` : ''}`}
@@ -4621,6 +4914,7 @@
                         method: 'POST',
                         body: JSON.stringify(body)
                     });
+                    this.recordOutgoingRecipients(payload);
                     this.toast(`Sent from ${payload.fromEmail}`);
                     if (payload.threadId) {
                         const ck = `${payload.fromEmail}::${payload.threadId}`;
@@ -4772,8 +5066,13 @@
                 try {
                     const slot = this.getSlot(primary.email);
                     if (!slot.auth.currentUser) return;
+                    // Store all explicitly saved contacts + top 250 frequent mail contacts in Firestore
+                    const savedCts = (this.meta.contacts || []).filter(c => c.source === 'saved');
+                    const otherCts = (this.meta.contacts || []).filter(c => c.source !== 'saved').sort((a, b) => (b.freq || 0) - (a.freq || 0)).slice(0, 250);
                     await setDoc(doc(slot.db, 'puremail_workspaces', primary.email), {
                         customFolders: this.meta.customFolders,
+                        contacts: [...savedCts, ...otherCts],
+                        contactGroups: this.meta.contactGroups,
                         threadFolders: this.meta.threadFolders,
                         threadCategories: this.meta.threadCategories,
                         filterRules: this.meta.filterRules,
@@ -4783,6 +5082,847 @@
                         snippets: this.meta.snippets
                     }, { merge: true });
                 } catch (_) {}
+            },
+
+            // =====================================================================
+            // CONTACTS, GMAIL-STYLE GROUPS & REAL-TIME AUTOCOMPLETE SUGGESTIONS
+            // =====================================================================
+            rebuildContactMap() {
+                this.meta.contacts = Array.isArray(this.meta.contacts) ? this.meta.contacts : [];
+                this.meta.contactGroups = Array.isArray(this.meta.contactGroups) ? this.meta.contactGroups : [];
+                this.contactMap.clear();
+                this.meta.contacts.forEach(c => {
+                    if (c?.email) this.contactMap.set(c.email.toLowerCase(), c);
+                });
+            },
+
+            upsertContactEntry({ name, email, phone = '', company = '', photoURL = '', source = 'mail', groupIds = null, starred = null, bumpFreq = 1 }) {
+                const cleanEmail = (email || '').trim().toLowerCase();
+                if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return null;
+                if (/noreply|no-reply|donotreply|mailer-daemon|notifications@/i.test(cleanEmail) && source === 'mail') {
+                    // Still index noreply senders with low priority so search autocomplete finds them, without cluttering top suggestions
+                    bumpFreq = 0;
+                }
+
+                let existing = this.contactMap.get(cleanEmail);
+                const cleanName = (name || '').replace(/^"+|"+$/g, '').trim();
+
+                if (existing) {
+                    if (cleanName && (!existing.name || existing.name === existing.email.split('@')[0] || source === 'saved')) {
+                        existing.name = cleanName;
+                    }
+                    if (phone && (source === 'saved' || !existing.phone)) existing.phone = phone;
+                    if (company && (source === 'saved' || !existing.company)) existing.company = company;
+                    if (photoURL && !existing.photoURL) existing.photoURL = photoURL;
+                    if (source === 'saved') existing.source = 'saved';
+                    else if (source === 'google' && existing.source !== 'saved') existing.source = 'google';
+                    if (Array.isArray(groupIds)) existing.groupIds = [...new Set(groupIds)];
+                    if (typeof starred === 'boolean') existing.starred = starred;
+                    existing.freq = (existing.freq || 0) + bumpFreq;
+                    existing.lastUsed = Math.max(existing.lastUsed || 0, Date.now());
+                    return existing;
+                }
+
+                const newCt = {
+                    id: 'ct_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                    name: cleanName || cleanEmail.split('@')[0],
+                    email: (email || '').trim(),
+                    phone,
+                    company,
+                    photoURL,
+                    starred: Boolean(starred),
+                    groupIds: Array.isArray(groupIds) ? [...new Set(groupIds)] : [],
+                    source,
+                    freq: Math.max(1, bumpFreq),
+                    lastUsed: Date.now()
+                };
+                this.meta.contacts.push(newCt);
+                this.contactMap.set(cleanEmail, newCt);
+                return newCt;
+            },
+
+            harvestContactsFromThreads(threadsList, persist = false) {
+                if (!Array.isArray(threadsList) || !threadsList.length) return;
+                let beforeCount = this.meta.contacts.length;
+                threadsList.forEach(t => {
+                    (t.messages || []).forEach(m => {
+                        if (m.senderEmail) {
+                            this.upsertContactEntry({ name: m.senderName, email: m.senderEmail, source: 'mail', bumpFreq: 1 });
+                        }
+                        parseEmailAddressList(m.to).forEach(p => this.upsertContactEntry({ name: p.name, email: p.email, source: 'mail', bumpFreq: 1 }));
+                        parseEmailAddressList(m.cc).forEach(p => this.upsertContactEntry({ name: p.name, email: p.email, source: 'mail', bumpFreq: 1 }));
+                    });
+                });
+                if (this.meta.contacts.length !== beforeCount) {
+                    const ctCountEl = document.getElementById('sidebarContactsCount');
+                    if (ctCountEl) ctCountEl.textContent = this.meta.contacts.length;
+                }
+                if (persist) this.scheduleSaveContactsMeta();
+            },
+
+            recordOutgoingRecipients(payload) {
+                [payload.to, payload.cc, payload.bcc].forEach(raw => {
+                    parseEmailAddressList(raw).forEach(p => {
+                        this.upsertContactEntry({ name: p.name, email: p.email, source: 'mail', bumpFreq: 4 });
+                    });
+                });
+                this.scheduleSaveContactsMeta();
+                this.renderSidebar();
+            },
+
+            scheduleSaveContactsMeta() {
+                if (this.contactsSaveTimer) clearTimeout(this.contactsSaveTimer);
+                this.contactsSaveTimer = setTimeout(() => {
+                    this.saveMeta();
+                }, 1200);
+            },
+
+            async syncGoogleContacts(silent = true) {
+                // Harvest all cached mail threads + pull Google People API connections & otherContacts if permitted
+                this.harvestContactsFromThreads([...this.threadCache.values()], false);
+                let imported = 0;
+                await Promise.all(this.accounts.map(async (acc) => {
+                    const endpoints = [
+                        'https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,photos,organizations,phoneNumbers&pageSize=500',
+                        'https://people.googleapis.com/v1/otherContacts?readMask=names,emailAddresses,phoneNumbers&pageSize=500'
+                    ];
+                    for (const url of endpoints) {
+                        try {
+                            const r = await fetch(url, { headers: { Authorization: `Bearer ${acc.accessToken}` } });
+                            if (!r.ok) continue;
+                            const d = await r.json();
+                            const list = d.connections || d.otherContacts || [];
+                            list.forEach(person => {
+                                const name = person.names?.[0]?.displayName || '';
+                                const photoURL = person.photos?.[0]?.url || '';
+                                const phone = person.phoneNumbers?.[0]?.value || '';
+                                const org = person.organizations?.[0];
+                                const company = [org?.title, org?.name].filter(Boolean).join(', ');
+                                (person.emailAddresses || []).forEach(em => {
+                                    if (em.value) {
+                                        this.upsertContactEntry({ name, email: em.value, phone, company, photoURL, source: 'google', bumpFreq: 2 });
+                                        imported++;
+                                    }
+                                });
+                            });
+                        } catch (_) {}
+                    }
+                }));
+                this.saveMeta();
+                this.renderSidebar();
+                if (!document.getElementById('contactsModal').classList.contains('hidden')) {
+                    this.renderContactsModal();
+                }
+                if (!silent) {
+                    this.toast(`Synced ${this.meta.contacts.length} total contacts (${imported} from Google Contacts)`);
+                }
+            },
+
+            // Real-Time Typing Suggestions Engine
+            bindEmailAutocompleteInputs() {
+                const configs = [
+                    { id: 'compTo', multi: true },
+                    { id: 'compCc', multi: true },
+                    { id: 'compBcc', multi: true },
+                    { id: 'inlineFwdTo', multi: true },
+                    { id: 'inlineFwdCc', multi: true },
+                    { id: 'asFrom', multi: false },
+                    { id: 'asTo', multi: false },
+                    { id: 'frFrom', multi: false },
+                    { id: 'frTo', multi: false }
+                ];
+
+                configs.forEach(({ id, multi }) => {
+                    const inp = document.getElementById(id);
+                    if (!inp) return;
+
+                    inp.addEventListener('input', () => this.updateEmailSuggestions(inp, multi));
+                    inp.addEventListener('focus', () => {
+                        // Show top frequent contacts & groups even on focus or partial input
+                        this.updateEmailSuggestions(inp, multi, true);
+                    });
+                    inp.addEventListener('keydown', (e) => this.onEmailSuggestKeydown(e, inp, multi));
+                });
+            },
+
+            extractActiveRecipientToken(inp, multi) {
+                const val = inp.value || '';
+                if (!multi) return { prefix: '', token: val.trim(), suffix: '' };
+                const caret = typeof inp.selectionStart === 'number' ? inp.selectionStart : val.length;
+                const before = val.slice(0, caret);
+                const after = val.slice(caret);
+                const lastSep = Math.max(before.lastIndexOf(','), before.lastIndexOf(';'));
+                const prefix = lastSep >= 0 ? before.slice(0, lastSep + 1) + ' ' : '';
+                const token = before.slice(lastSep + 1).trim();
+                return { prefix, token, suffix: after };
+            },
+
+            updateEmailSuggestions(inp, multi = true, fromFocus = false) {
+                const { token } = this.extractActiveRecipientToken(inp, multi);
+                const q = token.toLowerCase();
+
+                if (fromFocus && !q && !multi) {
+                    this.hideEmailSuggestPopup();
+                    return;
+                }
+
+                // Avoid showing already-entered emails in this same input
+                const existingEmails = new Set(parseEmailAddressList(inp.value).map(p => p.email.toLowerCase()));
+
+                const results = [];
+
+                // 1. Match Mail Groups (Labels) for multi-recipient inputs!
+                if (multi) {
+                    (this.meta.contactGroups || []).forEach(g => {
+                        const members = (this.meta.contacts || []).filter(c => (c.groupIds || []).includes(g.id));
+                        if (!members.length) return;
+                        if (!q || g.name.toLowerCase().includes(q)) {
+                            results.push({
+                                kind: 'group',
+                                group: g,
+                                members,
+                                score: g.name.toLowerCase().startsWith(q) ? 1200 : 900
+                            });
+                        }
+                    });
+                }
+
+                // 2. Match Saved + Auto-Harvested Mail Contacts
+                (this.meta.contacts || []).forEach(c => {
+                    const em = (c.email || '').toLowerCase();
+                    if (!em || existingEmails.has(em)) return;
+                    const nm = (c.name || '').toLowerCase();
+                    const comp = (c.company || '').toLowerCase();
+
+                    if (q && !em.includes(q) && !nm.includes(q) && !comp.includes(q)) return;
+
+                    let score = (c.freq || 1) * 5;
+                    if (c.starred) score += 200;
+                    if (c.source === 'saved') score += 150;
+                    if (q) {
+                        if (em.startsWith(q)) score += 600;
+                        else if (nm.startsWith(q)) score += 550;
+                        else if (nm.split(/\s+/).some(w => w.startsWith(q))) score += 450;
+                    }
+                    results.push({ kind: 'contact', contact: c, score });
+                });
+
+                results.sort((a, b) => b.score - a.score);
+                const topItems = results.slice(0, 8);
+
+                // 3. Offer "+ Save new email to Contacts" if user typed a valid un-saved email address
+                const looksLikeNewEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(token)
+                    && this.contactMap.get(q)?.source !== 'saved';
+
+                if (!topItems.length && !looksLikeNewEmail) {
+                    this.hideEmailSuggestPopup();
+                    return;
+                }
+
+                this.suggestState = {
+                    inputEl: inp,
+                    multi,
+                    items: topItems,
+                    activeIdx: 0,
+                    rawToken: token,
+                    canSaveNewEmail: looksLikeNewEmail
+                };
+                this.renderEmailSuggestPopup();
+            },
+
+            renderEmailSuggestPopup() {
+                const popup = document.getElementById('emailSuggestPopup');
+                const { inputEl, items, activeIdx, rawToken, canSaveNewEmail } = this.suggestState;
+                if (!inputEl) return;
+
+                const rect = inputEl.getBoundingClientRect();
+                const rowsHtml = items.map((item, idx) => {
+                    const active = idx === activeIdx;
+                    const rowCls = active
+                        ? 'bg-brand-50 dark:bg-brand-500/20 text-slate-900 dark:text-white'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200';
+
+                    if (item.kind === 'group') {
+                        const col = FOLDER_COLORS.find(c => c.id === item.group.color) || FOLDER_COLORS[0];
+                        const preview = item.members.slice(0, 3).map(m => m.name || m.email).join(', ');
+                        return `
+                            <div onmousedown="event.preventDefault(); app.applyEmailSuggestion(${idx})" class="px-3 py-2 cursor-pointer flex items-center gap-2.5 border-b border-slate-100/80 dark:border-slate-800/60 ${rowCls}">
+                                <span class="w-8 h-8 rounded-xl ${col.dot} text-white flex items-center justify-center shrink-0">
+                                    <i class="ph-bold ph-users-three text-sm"></i>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-bold truncate">${esc(item.group.name)}</span>
+                                        <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-brand-100 dark:bg-brand-500/25 text-brand-700 dark:text-brand-300 font-semibold">Group &bull; ${item.members.length}</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-400 truncate">${esc(preview)}</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    const c = item.contact;
+                    const grpBadges = (c.groupIds || []).map(gid => {
+                        const g = this.meta.contactGroups.find(x => x.id === gid);
+                        return g ? `<span class="text-[9px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${esc(g.name)}</span>` : '';
+                    }).join('');
+
+                    return `
+                        <div onmousedown="event.preventDefault(); app.applyEmailSuggestion(${idx})" class="px-3 py-2 cursor-pointer flex items-center gap-2.5 ${rowCls}">
+                            ${renderAvatar(c.photoURL || '', c.name, c.email, PALETTE[(c.name || 'U').charCodeAt(0) % PALETTE.length], 'w-7 h-7', 'rounded-full')}
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-semibold truncate">${esc(c.name || c.email)}</span>
+                                    ${c.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : ''}
+                                    ${c.source === 'saved' ? '<span class="text-[9px] px-1 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">Saved</span>' : ''}
+                                    ${grpBadges}
+                                </div>
+                                <div class="text-[11px] text-slate-400 truncate font-mono">${esc(c.email)}${c.company ? ` • ${esc(c.company)}` : ''}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const saveFooter = canSaveNewEmail ? `
+                    <div onmousedown="event.preventDefault(); app.quickSaveTypedEmailFromSuggest('${esc(rawToken)}')" class="px-3 py-2 bg-emerald-50/80 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer flex items-center gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <i class="ph-bold ph-user-plus text-sm"></i>
+                        <span class="truncate">+ Save "${esc(rawToken)}" to Contacts &amp; Groups</span>
+                    </div>
+                ` : '';
+
+                popup.innerHTML = rowsHtml + saveFooter;
+                popup.classList.remove('hidden');
+
+                const width = Math.max(280, Math.min(420, rect.width));
+                popup.style.width = `${width}px`;
+                const ph = popup.offsetHeight || 220;
+                let top = rect.bottom + 4;
+                if (top + ph > window.innerHeight - 10) {
+                    top = Math.max(10, rect.top - ph - 6);
+                }
+                const left = Math.max(10, Math.min(rect.left, window.innerWidth - width - 10));
+                popup.style.top = `${top}px`;
+                popup.style.left = `${left}px`;
+            },
+
+            hideEmailSuggestPopup() {
+                document.getElementById('emailSuggestPopup')?.classList.add('hidden');
+                this.suggestState.inputEl = null;
+            },
+
+            onEmailSuggestKeydown(e, inp, multi) {
+                const popup = document.getElementById('emailSuggestPopup');
+                const isOpen = popup && !popup.classList.contains('hidden') && this.suggestState.inputEl === inp;
+                const len = this.suggestState.items.length;
+
+                if (!isOpen) {
+                    if (e.key === 'ArrowDown') {
+                        this.updateEmailSuggestions(inp, multi, false);
+                    }
+                    return;
+                }
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (len > 0) {
+                        this.suggestState.activeIdx = (this.suggestState.activeIdx + 1) % len;
+                        this.renderEmailSuggestPopup();
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (len > 0) {
+                        this.suggestState.activeIdx = (this.suggestState.activeIdx - 1 + len) % len;
+                        this.renderEmailSuggestPopup();
+                    }
+                } else if ((e.key === 'Enter' || e.key === 'Tab') && len > 0) {
+                    e.preventDefault();
+                    this.applyEmailSuggestion(this.suggestState.activeIdx);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.hideEmailSuggestPopup();
+                }
+            },
+
+            applyEmailSuggestion(idx) {
+                const { inputEl, multi, items } = this.suggestState;
+                const chosen = items[idx];
+                if (!inputEl || !chosen) return;
+
+                const { prefix, suffix } = this.extractActiveRecipientToken(inputEl, multi);
+                const existingEmails = new Set(parseEmailAddressList(prefix + suffix).map(p => p.email.toLowerCase()));
+
+                let insertion = '';
+                if (chosen.kind === 'group') {
+                    const tokens = chosen.members
+                        .filter(m => !existingEmails.has(m.email.toLowerCase()))
+                        .map(m => formatRecipientToken(m.name, m.email));
+                    insertion = tokens.length ? tokens.join(', ') + ', ' : '';
+                    this.toast(`Expanded group "${chosen.group.name}" (${tokens.length} members)`);
+                } else {
+                    const c = chosen.contact;
+                    insertion = multi ? `${formatRecipientToken(c.name, c.email)}, ` : c.email;
+                }
+
+                const cleanSuffix = suffix.replace(/^[\s,;]+/, '');
+                inputEl.value = prefix + insertion + (cleanSuffix ? cleanSuffix : '');
+                inputEl.focus();
+                this.hideEmailSuggestPopup();
+            },
+
+            quickSaveTypedEmailFromSuggest(rawEmail) {
+                this.hideEmailSuggestPopup();
+                this.openContactsModalForEmail('', rawEmail);
+            },
+
+            // =====================================================================
+            // CONTACTS & MAIL GROUPS STUDIO MODAL
+            // =====================================================================
+            renderGroupColorPicker() {
+                const el = document.getElementById('cgColorPicker');
+                if (!el) return;
+                el.innerHTML = FOLDER_COLORS.map(c => `
+                    <button type="button" onclick="app.cgSelectedColor='${c.id}'; app.renderGroupColorPicker()" class="w-5 h-5 rounded-full ${c.dot} ${this.cgSelectedColor === c.id ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : 'opacity-60'}"></button>
+                `).join('');
+            },
+
+            openContactsModal(modeOrView = 'ALL') {
+                this.closeAllPopovers();
+                this.hideEmailSuggestPopup();
+                this.selectedContactIds.clear();
+
+                if (modeOrView.startsWith('PICK_')) {
+                    this.contactPickTarget = modeOrView;
+                    this.contactsModalView = 'ALL';
+                } else {
+                    this.contactPickTarget = null;
+                    if (modeOrView === 'NEW_CONTACT') {
+                        this.contactsModalView = 'ALL';
+                    } else {
+                        this.contactsModalView = modeOrView || 'ALL';
+                    }
+                }
+
+                const pickBanner = document.getElementById('contactsPickBanner');
+                pickBanner.classList.toggle('hidden', !this.contactPickTarget);
+                pickBanner.classList.toggle('flex', Boolean(this.contactPickTarget));
+
+                if (modeOrView === 'NEW_CONTACT') this.openContactForm(null);
+                else this.closeContactForm();
+
+                this.renderContactsModal();
+                this.openModal('contactsModal');
+            },
+
+            openContactsModalForEmail(name, email) {
+                this.contactPickTarget = null;
+                document.getElementById('contactsPickBanner').classList.add('hidden');
+                this.selectedContactIds.clear();
+                const existing = this.contactMap.get((email || '').trim().toLowerCase());
+                this.contactsModalView = 'ALL';
+                this.openModal('contactsModal');
+                if (existing) {
+                    this.openContactForm(existing.id);
+                } else {
+                    this.openContactForm(null, { name, email });
+                }
+                this.renderContactsModal();
+            },
+
+            onContactsSearch(val) {
+                this.contactsSearch = (val || '').trim();
+                this.renderContactsModal();
+            },
+
+            openContactForm(contactId = null, prefill = {}) {
+                this.editingContactId = contactId;
+                const ct = contactId ? (this.meta.contacts || []).find(c => c.id === contactId) : null;
+                document.getElementById('ctFormTitle').innerHTML = `<i class="ph-bold ph-user-plus text-brand-600"></i> ${ct ? 'Edit Contact &amp; Groups' : 'Save New Mail Contact'}`;
+                document.getElementById('ctNameIn').value = ct?.name ?? prefill.name ?? '';
+                document.getElementById('ctEmailIn').value = ct?.email ?? prefill.email ?? '';
+                document.getElementById('ctCompanyIn').value = ct?.company ?? '';
+                document.getElementById('ctPhoneIn').value = ct?.phone ?? '';
+                document.getElementById('ctStarIn').checked = Boolean(ct?.starred);
+
+                const activeGroups = new Set(ct?.groupIds || (this.contactsModalView.startsWith('cg_') ? [this.contactsModalView] : []));
+                document.getElementById('ctGroupsCheckList').innerHTML = (this.meta.contactGroups || []).map(g => {
+                    const col = FOLDER_COLORS.find(c => c.id === g.color) || FOLDER_COLORS[0];
+                    const checked = activeGroups.has(g.id);
+                    return `
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border cursor-pointer text-[11px] font-medium ${col.chip}">
+                            <input type="checkbox" value="${esc(g.id)}" ${checked ? 'checked' : ''} class="ct-grp-chk rounded text-brand-600">
+                            <span>${esc(g.name)}</span>
+                        </label>
+                    `;
+                }).join('') || `<span class="text-slate-400 text-[11px]">No groups yet — create a Mail Group on the left panel!</span>`;
+
+                document.getElementById('contactFormCard').classList.remove('hidden');
+                setTimeout(() => document.getElementById('ctNameIn').focus(), 40);
+            },
+
+            closeContactForm() {
+                this.editingContactId = null;
+                document.getElementById('contactFormCard')?.classList.add('hidden');
+            },
+
+            saveContactForm(e) {
+                e.preventDefault();
+                const name = document.getElementById('ctNameIn').value.trim();
+                const email = document.getElementById('ctEmailIn').value.trim();
+                const company = document.getElementById('ctCompanyIn').value.trim();
+                const phone = document.getElementById('ctPhoneIn').value.trim();
+                const starred = document.getElementById('ctStarIn').checked;
+                const groupIds = [...document.querySelectorAll('.ct-grp-chk:checked')].map(el => el.value);
+
+                if (!email) return;
+
+                if (this.editingContactId) {
+                    const existing = (this.meta.contacts || []).find(c => c.id === this.editingContactId);
+                    if (existing) {
+                        this.contactMap.delete(existing.email.toLowerCase());
+                        existing.name = name || email.split('@')[0];
+                        existing.email = email;
+                        existing.company = company;
+                        existing.phone = phone;
+                        existing.starred = starred;
+                        existing.groupIds = groupIds;
+                        existing.source = 'saved';
+                        this.contactMap.set(email.toLowerCase(), existing);
+                    }
+                } else {
+                    this.upsertContactEntry({ name, email, phone, company, starred, groupIds, source: 'saved', bumpFreq: 5 });
+                }
+
+                this.closeContactForm();
+                this.saveMeta();
+                this.renderSidebar();
+                this.renderContactsModal();
+                if (this.activeKey) this.renderReader();
+                this.toast(`Saved "${name || email}" to Contacts`);
+            },
+
+            createContactGroupSubmit(e) {
+                e.preventDefault();
+                const name = document.getElementById('cgNewNameIn').value.trim();
+                if (!name) return;
+                if ((this.meta.contactGroups || []).some(g => g.name.toLowerCase() === name.toLowerCase())) {
+                    this.toast('A group with this name already exists');
+                    return;
+                }
+                const newG = { id: 'cg_' + Date.now().toString(36), name, color: this.cgSelectedColor };
+                this.meta.contactGroups.push(newG);
+                document.getElementById('cgNewNameIn').value = '';
+                document.getElementById('newGroupFormWrap').classList.add('hidden');
+                this.contactsModalView = newG.id;
+                this.saveMeta();
+                this.renderSidebar();
+                this.renderContactsModal();
+                if (!document.getElementById('contactFormCard').classList.contains('hidden')) {
+                    this.openContactForm(this.editingContactId, {
+                        name: document.getElementById('ctNameIn').value,
+                        email: document.getElementById('ctEmailIn').value
+                    });
+                }
+                this.toast(`Created Mail Group "${name}"`);
+            },
+
+            deleteContactGroup(groupId) {
+                const g = (this.meta.contactGroups || []).find(x => x.id === groupId);
+                if (!g) return;
+                this.confirm(`Delete Group "${g.name}"?`, `Contacts inside "${g.name}" will remain saved in All Contacts.`, () => {
+                    this.meta.contactGroups = this.meta.contactGroups.filter(x => x.id !== groupId);
+                    (this.meta.contacts || []).forEach(c => {
+                        c.groupIds = (c.groupIds || []).filter(id => id !== groupId);
+                    });
+                    if (this.contactsModalView === groupId) this.contactsModalView = 'ALL';
+                    this.saveMeta();
+                    this.renderSidebar();
+                    this.renderContactsModal();
+                });
+            },
+
+            toggleStarContact(contactId) {
+                const c = (this.meta.contacts || []).find(x => x.id === contactId);
+                if (!c) return;
+                c.starred = !c.starred;
+                c.source = 'saved';
+                this.saveMeta();
+                this.renderContactsModal();
+            },
+
+            promoteMailContact(contactId) {
+                const c = (this.meta.contacts || []).find(x => x.id === contactId);
+                if (!c) return;
+                c.source = 'saved';
+                this.saveMeta();
+                this.renderContactsModal();
+                if (this.activeKey) this.renderReader();
+                this.toast(`Saved ${c.name || c.email} to Contacts`);
+            },
+
+            deleteContact(contactId) {
+                const c = (this.meta.contacts || []).find(x => x.id === contactId);
+                if (!c) return;
+                this.meta.contacts = this.meta.contacts.filter(x => x.id !== contactId);
+                this.contactMap.delete(c.email.toLowerCase());
+                this.selectedContactIds.delete(contactId);
+                this.saveMeta();
+                this.renderSidebar();
+                this.renderContactsModal();
+                this.toast('Contact removed');
+            },
+
+            toggleSelectContactRow(contactId, checked) {
+                if (checked) this.selectedContactIds.add(contactId);
+                else this.selectedContactIds.delete(contactId);
+                this.renderContactsModal();
+            },
+
+            bulkAssignContactsToGroup(groupId) {
+                this.closeAllPopovers();
+                const ids = [...this.selectedContactIds];
+                let count = 0;
+                (this.meta.contacts || []).forEach(c => {
+                    if (ids.includes(c.id)) {
+                        c.groupIds = [...new Set([...(c.groupIds || []), groupId])];
+                        c.source = 'saved';
+                        count++;
+                    }
+                });
+                this.selectedContactIds.clear();
+                this.saveMeta();
+                this.renderSidebar();
+                this.renderContactsModal();
+                const g = this.meta.contactGroups.find(x => x.id === groupId);
+                this.toast(`Added ${count} contact(s) to "${g?.name || 'Group'}"`);
+            },
+
+            bulkDeleteSelectedContacts() {
+                const ids = new Set(this.selectedContactIds);
+                if (!ids.size) return;
+                this.confirm('Delete Selected Contacts?', `Remove ${ids.size} contact(s) from your address book?`, () => {
+                    this.meta.contacts = (this.meta.contacts || []).filter(c => !ids.has(c.id));
+                    this.rebuildContactMap();
+                    this.selectedContactIds.clear();
+                    this.saveMeta();
+                    this.renderSidebar();
+                    this.renderContactsModal();
+                    this.toast('Deleted selected contacts');
+                });
+            },
+
+            insertRecipientsIntoTargetInput(targetMode, formattedList) {
+                if (!formattedList.length) return;
+                const mapId = {
+                    PICK_COMP_TO: 'compTo',
+                    PICK_COMP_CC: 'compCc',
+                    PICK_COMP_BCC: 'compBcc',
+                    PICK_FWD_TO: 'inlineFwdTo'
+                };
+                const inputId = mapId[targetMode] || 'compTo';
+                if (targetMode === 'PICK_COMP_CC' || targetMode === 'PICK_COMP_BCC') {
+                    document.getElementById('compCcWrap')?.classList.remove('hidden');
+                }
+                const inp = document.getElementById(inputId);
+                if (!inp) return;
+                const existing = new Set(parseEmailAddressList(inp.value).map(p => p.email.toLowerCase()));
+                const toAdd = formattedList.filter(item => !existing.has(item.email.toLowerCase())).map(item => formatRecipientToken(item.name, item.email));
+                const cur = inp.value.trim().replace(/,+$/, '').trim();
+                inp.value = [cur, ...toAdd].filter(Boolean).join(', ') + ', ';
+                this.closeModal('contactsModal');
+                inp.focus();
+            },
+
+            insertSelectedContactsIntoTarget() {
+                const chosen = (this.meta.contacts || []).filter(c => this.selectedContactIds.has(c.id));
+                if (!chosen.length) { this.toast('Check at least one contact first'); return; }
+                this.insertRecipientsIntoTargetInput(this.contactPickTarget, chosen);
+            },
+
+            composeToContact(contactId) {
+                const c = (this.meta.contacts || []).find(x => x.id === contactId);
+                if (!c) return;
+                if (this.contactPickTarget) {
+                    this.insertRecipientsIntoTargetInput(this.contactPickTarget, [c]);
+                    return;
+                }
+                this.closeModal('contactsModal');
+                this.openCompose({ to: `${formatRecipientToken(c.name, c.email)}, ` });
+            },
+
+            composeToGroup(groupId) {
+                const g = (this.meta.contactGroups || []).find(x => x.id === groupId);
+                const members = (this.meta.contacts || []).filter(c => (c.groupIds || []).includes(groupId));
+                if (!members.length) {
+                    this.openContactsModal(groupId);
+                    this.toast(`Add contacts to "${g?.name || 'group'}" first`);
+                    return;
+                }
+                if (this.contactPickTarget) {
+                    this.insertRecipientsIntoTargetInput(this.contactPickTarget, members);
+                    return;
+                }
+                this.closeModal('contactsModal');
+                const toStr = members.map(m => formatRecipientToken(m.name, m.email)).join(', ') + ', ';
+                this.openCompose({ to: toStr });
+                this.toast(`Added ${members.length} members from "${g?.name}"`);
+            },
+
+            composeToActiveGroupView() {
+                if (this.contactsModalView.startsWith('cg_')) {
+                    this.composeToGroup(this.contactsModalView);
+                }
+            },
+
+            composeToSelectedContacts() {
+                const members = (this.meta.contacts || []).filter(c => this.selectedContactIds.has(c.id));
+                if (!members.length) return;
+                if (this.contactPickTarget) {
+                    this.insertRecipientsIntoTargetInput(this.contactPickTarget, members);
+                    return;
+                }
+                this.selectedContactIds.clear();
+                this.closeModal('contactsModal');
+                const toStr = members.map(m => formatRecipientToken(m.name, m.email)).join(', ') + ', ';
+                this.openCompose({ to: toStr });
+            },
+
+            getFilteredContactsForModal() {
+                const q = (this.contactsSearch || '').toLowerCase();
+                return (this.meta.contacts || []).filter(c => {
+                    if (this.contactsModalView === 'SAVED' && c.source !== 'saved') return false;
+                    if (this.contactsModalView === 'STARRED' && !c.starred) return false;
+                    if (this.contactsModalView === 'MAIL' && c.source === 'saved') return false;
+                    if (this.contactsModalView.startsWith('cg_') && !(c.groupIds || []).includes(this.contactsModalView)) return false;
+                    if (q) {
+                        const grpNames = (c.groupIds || []).map(gid => this.meta.contactGroups.find(g => g.id === gid)?.name || '').join(' ').toLowerCase();
+                        const hay = `${c.name || ''} ${c.email || ''} ${c.company || ''} ${c.phone || ''} ${grpNames}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                    }
+                    return true;
+                }).sort((a, b) => {
+                    if (Boolean(b.starred) !== Boolean(a.starred)) return Number(Boolean(b.starred)) - Number(Boolean(a.starred));
+                    if ((b.source === 'saved') !== (a.source === 'saved')) return Number(b.source === 'saved') - Number(a.source === 'saved');
+                    return (b.freq || 0) - (a.freq || 0) || (a.name || '').localeCompare(b.name || '');
+                });
+            },
+
+            renderContactsModal() {
+                const allCts = this.meta.contacts || [];
+                const savedCount = allCts.filter(c => c.source === 'saved').length;
+                const starredCount = allCts.filter(c => c.starred).length;
+                const mailCount = allCts.filter(c => c.source !== 'saved').length;
+
+                const navItems = [
+                    { id: 'ALL', label: 'All Contacts', icon: 'ph-users', count: allCts.length },
+                    { id: 'SAVED', label: 'Saved Contacts', icon: 'ph-user-check', count: savedCount },
+                    { id: 'STARRED', label: 'Starred VIP', icon: 'ph-star', count: starredCount },
+                    { id: 'MAIL', label: 'Auto-Saved from Mail', icon: 'ph-envelope-simple', count: mailCount }
+                ];
+
+                document.getElementById('contactsNavList').innerHTML = navItems.map(it => {
+                    const on = this.contactsModalView === it.id;
+                    return `
+                        <li>
+                            <button type="button" onclick="app.contactsModalView='${it.id}'; app.renderContactsModal()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-medium transition-colors ${on ? 'bg-brand-600 text-white font-semibold shadow-2xs' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+                                <i class="ph-bold ${it.icon} text-sm"></i>
+                                <span class="truncate">${it.label}</span>
+                                <span class="ml-auto text-[10px] ${on ? 'text-white/90' : 'text-slate-400'}">${it.count}</span>
+                            </button>
+                        </li>
+                    `;
+                }).join('');
+
+                document.getElementById('contactsGroupNavList').innerHTML = (this.meta.contactGroups || []).map(g => {
+                    const on = this.contactsModalView === g.id;
+                    const col = FOLDER_COLORS.find(c => c.id === g.color) || FOLDER_COLORS[0];
+                    const count = allCts.filter(c => (c.groupIds || []).includes(g.id)).length;
+                    return `
+                        <li class="group flex items-center gap-0.5">
+                            <button type="button" onclick="app.contactsModalView='${esc(g.id)}'; app.renderContactsModal()" class="flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-xl font-medium min-w-0 transition-colors ${on ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'}">
+                                <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0"></span>
+                                <span class="truncate">${esc(g.name)}</span>
+                                <span class="ml-auto text-[10px] text-slate-400">${count}</span>
+                            </button>
+                            <button type="button" onclick="app.composeToGroup('${esc(g.id)}')" class="p-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400" title="Email ${esc(g.name)} group"><i class="ph-bold ph-paper-plane-tilt"></i></button>
+                            <button type="button" onclick="app.deleteContactGroup('${esc(g.id)}')" class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600" title="Delete group"><i class="ph-bold ph-trash"></i></button>
+                        </li>
+                    `;
+                }).join('');
+
+                const emailGrpBtn = document.getElementById('emailActiveGroupBtn');
+                const isGrpView = this.contactsModalView.startsWith('cg_');
+                emailGrpBtn.classList.toggle('hidden', !isGrpView);
+                emailGrpBtn.classList.toggle('inline-flex', isGrpView);
+
+                // Bulk Bar
+                const bulkBar = document.getElementById('contactsBulkBar');
+                if (this.selectedContactIds.size > 0) {
+                    bulkBar.classList.remove('hidden');
+                    bulkBar.classList.add('flex');
+                    document.getElementById('contactsBulkCount').textContent = `${this.selectedContactIds.size} contact(s) selected`;
+                    document.getElementById('contactsBulkGroupMenu').innerHTML = (this.meta.contactGroups || []).map(g => {
+                        const col = FOLDER_COLORS.find(c => c.id === g.color) || FOLDER_COLORS[0];
+                        return `
+                            <button type="button" onclick="app.bulkAssignContactsToGroup('${esc(g.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${col.dot}"></span>
+                                <span class="truncate">${esc(g.name)}</span>
+                            </button>
+                        `;
+                    }).join('');
+                } else {
+                    bulkBar.classList.add('hidden');
+                    bulkBar.classList.remove('flex');
+                }
+
+                const filtered = this.getFilteredContactsForModal();
+                const listEl = document.getElementById('contactsListEl');
+                if (!filtered.length) {
+                    listEl.innerHTML = `
+                        <div class="py-14 px-6 text-center text-slate-400 space-y-2">
+                            <i class="ph ph-address-book text-3xl block mx-auto"></i>
+                            <div class="font-semibold text-slate-600 dark:text-slate-300">No contacts in this view yet</div>
+                            <div>Click <strong>+ Save Contact</strong> above or open any email to auto-index contacts.</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = filtered.slice(0, 150).map(c => {
+                    const checked = this.selectedContactIds.has(c.id);
+                    const grpChips = (c.groupIds || []).map(gid => {
+                        const g = this.meta.contactGroups.find(x => x.id === gid);
+                        if (!g) return '';
+                        const col = FOLDER_COLORS.find(fc => fc.id === g.color) || FOLDER_COLORS[0];
+                        return `<span class="text-[10px] px-1.5 py-0.2 rounded border font-medium ${col.chip}">${esc(g.name)}</span>`;
+                    }).join('');
+
+                    return `
+                        <div class="px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 flex items-center gap-3 transition-colors">
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectContactRow('${esc(c.id)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer shrink-0">
+                            <button type="button" onclick="app.toggleStarContact('${esc(c.id)}')" class="text-slate-300 hover:text-amber-400 shrink-0">
+                                <i class="${c.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
+                            </button>
+                            ${renderAvatar(c.photoURL || '', c.name, c.email, PALETTE[(c.name || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-semibold text-slate-900 dark:text-white truncate">${esc(c.name || c.email)}</span>
+                                    ${c.source === 'saved' ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Saved</span>' : '<span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-400">Mail</span>'}
+                                    ${grpChips}
+                                </div>
+                                <div class="text-[11px] text-slate-400 truncate font-mono">${esc(c.email)}${c.company ? ` • ${esc(c.company)}` : ''}${c.phone ? ` • ${esc(c.phone)}` : ''}</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="app.composeToContact('${esc(c.id)}')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white font-semibold transition-colors flex items-center gap-1" title="Send email">
+                                    <i class="ph-bold ph-paper-plane-tilt"></i><span class="hidden sm:inline">${this.contactPickTarget ? 'Select' : 'Email'}</span>
+                                </button>
+                                ${c.source !== 'saved' ? `<button type="button" onclick="app.promoteMailContact('${esc(c.id)}')" class="p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-emerald-600" title="Save to Contacts"><i class="ph-bold ph-user-plus"></i></button>` : ''}
+                                <button type="button" onclick="app.openContactForm('${esc(c.id)}')" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500" title="Edit contact &amp; groups"><i class="ph-bold ph-pencil-simple"></i></button>
+                                <button type="button" onclick="app.deleteContact('${esc(c.id)}')" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-400 hover:text-rose-600" title="Delete"><i class="ph-bold ph-trash"></i></button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
             },
 
             // =====================================================================
@@ -4877,6 +6017,9 @@
 
                 document.addEventListener('click', (e) => {
                     if (!e.target.closest('.dropdown-root')) this.closeAllPopovers();
+                    if (!e.target.closest('#emailSuggestPopup') && e.target !== this.suggestState.inputEl) {
+                        this.hideEmailSuggestPopup();
+                    }
                     if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal')) {
                         this.clearSelectedImage();
                         this.hideMediaBubble();
@@ -4897,9 +6040,14 @@
                     const tag = document.activeElement?.tagName;
                     const editing = document.activeElement?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
                     if (e.key === 'Escape') {
+                        const suggestEl = document.getElementById('emailSuggestPopup');
+                        if (suggestEl && !suggestEl.classList.contains('hidden')) {
+                            this.hideEmailSuggestPopup();
+                            return;
+                        }
                         this.closeAllPopovers();
                         this.hideMediaBubble();
-                        ['linkModal', 'imgUrlModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
+                        ['contactsModal', 'linkModal', 'imgUrlModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
                         return;
                     }
                     if (editing || !this.accounts.length) return;
