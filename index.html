@@ -132,10 +132,10 @@
         </div>
 
         <!-- Header -->
-        <header class="h-14 shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+        <header class="relative h-14 shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 z-[60]">
             <div class="flex items-center gap-2 min-w-fit">
-                <button onclick="app.toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                    <i class="ph ph-list text-xl"></i>
+                <button onclick="app.toggleSidebar()" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Minimize / Expand Menu">
+                    <i id="headerMenuIcon" class="ph ph-list text-xl"></i>
                 </button>
                 <div onclick="app.selectFolder('inbox')" class="flex items-center gap-2 cursor-pointer">
                     <div class="w-8 h-8 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
@@ -150,16 +150,16 @@
             <div class="flex-1 max-w-2xl mx-auto relative dropdown-root">
                 <form onsubmit="app.runSearchForm(event)" class="relative flex items-center">
                     <i class="ph ph-magnifying-glass absolute left-3.5 text-slate-400 text-base pointer-events-none"></i>
-                    <input id="searchInput" type="text" placeholder="Search mail (from:, has:attachment, category:promotions)... Press /" class="w-full pl-10 pr-20 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
+                    <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail or type name/email (from:, to:, has:attachment)... Press /" class="w-full pl-10 pr-20 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
                     <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-10 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
                         <i class="ph-bold ph-x text-xs"></i>
                     </button>
-                    <button type="button" onclick="app.togglePopover('advSearchPopover')" class="absolute right-2 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
+                    <button type="button" onclick="document.getElementById('acDropdown')?.classList.add('hidden');app.togglePopover('advSearchPopover')" class="absolute right-2 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
                         <i class="ph-bold ph-sliders-horizontal text-sm"></i>
                     </button>
                 </form>
 
-                <div id="advSearchPopover" class="popover-panel hidden absolute left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-50 text-xs animate-slide-up select-text">
+                <div id="advSearchPopover" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[520px] max-w-[94vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
                     <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
                         <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Gmail Advanced Search</span>
                         <button type="button" onclick="app.resetAdvSearch()" class="text-[11px] text-slate-400 hover:text-rose-500">Reset</button>
@@ -320,18 +320,22 @@
                 </button>
             </div>
 
-            <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+            <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
 
-            <!-- Left Sidebar: Mailboxes + Custom Folders + Contacts & Mail Groups + Filter Rules -->
-            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-56 xl:w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
-                <div class="p-3">
-                    <button onclick="app.openCompose()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2">
-                        <i class="ph-bold ph-pencil-simple text-sm"></i><span>Compose</span>
-                        <kbd class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-brand-500 font-mono">C</kbd>
+            <!-- Left Sidebar: Minimizable Mailboxes + Custom Folders + Contacts & Mail Groups + Filter Rules -->
+            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-[65] lg:z-10 w-60 lg:w-56 xl:w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-all duration-200 shrink-0">
+                <div id="sidebarTopWrap" class="p-3 flex items-center gap-1.5">
+                    <button id="sidebarComposeBtn" onclick="app.openCompose()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2" title="Compose (C)">
+                        <i class="ph-bold ph-pencil-simple text-sm"></i><span id="sidebarComposeLabel">Compose</span>
+                        <kbd id="sidebarComposeKbd" class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-brand-500 font-mono">C</kbd>
+                    </button>
+                    <button id="sidebarCollapseBtn" onclick="app.toggleSidebar()" class="hidden lg:inline-flex p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 shrink-0" title="Minimize folder panel">
+                        <i class="ph-bold ph-caret-double-left text-xs"></i>
                     </button>
                 </div>
 
-                <nav class="flex-1 overflow-y-auto px-2.5 space-y-4 pb-4">
+                <!-- Expanded Sidebar Navigation -->
+                <nav id="sidebarExpandedNav" class="flex-1 overflow-y-auto px-2.5 space-y-4 pb-4">
                     <div>
                         <div class="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Mailboxes</div>
                         <ul id="systemFolderList" class="space-y-0.5"></ul>
@@ -372,6 +376,9 @@
                         </button>
                     </div>
                 </nav>
+
+                <!-- Minimized Compact Icon Rail (Desktop lg+) -->
+                <nav id="sidebarCollapsedNav" class="hidden flex-1 overflow-y-auto py-1 px-2 flex-col items-center gap-1.5 pb-3"></nav>
             </aside>
 
             <!-- Split Container Holding Overview List + Resizer + Reader -->
@@ -702,6 +709,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
+                    <span id="contactSyncStatusText" class="hidden sm:inline text-[11px] text-emerald-600 dark:text-emerald-400 font-medium"></span>
                     <button type="button" onclick="app.importGoogleContacts()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold flex items-center gap-1.5">
                         <i class="ph-bold ph-google-logo text-brand-600"></i><span>Sync Mail Contacts</span>
                     </button>
@@ -1077,7 +1085,7 @@
         };
 
         const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
-        const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/contacts.readonly';
+        const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly';
 
         const SYSTEM_FOLDERS = [
             { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox', labelMatch: 'INBOX' },
@@ -1219,10 +1227,76 @@
             const label = (name || email || 'U').trim();
             const parts = label.split(/\s+/);
             const init = ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || label[0].toUpperCase();
-            if (photo && /^https?:\/\//i.test(photo)) {
-                return `<span class="${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden"><img src="${esc(photo)}" referrerpolicy="no-referrer" alt="" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span style="display:none" class="w-full h-full items-center justify-center">${esc(init)}</span></span>`;
+            const resolvedPhoto = normalizePhotoUrl(photo || window.app?.getPhotoForEmail?.(email) || '');
+            const cleanEm = (email || '').trim().toLowerCase();
+            const gravUrl = cleanEm.includes('@') ? `https://www.gravatar.com/avatar/${md5Hex(cleanEm)}?s=96&d=404` : '';
+            const primarySrc = resolvedPhoto || gravUrl;
+            const fallbackSrc = resolvedPhoto && gravUrl && resolvedPhoto !== gravUrl ? gravUrl : '';
+
+            if (primarySrc) {
+                return `<span class="relative ${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden select-none"><span>${esc(init)}</span><img src="${esc(primarySrc)}" data-fb="${esc(fallbackSrc)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" alt="" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-150" onload="this.style.opacity='1'" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.remove();}"></span>`;
             }
-            return `<span class="${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0">${esc(init)}</span>`;
+            return `<span class="${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 select-none">${esc(init)}</span>`;
+        }
+
+        const md5Cache = new Map();
+        const MD5_K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0);
+        const MD5_S = [
+            7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+            5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+            4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+            6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+        ];
+
+        function md5Hex(input) {
+            const key = String(input || '').trim().toLowerCase();
+            if (md5Cache.has(key)) return md5Cache.get(key);
+            const bytes = Array.from(new TextEncoder().encode(key));
+            const bitLen = bytes.length * 8;
+            bytes.push(0x80);
+            while ((bytes.length % 64) !== 56) bytes.push(0);
+            const low = bitLen >>> 0;
+            const high = Math.floor(bitLen / 0x100000000) >>> 0;
+            for (let i = 0; i < 4; i++) bytes.push((low >>> (i * 8)) & 0xff);
+            for (let i = 0; i < 4; i++) bytes.push((high >>> (i * 8)) & 0xff);
+
+            let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+            const M = new Uint32Array(16);
+            for (let off = 0; off < bytes.length; off += 64) {
+                for (let j = 0; j < 16; j++) {
+                    const p = off + j * 4;
+                    M[j] = (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0;
+                }
+                let A = a0, B = b0, C = c0, D = d0;
+                for (let i = 0; i < 64; i++) {
+                    let F, g;
+                    if (i < 16) { F = (B & C) | (~B & D); g = i; }
+                    else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+                    else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+                    else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+                    F = (F + A + MD5_K[i] + M[g]) >>> 0;
+                    A = D; D = C; C = B;
+                    const s = MD5_S[i];
+                    B = (B + (((F << s) | (F >>> (32 - s))) >>> 0)) >>> 0;
+                }
+                a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+            }
+            const toHexLE = (n) => [0, 8, 16, 24].map(sh => ((n >>> sh) & 0xff).toString(16).padStart(2, '0')).join('');
+            const out = toHexLE(a0) + toHexLE(b0) + toHexLE(c0) + toHexLE(d0);
+            if (md5Cache.size > 4000) md5Cache.clear();
+            md5Cache.set(key, out);
+            return out;
+        }
+
+        function normalizePhotoUrl(raw) {
+            let u = String(raw || '').trim();
+            if (!u) return '';
+            if (u.startsWith('//')) u = 'https:' + u;
+            if (!/^https?:\/\//i.test(u)) return '';
+            if (u.includes('googleusercontent.com') && u.startsWith('http://')) {
+                u = u.replace(/^http:\/\//i, 'https://');
+            }
+            return u;
         }
 
         function playChime() {
@@ -1354,6 +1428,9 @@
             completedViews: new Set(),    // Views completely loaded once in this session (0ms instant return!)
             folderCache: new Map(),       // IndexedDB persisted thread keys per viewKey
             harvestedContacts: new Map(), // Auto-harvested email -> { name, email, freq }
+            contactPhotos: new Map(),     // Email -> verified profile picture URL
+            contactSyncing: false,
+            contactsSaveTimer: null,
             attachmentIdsByAcc: {},
             knownIds: {},
             lastHistoryId: {},
@@ -1371,7 +1448,7 @@
             composeReplyMeta: {},
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
-            prefs: { intervalSec: 60, sound: true, listPaneWidth: 390 },
+            prefs: { intervalSec: 60, sound: true, listPaneWidth: 390, sidebarMinimized: false },
             syncTimer: null,
             idbSaveTimer: null,
 
@@ -1426,8 +1503,18 @@
                 this.bindEmailAutocompleteInputs();
                 this.renderColorPicker();
 
-                for (const acc of this.accounts) this.getSlot(acc.email);
+                for (const acc of this.accounts) {
+                    const slot = this.getSlot(acc.email);
+                    if (acc.photoURL) this.contactPhotos.set(acc.email.toLowerCase(), normalizePhotoUrl(acc.photoURL));
+                    slot.auth.onAuthStateChanged((u) => {
+                        if (u && u.email?.toLowerCase() === acc.email.toLowerCase()) {
+                            const pUrl = u.photoURL || u.providerData?.[0]?.photoURL || '';
+                            if (pUrl) this.registerContactPhoto(acc.email, pUrl, u.displayName);
+                        }
+                    });
+                }
 
+                this.applySidebarState();
                 this.updateShellVisibility();
                 this.startSyncLoop();
 
@@ -1442,10 +1529,11 @@
                         this.renderAll();
                     }
 
-                    // Complete one-time load for initial Inbox view
+                    // Complete one-time load for initial Inbox view + parallel photo & contact auto-sync
                     this.loadCurrentMailbox();
                     this.fetchUserPhotos();
                     this.refreshAttachmentIdsIndex();
+                    this.autoSyncAllMailContacts(false);
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
                         this.renderSidebar();
@@ -1499,6 +1587,17 @@
 
             async hydrateFastCache() {
                 try {
+                    const savedContacts = await FastDB.get('contactsCache_v2');
+                    if (savedContacts) {
+                        if (Array.isArray(savedContacts.harvested)) {
+                            savedContacts.harvested.forEach(([k, v]) => this.harvestedContacts.set(k, v));
+                        }
+                        if (Array.isArray(savedContacts.photos)) {
+                            savedContacts.photos.forEach(([k, v]) => {
+                                if (v) this.contactPhotos.set(k, v);
+                            });
+                        }
+                    }
                     const savedThreads = await FastDB.get('threadCache_v1');
                     if (Array.isArray(savedThreads)) {
                         savedThreads.forEach(([k, v]) => {
@@ -1511,6 +1610,59 @@
                         savedFolders.forEach(([k, v]) => this.folderCache.set(k, v));
                     }
                 } catch (_) {}
+            },
+
+            schedulePersistContactsCache() {
+                if (this.contactsSaveTimer) clearTimeout(this.contactsSaveTimer);
+                this.contactsSaveTimer = setTimeout(() => {
+                    FastDB.set('contactsCache_v2', {
+                        harvested: [...this.harvestedContacts.entries()].slice(-5000),
+                        photos: [...this.contactPhotos.entries()].slice(-4000)
+                    });
+                }, 1000);
+            },
+
+            getPhotoForEmail(email) {
+                const em = String(email || '').trim().toLowerCase();
+                if (!em) return '';
+                if (this.contactPhotos.has(em)) return this.contactPhotos.get(em);
+                const acc = this.accounts.find(a => a.email.toLowerCase() === em);
+                if (acc?.photoURL) return acc.photoURL;
+                const prof = this.savedProfiles.find(p => p.email.toLowerCase() === em);
+                if (prof?.photoURL) return prof.photoURL;
+                const savedCt = (this.meta.contacts || []).find(c => c.email?.toLowerCase() === em);
+                if (savedCt?.photoURL) return savedCt.photoURL;
+                return '';
+            },
+
+            registerContactPhoto(email, rawUrl, optName = '') {
+                const em = String(email || '').trim().toLowerCase();
+                const url = normalizePhotoUrl(rawUrl);
+                if (!em || !url) return false;
+                const prev = this.contactPhotos.get(em);
+                this.contactPhotos.set(em, url);
+
+                let accountUpdated = false;
+                const acc = this.accounts.find(a => a.email.toLowerCase() === em);
+                if (acc && acc.photoURL !== url) {
+                    acc.photoURL = url;
+                    if (optName && (!acc.displayName || acc.displayName === em.split('@')[0])) acc.displayName = optName;
+                    accountUpdated = true;
+                }
+                const prof = this.savedProfiles.find(p => p.email.toLowerCase() === em);
+                if (prof && prof.photoURL !== url) {
+                    prof.photoURL = url;
+                    accountUpdated = true;
+                }
+                if (accountUpdated) {
+                    this.saveAccounts();
+                    this.renderAccountControls();
+                }
+                if (prev !== url) {
+                    this.schedulePersistContactsCache();
+                    return true;
+                }
+                return false;
             },
 
             schedulePersistFastCache() {
@@ -1660,7 +1812,7 @@
             // =====================================================================
             // CONTACTS DIRECTORY, MAIL GROUPS & REAL-TIME AUTOCOMPLETE
             // =====================================================================
-            harvestContactsFromThread(t) {
+            harvestContactsFromThread(t, freqBoost = 1) {
                 if (!t?.messages) return;
                 t.messages.forEach(m => {
                     if (m.senderEmail && m.senderEmail.includes('@')) {
@@ -1669,7 +1821,7 @@
                         this.harvestedContacts.set(em, {
                             name: m.senderName && m.senderName !== 'Unknown' ? m.senderName : (prev?.name || em.split('@')[0]),
                             email: em,
-                            freq: (prev?.freq || 0) + 1
+                            freq: (prev?.freq || 0) + freqBoost
                         });
                     }
                     extractEmailsFromHeader(m.to).concat(extractEmailsFromHeader(m.cc)).forEach(rec => {
@@ -1677,10 +1829,128 @@
                         this.harvestedContacts.set(rec.email, {
                             name: rec.name || prev?.name || rec.email.split('@')[0],
                             email: rec.email,
-                            freq: (prev?.freq || 0) + 1
+                            freq: (prev?.freq || 0) + freqBoost
                         });
                     });
                 });
+                this.schedulePersistContactsCache();
+            },
+
+            async autoSyncAllMailContacts(manualToast = false) {
+                if (!this.accounts.length || this.contactSyncing) return;
+                this.contactSyncing = true;
+                const statusEl = document.getElementById('contactSyncStatusText');
+                if (statusEl) statusEl.textContent = 'Syncing contacts…';
+                let discovered = 0;
+                let photosAdded = 0;
+
+                for (const acc of this.accounts) {
+                    // 1. Sync Google Contacts (connections) & Gmail "Other Contacts" (everyone emailed/interacted with)
+                    const endpoints = [
+                        'https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,photos,organizations,phoneNumbers&pageSize=500',
+                        'https://people.googleapis.com/v1/otherContacts?readMask=names,emailAddresses,photos&pageSize=500'
+                    ];
+                    for (const baseEp of endpoints) {
+                        let nextToken = '';
+                        let pages = 0;
+                        while (pages < 4) {
+                            pages++;
+                            try {
+                                const url = nextToken ? `${baseEp}&pageToken=${encodeURIComponent(nextToken)}` : baseEp;
+                                const r = await fetch(url, { headers: { Authorization: `Bearer ${acc.accessToken}` } });
+                                if (!r.ok) break;
+                                const d = await r.json();
+                                const people = d.connections || d.otherContacts || [];
+                                people.forEach(p => {
+                                    const name = p.names?.[0]?.displayName || '';
+                                    const company = p.organizations?.[0]?.name || '';
+                                    const phone = p.phoneNumbers?.[0]?.value || '';
+                                    const realPhoto = (p.photos || []).find(ph => ph.url && !ph.default)?.url || '';
+                                    (p.emailAddresses || []).forEach(ea => {
+                                        const em = ea.value?.toLowerCase()?.trim();
+                                        if (!em || !em.includes('@')) return;
+                                        if (realPhoto && this.registerContactPhoto(em, realPhoto, name)) photosAdded++;
+                                        const prev = this.harvestedContacts.get(em);
+                                        if (!prev) discovered++;
+                                        this.harvestedContacts.set(em, {
+                                            name: name || prev?.name || em.split('@')[0],
+                                            email: em,
+                                            company: company || prev?.company || '',
+                                            phone: phone || prev?.phone || '',
+                                            freq: Math.max(prev?.freq || 0, d.connections ? 15 : 6)
+                                        });
+                                        if (d.connections && !this.isContactSaved(em)) {
+                                            this.meta.contacts.push({
+                                                id: 'ct_' + Math.random().toString(36).slice(2, 9),
+                                                name: name || em.split('@')[0],
+                                                email: em,
+                                                company,
+                                                phone,
+                                                photoURL: realPhoto || '',
+                                                groups: []
+                                            });
+                                        }
+                                    });
+                                });
+                                nextToken = d.nextPageToken || '';
+                                if (!nextToken) break;
+                            } catch (_) { break; }
+                        }
+                    }
+
+                    // 2. Deep Gmail Header Auto-Harvester (Sent + Anywhere) so 100% of mail contacts are indexed even without People API
+                    const scanQueries = [
+                        { q: 'in:sent', max: 140, weight: 5 },
+                        { q: '-in:spam -in:trash', max: 180, weight: 2 }
+                    ];
+                    for (const sq of scanQueries) {
+                        try {
+                            const list = await this.gmailReq(acc.email, `/threads?maxResults=${sq.max}&q=${encodeURIComponent(sq.q)}`);
+                            const rawItems = list.threads || [];
+                            const missingIds = [];
+                            rawItems.forEach(it => {
+                                const cached = this.threadCache.get(`${acc.email}::${it.id}`);
+                                if (cached) this.harvestContactsFromThread(cached, sq.weight);
+                                else missingIds.push(it.id);
+                            });
+                            await batchRun(missingIds.slice(0, 120), 6, async (tid) => {
+                                try {
+                                    const th = await this.gmailReq(acc.email, `/threads/${tid}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Reply-To`);
+                                    (th.messages || []).forEach(m => {
+                                        const hdrs = m.payload?.headers || [];
+                                        ['From', 'To', 'Cc', 'Reply-To'].forEach(hn => {
+                                            const val = hdrs.find(h => h.name.toLowerCase() === hn.toLowerCase())?.value || '';
+                                            extractEmailsFromHeader(val).forEach(rec => {
+                                                const prev = this.harvestedContacts.get(rec.email);
+                                                if (!prev) discovered++;
+                                                this.harvestedContacts.set(rec.email, {
+                                                    name: rec.name || prev?.name || rec.email.split('@')[0],
+                                                    email: rec.email,
+                                                    freq: (prev?.freq || 0) + sq.weight
+                                                });
+                                            });
+                                        });
+                                    });
+                                } catch (_) {}
+                            });
+                        } catch (_) {}
+                    }
+                }
+
+                this.contactSyncing = false;
+                this.saveMeta();
+                this.schedulePersistContactsCache();
+                this.renderSidebar();
+                if (!document.getElementById('contactsModal')?.classList.contains('hidden')) this.renderContactsModal();
+                if (photosAdded > 0) {
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                }
+                const totalCount = this.getUnifiedContacts().length;
+                if (statusEl) statusEl.textContent = `Auto-synced (${totalCount})`;
+                if (manualToast) {
+                    this.toast(`Synced ${totalCount} mail contacts${discovered ? ` (+${discovered} new)` : ''}`);
+                }
             },
 
             getUnifiedContacts() {
@@ -1746,11 +2016,14 @@
             },
 
             bindEmailAutocompleteInputs() {
-                const ids = ['compTo', 'compCc', 'compBcc', 'inlineFwdTo', 'inlineFwdCc', 'asFrom', 'asTo', 'frFrom', 'frTo'];
+                const ids = ['searchInput', 'compTo', 'compCc', 'compBcc', 'inlineFwdTo', 'inlineFwdCc', 'asFrom', 'asTo', 'frFrom', 'frTo'];
                 ids.forEach(id => {
                     const inp = document.getElementById(id);
                     if (!inp) return;
-                    inp.addEventListener('input', () => this.updateAutocompleteForInput(inp));
+                    inp.addEventListener('input', () => {
+                        if (id === 'searchInput') document.getElementById('advSearchPopover')?.classList.add('hidden');
+                        this.updateAutocompleteForInput(inp);
+                    });
                     inp.addEventListener('focus', () => {
                         if (inp.value.trim()) this.updateAutocompleteForInput(inp);
                     });
@@ -1759,33 +2032,72 @@
             },
 
             getActiveTokenInfo(inp) {
-                const isMulti = inp.dataset.ac === 'multi';
+                const mode = inp.dataset.ac;
                 const val = inp.value;
-                if (!isMulti) return { prefix: '', token: val.trim(), suffix: '' };
+                if (mode === 'search') {
+                    const caret = inp.selectionStart ?? val.length;
+                    const before = val.slice(0, caret);
+                    const after = val.slice(caret);
+                    const lastSpace = before.lastIndexOf(' ');
+                    const prefix = lastSpace >= 0 ? before.slice(0, lastSpace + 1) : '';
+                    const rawToken = before.slice(lastSpace + 1);
+                    const opMatch = rawToken.match(/^(from:|to:|cc:|bcc:)(.*)$/i);
+                    return {
+                        prefix,
+                        opPrefix: opMatch ? opMatch[1] : '',
+                        token: (opMatch ? opMatch[2] : rawToken).trim(),
+                        hasExplicitOp: Boolean(opMatch),
+                        suffix: after
+                    };
+                }
+                if (mode !== 'multi') return { prefix: '', opPrefix: '', token: val.trim(), suffix: '' };
                 const caret = inp.selectionStart ?? val.length;
                 const before = val.slice(0, caret);
                 const after = val.slice(caret);
                 const lastComma = before.lastIndexOf(',');
                 const prefix = lastComma >= 0 ? before.slice(0, lastComma + 1) + ' ' : '';
                 const token = before.slice(lastComma + 1).trim();
-                return { prefix, token, suffix: after };
+                return { prefix, opPrefix: '', token, suffix: after };
+            },
+
+            scoreContactMatch(c, q, groupNames = '') {
+                if (!q) return c.freq + (c.saved ? 80 : 0);
+                const nameLow = (c.name || '').toLowerCase();
+                const emLow = (c.email || '').toLowerCase();
+                let score = 0;
+                if (emLow.startsWith(q) || nameLow.startsWith(q)) score = 1000;
+                else if (nameLow.split(/[\s._-]+/).some(w => w.startsWith(q))) score = 750;
+                else if (emLow.split('@')[1]?.startsWith(q)) score = 450;
+                else if (nameLow.includes(q) || emLow.includes(q) || groupNames.includes(q)) score = 250;
+                if (!score) return 0;
+                return score + Math.min(180, (c.freq || 1) * 5) + (c.saved ? 80 : 0);
             },
 
             updateAutocompleteForInput(inp) {
                 const dd = document.getElementById('acDropdown');
-                const { token } = this.getActiveTokenInfo(inp);
+                const mode = inp.dataset.ac;
+                const { token, hasExplicitOp, opPrefix } = this.getActiveTokenInfo(inp);
                 const q = token.toLowerCase();
-                if (!q) {
+
+                // Do not pop up for non-recipient Gmail operators like has:attachment or is:unread
+                if (mode === 'search' && !hasExplicitOp && token.includes(':')) {
+                    dd.classList.add('hidden');
+                    this.acState.inputEl = null;
+                    return;
+                }
+
+                if (!q && !(mode === 'search' && hasExplicitOp)) {
                     dd.classList.add('hidden');
                     this.acState.inputEl = null;
                     return;
                 }
 
                 const items = [];
-                const isMulti = inp.dataset.ac === 'multi';
+                const isMulti = mode === 'multi';
+                const isSearch = mode === 'search';
 
                 // 1. Match Mail Groups first (for multi-recipient fields)
-                if (isMulti) {
+                if (isMulti && q) {
                     (this.meta.contactGroups || []).forEach(g => {
                         const members = (this.meta.contacts || []).filter(c => (c.groups || []).includes(g.id));
                         if (members.length && g.name.toLowerCase().includes(q)) {
@@ -1800,24 +2112,27 @@
                     });
                 }
 
-                // 2. Match Contacts (Saved + Harvested)
-                const allContacts = this.getUnifiedContacts();
-                for (const c of allContacts) {
+                // 2. Ranked Match Contacts (Saved + Auto-Synced Mail Contacts)
+                const scored = [];
+                for (const c of this.getUnifiedContacts()) {
                     const groupNames = (c.groups || []).map(gid => this.meta.contactGroups.find(g => g.id === gid)?.name || '').join(' ').toLowerCase();
-                    if (c.name.toLowerCase().includes(q) || c.email.includes(q) || groupNames.includes(q)) {
-                        items.push({
-                            kind: 'contact',
-                            name: c.name,
-                            email: c.email,
-                            saved: c.saved,
-                            groups: c.groups || []
-                        });
-                        if (items.length >= 9) break;
-                    }
+                    const sc = this.scoreContactMatch(c, q, groupNames);
+                    if (sc > 0) scored.push({ c, sc });
                 }
+                scored.sort((a, b) => b.sc - a.sc).slice(0, 9).forEach(({ c }) => {
+                    items.push({
+                        kind: 'contact',
+                        name: c.name,
+                        email: c.email,
+                        saved: c.saved,
+                        groups: c.groups || [],
+                        isSearch,
+                        opPrefix: opPrefix || ''
+                    });
+                });
 
                 // 3. Offer 1-click Save Contact if user typed a valid new email address
-                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q) && !this.isContactSaved(q)) {
+                if (!isSearch && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q) && !this.isContactSaved(q)) {
                     items.push({ kind: 'save_new', email: q });
                 }
 
@@ -1836,8 +2151,8 @@
                 if (!inputEl || !items.length) { dd.classList.add('hidden'); return; }
 
                 const rect = inputEl.getBoundingClientRect();
-                dd.style.width = `${Math.max(280, Math.min(420, rect.width + 40))}px`;
-                dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 310))}px`;
+                dd.style.width = `${Math.max(300, Math.min(480, rect.width))}px`;
+                dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 316))}px`;
                 const spaceBelow = window.innerHeight - rect.bottom;
                 if (spaceBelow < 220 && rect.top > 240) {
                     dd.style.top = 'auto';
@@ -1870,10 +2185,15 @@
                             </div>
                         `;
                     }
-                    const gBadges = (it.groups || []).map(gid => {
-                        const g = this.meta.contactGroups.find(x => x.id === gid);
-                        return g ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${esc(g.name)}</span>` : '';
-                    }).join('');
+                    const rightSide = it.isSearch
+                        ? `<div class="flex items-center gap-1 shrink-0">
+                               <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.pickSearchOperatorEmail(${idx}, 'from:')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 dark:hover:bg-brand-600 text-[10px] font-semibold text-slate-500 dark:text-slate-300">from:</button>
+                               <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.pickSearchOperatorEmail(${idx}, 'to:')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 dark:hover:bg-brand-600 text-[10px] font-semibold text-slate-500 dark:text-slate-300">to:</button>
+                           </div>`
+                        : `<div class="flex items-center gap-1 shrink-0">${(it.groups || []).map(gid => {
+                               const g = this.meta.contactGroups.find(x => x.id === gid);
+                               return g ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${esc(g.name)}</span>` : '';
+                           }).join('')}</div>`;
                     return `
                         <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 ${activeCls}">
                             <div class="flex items-center gap-2.5 min-w-0">
@@ -1883,10 +2203,10 @@
                                         <span>${esc(it.name)}</span>
                                         ${it.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[11px]" title="Saved Contact"></i>' : ''}
                                     </div>
-                                    <div class="text-[11px] text-slate-400 truncate">${esc(it.email)}</div>
+                                    <div class="text-[11px] text-brand-600 dark:text-brand-400 font-medium truncate">${esc(it.email)}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">${gBadges}</div>
+                            ${rightSide}
                         </div>
                     `;
                 }).join('');
@@ -1908,15 +2228,31 @@
                     e.preventDefault();
                     this.acState.activeIdx = (this.acState.activeIdx - 1 + len) % len;
                     this.renderAutocompleteDropdown();
-                } else if (e.key === 'Enter' || e.key === 'Tab') {
+                } else if (e.key === 'Enter') {
                     e.preventDefault();
-                    this.pickAutocompleteItem(this.acState.activeIdx);
+                    this.pickAutocompleteItem(this.acState.activeIdx, true);
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    this.pickAutocompleteItem(this.acState.activeIdx, false);
                 } else if (e.key === 'Escape') {
                     dd.classList.add('hidden');
                 }
             },
 
-            pickAutocompleteItem(idx) {
+            pickSearchOperatorEmail(idx, forcedOp) {
+                const { inputEl, items } = this.acState;
+                const item = items[idx];
+                if (!inputEl || !item) return;
+                const { prefix, suffix } = this.getActiveTokenInfo(inputEl);
+                inputEl.value = `${prefix}${forcedOp}${item.email} ${suffix.trimStart()}`.trim();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.searchQuery = inputEl.value;
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.remove('hidden');
+                this.loadCurrentMailbox();
+            },
+
+            pickAutocompleteItem(idx, runSearchIfSearchBox = true) {
                 const { inputEl, items } = this.acState;
                 const item = items[idx];
                 const dd = document.getElementById('acDropdown');
@@ -1929,9 +2265,25 @@
                     return;
                 }
 
-                const { prefix, suffix } = this.getActiveTokenInfo(inputEl);
-                const isMulti = inputEl.dataset.ac === 'multi';
+                const { prefix, opPrefix, suffix } = this.getActiveTokenInfo(inputEl);
+                const mode = inputEl.dataset.ac;
 
+                if (mode === 'search') {
+                    const inserted = `${prefix}${opPrefix || ''}${item.email}`;
+                    inputEl.value = runSearchIfSearchBox ? `${inserted} ${suffix.trimStart()}`.trim() : `${inserted} `;
+                    dd.classList.add('hidden');
+                    document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !inputEl.value.trim());
+                    if (runSearchIfSearchBox) {
+                        this.searchQuery = inputEl.value.trim();
+                        this.activeKey = null;
+                        this.loadCurrentMailbox();
+                    } else {
+                        inputEl.focus();
+                    }
+                    return;
+                }
+
+                const isMulti = mode === 'multi';
                 if (item.kind === 'group') {
                     const joined = item.emails.join(', ');
                     inputEl.value = isMulti ? `${prefix}${joined}, ${suffix.replace(/^,\s*/, '')}` : item.emails[0];
@@ -2097,53 +2449,7 @@
             },
 
             async importGoogleContacts() {
-                let imported = 0;
-                // 1. Try Google People API if scope permitted
-                for (const acc of this.accounts) {
-                    try {
-                        const r = await fetch('https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,organizations,phoneNumbers&pageSize=200', {
-                            headers: { Authorization: `Bearer ${acc.accessToken}` }
-                        });
-                        if (r.ok) {
-                            const d = await r.json();
-                            (d.connections || []).forEach(p => {
-                                const em = p.emailAddresses?.[0]?.value?.toLowerCase()?.trim();
-                                if (!em) return;
-                                if (!this.isContactSaved(em)) {
-                                    this.meta.contacts.push({
-                                        id: 'ct_' + Math.random().toString(36).slice(2, 9),
-                                        name: p.names?.[0]?.displayName || em.split('@')[0],
-                                        email: em,
-                                        company: p.organizations?.[0]?.name || '',
-                                        phone: p.phoneNumbers?.[0]?.value || '',
-                                        groups: []
-                                    });
-                                    imported++;
-                                }
-                            });
-                        }
-                    } catch (_) {}
-                }
-                // 2. Also promote frequent harvested mail contacts into saved contacts if none imported via People API
-                if (imported === 0) {
-                    this.harvestedContacts.forEach((hc, em) => {
-                        if (!this.isContactSaved(em) && imported < 50) {
-                            this.meta.contacts.push({
-                                id: 'ct_' + Math.random().toString(36).slice(2, 9),
-                                name: hc.name || em.split('@')[0],
-                                email: em,
-                                company: '',
-                                phone: '',
-                                groups: []
-                            });
-                            imported++;
-                        }
-                    });
-                }
-                this.saveMeta();
-                this.renderContactsModal();
-                this.renderSidebar();
-                this.toast(imported > 0 ? `Synced ${imported} contact(s) into PureMail` : 'All discovered contacts are already synced');
+                await this.autoSyncAllMailContacts(true);
             },
 
             renderContactsModal() {
@@ -2586,10 +2892,11 @@
 
                     const email = res.user.email;
                     const idx = this.accounts.findIndex(a => a.email === email);
+                    const detectedPhoto = normalizePhotoUrl(res.user.photoURL || res.user.providerData?.[0]?.photoURL || res._tokenResponse?.photoUrl || (idx >= 0 ? this.accounts[idx].photoURL : ''));
                     const accObj = {
                         email,
-                        displayName: res.user.displayName || email.split('@')[0],
-                        photoURL: res.user.photoURL || '',
+                        displayName: res.user.displayName || res.user.providerData?.[0]?.displayName || email.split('@')[0],
+                        photoURL: detectedPhoto,
                         accessToken: cred.accessToken,
                         expiresAt: Date.now() + 55 * 60 * 1000,
                         colorIdx: idx >= 0 ? this.accounts[idx].colorIdx : this.accounts.length,
@@ -2597,6 +2904,7 @@
                     };
                     if (idx >= 0) this.accounts[idx] = accObj;
                     else this.accounts.push(accObj);
+                    if (detectedPhoto) this.contactPhotos.set(email.toLowerCase(), detectedPhoto);
 
                     const pIdx = this.savedProfiles.findIndex(p => p.email === email);
                     if (pIdx >= 0) this.savedProfiles[pIdx] = { email, displayName: accObj.displayName, photoURL: accObj.photoURL };
@@ -2609,6 +2917,7 @@
                     this.updateShellVisibility();
                     this.fetchUserPhotos();
                     this.refreshAttachmentIdsIndex();
+                    this.autoSyncAllMailContacts(false);
                     this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
                     await this.loadCurrentMailbox(true);
                     this.toast(`Connected ${email}`);
@@ -2658,37 +2967,49 @@
             },
 
             async fetchUserPhotos() {
-                let changed = false;
+                let anyUpdated = false;
                 await Promise.all(this.accounts.map(async (acc) => {
-                    try {
-                        const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                            headers: { Authorization: `Bearer ${acc.accessToken}` }
-                        });
-                        if (r.ok) {
-                            const d = await r.json();
-                            if (d.picture && d.picture !== acc.photoURL) { acc.photoURL = d.picture; changed = true; }
-                        }
-                    } catch (_) {}
-                }));
-                if (changed) { this.saveAccounts(); this.renderAccountControls(); }
-            },
+                    const slot = this.getSlot(acc.email);
+                    const fbUser = slot.auth.currentUser;
+                    let pic = normalizePhotoUrl(fbUser?.photoURL || fbUser?.providerData?.[0]?.photoURL || '');
 
-            async refreshAttachmentIdsIndex() {
-                await Promise.all(this.accounts.map(async (acc) => {
-                    try {
-                        const res = await this.gmailReq(acc.email, '/threads?maxResults=500&q=has:attachment');
-                        const set = new Set((res.threads || []).map(t => t.id));
-                        this.attachmentIdsByAcc[acc.email] = set;
-                        let updated = false;
-                        this.threadCache.forEach(th => {
-                            if (th.accountEmail === acc.email && set.has(th.id) && !th.hasAttachment) {
-                                th.hasAttachment = true;
-                                updated = true;
+                    if (!pic) {
+                        for (const ep of ['https://www.googleapis.com/oauth2/v3/userinfo', 'https://www.googleapis.com/oauth2/v2/userinfo']) {
+                            try {
+                                const r = await fetch(ep, { headers: { Authorization: `Bearer ${acc.accessToken}` } });
+                                if (r.ok) {
+                                    const d = await r.json();
+                                    pic = normalizePhotoUrl(d.picture || '');
+                                    if (d.name && (!acc.displayName || acc.displayName === acc.email.split('@')[0])) acc.displayName = d.name;
+                                    if (pic) break;
+                                }
+                            } catch (_) {}
+                        }
+                    }
+
+                    if (!pic) {
+                        try {
+                            const r = await fetch('https://people.googleapis.com/v1/people/me?personFields=photos,names', {
+                                headers: { Authorization: `Bearer ${acc.accessToken}` }
+                            });
+                            if (r.ok) {
+                                const d = await r.json();
+                                pic = normalizePhotoUrl((d.photos || []).find(p => p.url && !p.default)?.url || d.photos?.[0]?.url || '');
                             }
-                        });
-                        if (updated && this.quickTab === 'attachments') this.renderThreadList();
-                    } catch (_) {}
+                        } catch (_) {}
+                    }
+
+                    if (pic) {
+                        if (this.registerContactPhoto(acc.email, pic, acc.displayName)) anyUpdated = true;
+                    }
                 }));
+
+                if (anyUpdated) {
+                    this.saveAccounts();
+                    this.renderAccountControls();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                }
             },
 
             async gmailReq(email, path, opts = {}, retry = 0) {
@@ -2697,7 +3018,11 @@
 
                 const res = await fetch(`${GMAIL_BASE}${path}`, {
                     ...opts,
-                    headers: { Authorization: `Bearer ${acc.accessToken}`, 'Content-Type': 'application/json', ...(opts.headers || {}) }
+                    headers: {
+                        Authorization: `Bearer ${acc.accessToken}`,
+                        'Content-Type': 'application/json',
+                        ...(opts.headers || {})
+                    }
                 });
 
                 if (res.status === 401) {
@@ -2712,8 +3037,11 @@
                     const reason = errJson?.error?.errors?.[0]?.reason || '';
                     const isQuota = res.status === 429 || /quota|rateLimit|userRateLimit/i.test(reason + (errJson?.error?.message || ''));
                     if (isQuota) {
-                        if (retry < 3) { await sleep(900 * (retry + 1)); return this.gmailReq(email, path, opts, retry + 1); }
-                        throw new Error('Gmail rate limit reached — cooling down');
+                        if (retry < 2) {
+                            await sleep(1200 * (retry + 1));
+                            return this.gmailReq(email, path, opts, retry + 1);
+                        }
+                        throw new Error('Gmail burst rate limit reached — cooling down automatically');
                     }
                     this.showTopBanner(`Permission needed on ${email} for full folder/delete actions.`, 'Grant Access', () => this.signInAccount(email));
                     throw new Error(errJson?.error?.message || 'Permission denied');
@@ -2729,15 +3057,29 @@
                 const b = document.getElementById('topAlertBanner');
                 document.getElementById('topAlertText').textContent = text;
                 const btn = document.getElementById('topAlertAction');
-                btn.textContent = btnLabel; btn.onclick = fn;
-                b.classList.remove('hidden'); b.classList.add('flex');
+                btn.textContent = btnLabel;
+                btn.onclick = fn;
+                b.classList.remove('hidden');
+                b.classList.add('flex');
             },
 
-            // =====================================================================
-            // CUSTOM FOLDERS & GMAIL FILTER RULES
-            // =====================================================================
-            async syncGmailLabelsWithCustomFolders() {
+            async refreshAttachmentIdsIndex() {
                 await Promise.all(this.accounts.map(async (acc) => {
+                    try {
+                        const res = await this.gmailReq(acc.email, '/threads?maxResults=500&q=has:attachment');
+                        const set = new Set((res.threads || []).map(x => x.id));
+                        this.attachmentIdsByAcc[acc.email] = set;
+                        set.forEach(tid => {
+                            const th = this.threadCache.get(`${acc.email}::${tid}`);
+                            if (th) th.hasAttachment = true;
+                        });
+                    } catch (_) {}
+                }));
+                this.renderThreadList();
+            },
+
+            async syncGmailLabelsWithCustomFolders() {
+                for (const acc of this.accounts) {
                     try {
                         const data = await this.gmailReq(acc.email, '/labels');
                         const userLabels = (data.labels || []).filter(l => l.type === 'user');
@@ -2746,9 +3088,10 @@
                             const match = userLabels.find(l => l.name.toLowerCase() === cf.name.toLowerCase());
                             if (match) cf.gmailLabelIds[acc.email] = match.id;
                         }
-                        userLabels.slice(0, 20).forEach((gl, idx) => {
+                        userLabels.slice(0, 15).forEach((gl, idx) => {
                             if (gl.name.startsWith('CATEGORY_')) return;
-                            if (!this.meta.customFolders.some(c => c.name.toLowerCase() === gl.name.toLowerCase())) {
+                            const exists = this.meta.customFolders.find(c => c.name.toLowerCase() === gl.name.toLowerCase());
+                            if (!exists) {
                                 this.meta.customFolders.push({
                                     id: 'cf_' + gl.id.replace(/[^a-z0-9]/gi, ''),
                                     name: gl.name,
@@ -2758,7 +3101,7 @@
                             }
                         });
                     } catch (_) {}
-                }));
+                }
                 this.saveMeta();
                 this.renderSidebar();
             },
@@ -2769,9 +3112,17 @@
                 try {
                     const created = await this.gmailReq(email, '/labels', {
                         method: 'POST',
-                        body: JSON.stringify({ name: folderObj.name, labelListVisibility: 'labelShow', messageListVisibility: 'show' })
+                        body: JSON.stringify({
+                            name: folderObj.name,
+                            labelListVisibility: 'labelShow',
+                            messageListVisibility: 'show'
+                        })
                     });
-                    if (created?.id) { folderObj.gmailLabelIds[email] = created.id; this.saveMeta(); return created.id; }
+                    if (created?.id) {
+                        folderObj.gmailLabelIds[email] = created.id;
+                        this.saveMeta();
+                        return created.id;
+                    }
                 } catch (_) {}
                 return null;
             },
@@ -2783,8 +3134,10 @@
             },
 
             renderColorPicker() {
-                document.getElementById('nfColorPicker').innerHTML = FOLDER_COLORS.map(c => `
-                    <button type="button" onclick="app.pickFolderColor('${c.id}')" class="w-6 h-6 rounded-full ${c.dot} ${this.nfSelectedColor === c.id ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white' : 'opacity-60'}"></button>
+                const el = document.getElementById('nfColorPicker');
+                if (!el) return;
+                el.innerHTML = FOLDER_COLORS.map(c => `
+                    <button type="button" onclick="app.pickFolderColor('${c.id}')" data-fcol="${c.id}" class="fcol-btn w-6 h-6 rounded-full ${c.dot} ${this.nfSelectedColor === c.id ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white' : 'opacity-60'}"></button>
                 `).join('');
             },
 
@@ -2797,11 +3150,14 @@
                 e.preventDefault();
                 const name = document.getElementById('nfName').value.trim();
                 if (!name) return;
-                if (this.meta.customFolders.some(f => f.name.toLowerCase() === name.toLowerCase())) { this.toast('Folder already exists'); return; }
+                if (this.meta.customFolders.some(f => f.name.toLowerCase() === name.toLowerCase())) {
+                    this.toast('Folder already exists');
+                    return;
+                }
                 const newF = { id: 'cf_' + Date.now(), name, color: this.nfSelectedColor, gmailLabelIds: {} };
                 this.meta.customFolders.push(newF);
                 this.closeModal('newFolderModal');
-                await Promise.all(this.accounts.map(acc => this.ensureGmailLabelForFolder(newF, acc.email)));
+                for (const acc of this.accounts) await this.ensureGmailLabelForFolder(newF, acc.email);
                 this.saveMeta();
                 this.renderAll();
                 this.toast(`Created folder "${name}"`);
@@ -2822,10 +3178,15 @@
                 });
             },
 
-            removeThreadFromSessionViews(ck, predicateFn = null) {
-                this.viewMap.forEach((arr, vKey) => {
-                    if (!predicateFn || predicateFn(vKey)) {
-                        this.viewMap.set(vKey, arr.filter(x => x.compositeKey !== ck));
+            removeThreadFromSessionViews(ck, filterFn = null) {
+                this.viewMap.forEach((arr, vk) => {
+                    if (!filterFn || filterFn(vk)) {
+                        this.viewMap.set(vk, arr.filter(x => x.compositeKey !== ck));
+                    }
+                });
+                this.folderCache.forEach((keys, vk) => {
+                    if (!filterFn || filterFn(vk)) {
+                        this.folderCache.set(vk, keys.filter(k => k !== ck));
                     }
                 });
             },
@@ -2838,29 +3199,30 @@
                 const cur = new Set(this.meta.threadFolders[compositeKey] || []);
                 cur.add(folderId);
                 this.meta.threadFolders[compositeKey] = [...cur];
+                this.completedViews.delete(this.getViewCacheKey(this.accountScope, folderId, 'ALL', ''));
 
                 const labelId = await this.ensureGmailLabelForFolder(folder, t.accountEmail);
                 const addLabelIds = labelId ? [labelId] : [];
                 const removeLabelIds = skipInbox ? ['INBOX'] : [];
 
-                if (labelId && !t.labelIds.includes(labelId)) t.labelIds.push(labelId);
-                if (skipInbox) {
-                    t.labelIds = t.labelIds.filter(l => l !== 'INBOX');
-                    this.removeThreadFromSessionViews(compositeKey, vk => vk.includes('::inbox::'));
-                }
-
                 if (addLabelIds.length || removeLabelIds.length) {
-                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST', body: JSON.stringify({ addLabelIds, removeLabelIds })
-                    }).catch(() => {});
+                    try {
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ addLabelIds, removeLabelIds })
+                        });
+                    } catch (_) {}
                 }
 
-                if (skipInbox && this.currentFolder === 'inbox') {
-                    this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
-                    if (this.activeKey === compositeKey) this.activeKey = null;
+                if (skipInbox) {
+                    t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
+                    this.removeThreadFromSessionViews(compositeKey, vk => vk.includes('::inbox::'));
+                    if (this.currentFolder === 'inbox') {
+                        this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
+                        if (this.activeKey === compositeKey) this.activeKey = null;
+                    }
                 }
                 this.saveMeta();
-                this.schedulePersistFastCache();
                 this.renderAll();
             },
 
@@ -2868,14 +3230,15 @@
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 const folder = this.meta.customFolders.find(f => f.id === folderId);
                 this.meta.threadFolders[compositeKey] = (this.meta.threadFolders[compositeKey] || []).filter(id => id !== folderId);
-                const gid = folder?.gmailLabelIds?.[t?.accountEmail];
-                if (t && gid) {
-                    t.labelIds = t.labelIds.filter(l => l !== gid);
-                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST', body: JSON.stringify({ removeLabelIds: [gid] })
-                    }).catch(() => {});
-                }
                 this.removeThreadFromSessionViews(compositeKey, vk => vk.includes(`::${folderId}::`));
+                if (t && folder?.gmailLabelIds?.[t.accountEmail]) {
+                    try {
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ removeLabelIds: [folder.gmailLabelIds[t.accountEmail]] })
+                        });
+                    } catch (_) {}
+                }
                 if (this.currentFolder === folderId) {
                     this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
                     if (this.activeKey === compositeKey) this.activeKey = null;
@@ -2890,22 +3253,24 @@
                 this.meta.threadCategories[compositeKey] = catId;
                 t.category = catId;
                 const catMeta = CATEGORIES.find(c => c.id === catId);
-                const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(Boolean).filter(l => l !== catMeta?.gmailLabel);
-                const addLabelIds = catMeta?.gmailLabel ? [catMeta.gmailLabel] : [];
-                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                    method: 'POST',
-                    body: JSON.stringify({ addLabelIds, removeLabelIds: otherLabels })
-                }).catch(() => {});
+                if (catMeta?.gmailLabel) {
+                    const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(l => l && l !== catMeta.gmailLabel);
+                    try {
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ addLabelIds: [catMeta.gmailLabel], removeLabelIds: otherLabels })
+                        });
+                    } catch (_) {}
+                }
+                CATEGORIES.forEach(c => {
+                    if (c.id !== 'ALL') this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'inbox', c.id, ''));
+                });
                 this.closeAllPopovers();
                 this.saveMeta();
-                this.schedulePersistFastCache();
                 this.renderAll();
                 this.toast(`Categorized under ${catMeta?.name || catId}`);
             },
 
-            // =====================================================================
-            // GMAIL FILTER RULES ENGINE (AUTO-CATEGORIZE & AUTO-FOLDER)
-            // =====================================================================
             populateFilterFolderDropdown() {
                 const sel = document.getElementById('frFolderSelect');
                 if (!sel) return;
@@ -2914,7 +3279,7 @@
                     ...this.meta.customFolders.map(f => `<option value="${esc(f.id)}">Folder: ${esc(f.name)}</option>`),
                     `<option value="__NEW__">+ Create new folder inline...</option>`
                 ].join('');
-                document.getElementById('frQuickFolderWrap').classList.add('hidden');
+                document.getElementById('frQuickFolderWrap')?.classList.add('hidden');
             },
 
             openFilterModal(prefill = {}) {
@@ -2982,7 +3347,6 @@
             async applyRuleActionsToThread(t, r) {
                 const addLabelIds = [];
                 const removeLabelIds = [];
-
                 if (r.folderId) {
                     const cur = new Set(this.meta.threadFolders[t.compositeKey] || []);
                     cur.add(r.folderId);
@@ -3005,10 +3369,12 @@
                 if (r.important) { t.important = true; addLabelIds.push('IMPORTANT'); }
 
                 if (addLabelIds.length || removeLabelIds.length) {
-                    await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST',
-                        body: JSON.stringify({ addLabelIds, removeLabelIds })
-                    }).catch(() => {});
+                    try {
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ addLabelIds, removeLabelIds })
+                        });
+                    } catch (_) {}
                 }
             },
 
@@ -3675,10 +4041,57 @@
                 }
 
                 document.getElementById('activeRulesCount').textContent = this.meta.filterRules.length;
+
+                // Populate Minimized Compact Icon Rail (#sidebarCollapsedNav)
+                const colNav = document.getElementById('sidebarCollapsedNav');
+                if (colNav) {
+                    const sysIcons = SYSTEM_FOLDERS.map(f => {
+                        const active = this.currentFolder === f.id;
+                        const badge = f.id === 'inbox' && totalUnread > 0
+                            ? `<span class="absolute -top-1 -right-1 px-1 min-w-[15px] h-3.5 rounded-full bg-brand-600 text-white text-[9px] font-bold flex items-center justify-center">${totalUnread > 99 ? '99+' : totalUnread}</span>`
+                            : '';
+                        return `
+                            <button onclick="app.selectFolder('${f.id}')" title="${esc(f.name)}${f.id === 'inbox' && totalUnread ? ` (${totalUnread})` : ''}" class="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/20 text-brand-600 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+                                <i class="ph ${active ? 'ph-fill' : ''} ${f.icon} text-lg"></i>
+                                ${badge}
+                            </button>
+                        `;
+                    }).join('');
+
+                    const cfIcons = this.meta.customFolders.map(cf => {
+                        const active = this.currentFolder === cf.id;
+                        const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
+                        return `
+                            <button onclick="app.selectFolder('${esc(cf.id)}')" title="Folder: ${esc(cf.name)}" class="w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-slate-200 dark:bg-slate-800 ring-1 ring-brand-500' : 'hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+                                <span class="w-3 h-3 rounded-full ${col.dot}"></span>
+                            </button>
+                        `;
+                    }).join('');
+
+                    colNav.innerHTML = `
+                        ${sysIcons}
+                        <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
+                        ${cfIcons}
+                        <button onclick="app.openNewFolderModal()" title="New Custom Folder" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-600 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                            <i class="ph-bold ph-folder-plus text-base"></i>
+                        </button>
+                        <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
+                        <button onclick="app.openContactsModal()" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
+                            <i class="ph-bold ph-address-book text-lg"></i>
+                        </button>
+                        <button onclick="app.openFilterModal()" title="Filter Rules (${this.meta.filterRules.length})" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/15">
+                            <i class="ph-bold ph-funnel text-lg"></i>
+                        </button>
+                        <button onclick="app.toggleSidebar()" title="Expand Folder Panel" class="mt-auto w-10 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                            <i class="ph-bold ph-caret-double-right text-sm"></i>
+                        </button>
+                    `;
+                }
             },
 
             renderCategoryTabs() {
                 const bar = document.getElementById('categoryTabsBar');
+                if (!bar) return;
                 if (this.currentFolder !== 'inbox' || this.searchQuery) {
                     bar.classList.add('hidden');
                     return;
@@ -3720,11 +4133,12 @@
 
             renderThreadList() {
                 const listEl = document.getElementById('threadListEl');
+                if (!listEl) return;
                 const visible = this.getVisibleThreads();
                 const inTrash = this.currentFolder === 'trash';
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
                 const sysF = SYSTEM_FOLDERS.find(f => f.id === this.currentFolder);
-                const isWideOverview = !this.activeKey;
+                const splitOpen = Boolean(this.activeKey);
 
                 document.getElementById('listTitle').textContent = this.searchQuery
                     ? `Search: ${this.searchQuery}`
@@ -3733,18 +4147,21 @@
 
                 const banner = document.getElementById('contextBanner');
                 if (inTrash && visible.length > 0) {
-                    banner.classList.remove('hidden'); banner.classList.add('flex');
+                    banner.classList.remove('hidden');
+                    banner.classList.add('flex');
                     document.getElementById('contextBannerText').textContent = 'Items in Trash are permanently deleted when removed here.';
                     const btn = document.getElementById('contextBannerBtn');
                     btn.textContent = 'Empty Trash Now';
                     btn.onclick = () => this.emptyTrashNow();
                 } else {
-                    banner.classList.add('hidden'); banner.classList.remove('flex');
+                    banner.classList.add('hidden');
+                    banner.classList.remove('flex');
                 }
 
                 const bulkBar = document.getElementById('bulkBar');
                 if (this.selectedKeys.size > 0) {
-                    bulkBar.classList.remove('hidden'); bulkBar.classList.add('flex');
+                    bulkBar.classList.remove('hidden');
+                    bulkBar.classList.add('flex');
                     document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
                     document.getElementById('bulkMoveMenu').innerHTML = this.meta.customFolders.map(f => `
                         <button onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
@@ -3753,8 +4170,10 @@
                         </button>
                     `).join('');
                 } else {
-                    bulkBar.classList.add('hidden'); bulkBar.classList.remove('flex');
-                    document.getElementById('selectAllBox').checked = false;
+                    bulkBar.classList.add('hidden');
+                    bulkBar.classList.remove('flex');
+                    const sa = document.getElementById('selectAllBox');
+                    if (sa) sa.checked = false;
                 }
 
                 if (!visible.length) {
@@ -3765,7 +4184,7 @@
                                 <div class="flex-1 space-y-2">
                                     <div class="h-3 w-1/3 rounded bg-slate-200 dark:bg-slate-800"></div>
                                     <div class="h-3.5 w-3/4 rounded bg-slate-200 dark:bg-slate-800"></div>
-                                    <div class="h-2.5 w-2/3 rounded bg-slate-100 dark:bg-slate-800/60"></div>
+                                    <div class="h-2.5 w-1/2 rounded bg-slate-100 dark:bg-slate-800/70"></div>
                                 </div>
                             </div>
                         `).join('');
@@ -3782,16 +4201,15 @@
                 }
 
                 const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
-                const windowed = visible.slice(0, this.renderLimit);
+                const sliced = visible.slice(0, this.renderLimit);
 
-                listEl.innerHTML = windowed.map(t => {
+                const rowsHtml = sliced.map(t => {
                     const last = t.messages[t.messages.length - 1] || {};
                     const active = this.activeKey === t.compositeKey;
                     const checked = this.selectedKeys.has(t.compositeKey);
                     const accIdx = Math.max(0, this.accounts.findIndex(a => a.email === t.accountEmail));
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (last.senderEmail || '').toLowerCase());
                     const folderIds = this.meta.threadFolders[t.compositeKey] || [];
-                    const subjectText = (t.subject || '').trim() || '(No Subject)';
 
                     const folderChips = folderIds.map(fid => {
                         const fObj = this.meta.customFolders.find(x => x.id === fid);
@@ -3800,51 +4218,42 @@
                         return `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded border ${col.chip}">${esc(fObj.name)}</span>`;
                     }).join('');
 
-                    const catChip = (t.category && t.category !== 'PRIMARY' && t.category !== 'ALL')
+                    const catChip = (t.category && t.category !== 'ALL' && t.category !== 'PRIMARY')
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">${esc(t.category.toLowerCase())}</span>`
                         : '';
 
                     return `
-                        <div onclick="app.openThread('${esc(t.compositeKey)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3.5 py-3 cursor-pointer transition-colors ${active ? 'bg-brand-50/95 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/35 dark:bg-slate-900/40'}">
-                            <div class="flex items-start gap-3 min-w-0">
-                                <div class="flex items-center gap-1.5 pt-0.5 shrink-0" onclick="event.stopPropagation()">
+                        <div onclick="app.openThread('${esc(t.compositeKey)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                            <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
+                                <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()">
                                     <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
-                                    <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400" title="Star">
+                                    <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400">
                                         <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
                                     </button>
                                 </div>
                                 ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full mt-0.5')}
                                 <div class="flex-1 min-w-0">
-                                    <!-- Row 1: Sender & Timestamp -->
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
-                                            <span class="text-xs truncate ${t.unread ? 'font-semibold text-slate-900 dark:text-slate-100' : 'font-medium text-slate-600 dark:text-slate-400'}">${esc(last.senderName || last.senderEmail)}</span>
-                                            ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
+                                            <span class="text-xs truncate ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${esc(last.senderName || last.senderEmail)}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
+                                            ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
                                         <span class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(t.timeShort)}</span>
                                     </div>
-
-                                    <!-- Row 2: Prominent, Clearly Visible Subject Line -->
-                                    <div title="${esc(subjectText)}" class="mt-0.5 text-[13.5px] leading-snug tracking-[-0.01em] break-words ${isWideOverview ? 'truncate' : 'line-clamp-2'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">
-                                        ${esc(subjectText)}
-                                    </div>
-
-                                    <!-- Row 3: Snippet & Badges -->
-                                    <div class="flex items-center justify-between gap-2 mt-0.5">
-                                        <p class="text-[11.5px] text-slate-500 dark:text-slate-400 truncate flex-1 min-w-0">${esc(t.snippet || '')}</p>
-                                        <div class="flex items-center gap-1 shrink-0">
-                                            ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
-                                            ${folderChips}
-                                            ${catChip}
-                                            ${t.snoozedUntil ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
-                                            ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400" title="Has attachment"></i>` : ''}
-                                        </div>
+                                    <div title="${esc(t.subject || '(No Subject)')}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${esc(t.subject || '(No Subject)')}</div>
+                                    <div class="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${esc(t.snippet)}</div>
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
+                                        ${folderChips}
+                                        ${catChip}
+                                        ${t.snoozedUntil ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
+                                        ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ml-auto" title="Has attachment"></i>` : ''}
                                     </div>
                                 </div>
                             </div>
-                            <div class="quick-actions absolute top-2.5 right-3 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
+                            <div class="quick-actions absolute top-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
                                 ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
                                 <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
@@ -3852,11 +4261,18 @@
                         </div>
                     `;
                 }).join('');
+
+                const moreBtn = visible.length > sliced.length ? `
+                    <div class="p-3 text-center">
+                        <button onclick="app.renderLimit+=100;app.renderThreadList()" class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            Showing ${sliced.length} of ${visible.length} — Show More
+                        </button>
+                    </div>
+                ` : '';
+
+                listEl.innerHTML = rowsHtml + moreBtn;
             },
 
-            // =====================================================================
-            // CONVERSATION READER + MINIMIZE & CROSS CONTROLS EVERYWHERE
-            // =====================================================================
             async openThread(compositeKey) {
                 this.activeKey = compositeKey;
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
@@ -3865,19 +4281,22 @@
 
                 if (t.unread) {
                     t.unread = false;
+                    t.labelIds = (t.labelIds || []).filter(l => l !== 'UNREAD');
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
                     if (acc && acc.unread > 0) acc.unread--;
                     this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
                     this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST', body: JSON.stringify({ removeLabelIds: ['UNREAD'] })
+                        method: 'POST',
+                        body: JSON.stringify({ removeLabelIds: ['UNREAD'] })
                     }).catch(() => {});
                 }
 
                 this.updateSplitPaneLayout();
-                this.renderSidebar();
                 this.renderThreadList();
-                this.renderReader();
                 this.renderMinimizedDock();
+                this.renderReader();
 
                 if (!t.fullLoaded && this.currentFolder !== 'snoozed') {
                     try {
@@ -3886,6 +4305,10 @@
                             full.unread = false;
                             const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
                             if (idx >= 0) this.threads[idx] = full;
+                            this.viewMap.forEach((arr, vk) => {
+                                const vIdx = arr.findIndex(x => x.compositeKey === compositeKey);
+                                if (vIdx >= 0) arr[vIdx] = full;
+                            });
                             this.schedulePersistFastCache();
                             if (this.activeKey === compositeKey) {
                                 this.renderReader();
@@ -5260,9 +5683,6 @@
                 } catch (_) {}
             },
 
-            // =====================================================================
-            // PREFERENCES, MODALS, POPOVERS & GLOBAL KEYBOARD / RESIZE LISTENERS
-            // =====================================================================
             setSyncInterval(val) {
                 this.prefs.intervalSec = Number(val);
                 this.savePrefs();
@@ -5298,7 +5718,70 @@
                 }
             },
 
+            toggleSidebar() {
+                if (window.innerWidth < 1024) {
+                    const sb = document.getElementById('sidebar');
+                    const isHidden = sb.classList.contains('-translate-x-full');
+                    this.toggleMobileSidebar(isHidden);
+                    return;
+                }
+                this.prefs.sidebarMinimized = !this.prefs.sidebarMinimized;
+                this.savePrefs();
+                this.applySidebarState();
+                setTimeout(() => this.updateSplitPaneLayout(), 30);
+            },
+
+            applySidebarState() {
+                const sb = document.getElementById('sidebar');
+                const expNav = document.getElementById('sidebarExpandedNav');
+                const colNav = document.getElementById('sidebarCollapsedNav');
+                const compBtn = document.getElementById('sidebarComposeBtn');
+                const compLbl = document.getElementById('sidebarComposeLabel');
+                const compKbd = document.getElementById('sidebarComposeKbd');
+                const colBtn = document.getElementById('sidebarCollapseBtn');
+                const topWrap = document.getElementById('sidebarTopWrap');
+                if (!sb || !expNav || !colNav) return;
+
+                const isDesktop = window.innerWidth >= 1024;
+                const min = Boolean(this.prefs.sidebarMinimized) && isDesktop;
+
+                if (min) {
+                    sb.classList.remove('lg:w-56', 'xl:w-60');
+                    sb.classList.add('lg:w-16');
+                    expNav.classList.add('hidden');
+                    colNav.classList.remove('hidden');
+                    colNav.classList.add('flex');
+                    topWrap.className = 'p-2.5 flex flex-col items-center gap-1';
+                    compBtn.className = 'w-10 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-600/20 flex items-center justify-center';
+                    compLbl.classList.add('hidden');
+                    compKbd.classList.add('hidden');
+                    colBtn.classList.add('hidden');
+                    colBtn.classList.remove('lg:inline-flex');
+                } else {
+                    sb.classList.remove('lg:w-16');
+                    sb.classList.add('lg:w-56', 'xl:w-60');
+                    expNav.classList.remove('hidden');
+                    colNav.classList.add('hidden');
+                    colNav.classList.remove('flex');
+                    topWrap.className = 'p-3 flex items-center gap-1.5';
+                    compBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2';
+                    compLbl.classList.remove('hidden');
+                    compKbd.classList.remove('hidden');
+                    colBtn.classList.remove('hidden');
+                    colBtn.classList.add('lg:inline-flex');
+                }
+            },
+
             toggleMobileSidebar(show) {
+                if (show) {
+                    this.closeAllPopovers();
+                    // Ensure mobile drawer always displays full expanded navigation
+                    const expNav = document.getElementById('sidebarExpandedNav');
+                    const colNav = document.getElementById('sidebarCollapsedNav');
+                    expNav?.classList.remove('hidden');
+                    colNav?.classList.add('hidden');
+                    colNav?.classList.remove('flex');
+                }
                 document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
                 document.getElementById('mobileBackdrop').classList.toggle('hidden', !show);
             },
@@ -5349,15 +5832,18 @@
 
             bindKeysAndOutsideClicks() {
                 window.addEventListener('resize', () => {
-                    if (this.accounts.length) this.updateSplitPaneLayout();
+                    if (this.accounts.length) {
+                        this.applySidebarState();
+                        this.updateSplitPaneLayout();
+                    }
                 });
 
                 document.addEventListener('click', (e) => {
                     if (!e.target.closest('.dropdown-root')) this.closeAllPopovers();
-                    if (!e.target.closest('#acDropdown') && !e.target.dataset?.ac) {
+                    if (!e.target.closest('#acDropdown') && !e.target.closest('[data-ac]')) {
                         document.getElementById('acDropdown')?.classList.add('hidden');
                     }
-                    if (!e.target.closest('#editorMediaBubble') && !e.target.closest('.rich-editor') && !e.target.closest('#linkModal')) {
+                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal')) {
                         this.clearSelectedImage();
                         this.hideMediaBubble();
                     }
