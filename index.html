@@ -37,7 +37,10 @@
             .email-row:hover .row-time { opacity: 0; }
         }
         .gmail-html-body { max-width: 100%; overflow-x: auto; word-break: break-word; }
-        .gmail-html-body img, #composeEditor img, #inlineReplyEditor img, #sigEditor img {
+        .gmail-html-body img {
+            display: inline-block; max-width: 100%; height: auto;
+        }
+        #composeEditor img, #inlineReplyEditor img, #sigEditor img {
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
             transition: box-shadow 0.15s ease;
         }
@@ -164,12 +167,12 @@
                         <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Gmail Advanced Search</span>
                         <button type="button" onclick="app.resetAdvSearch()" class="text-[11px] text-slate-400 hover:text-rose-500">Reset</button>
                     </div>
-                    <div class="py-2 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-1">
-                        <button type="button" onclick="app.quickChip('is:unread')" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">is:unread</button>
-                        <button type="button" onclick="app.quickChip('has:attachment')" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">has:attachment</button>
-                        <button type="button" onclick="app.quickChip('is:starred')" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">is:starred</button>
-                        <button type="button" onclick="app.quickChip('newer_than:7d')" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">Last 7d</button>
-                        <button type="button" onclick="app.quickChip('larger:5M')" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">&gt; 5MB</button>
+                    <div id="advSearchChipsBar" class="py-2 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
+                        <button type="button" data-adv-chip="is:unread" onclick="event.stopPropagation();app.quickChip('is:unread')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:unread</button>
+                        <button type="button" data-adv-chip="has:attachment" onclick="event.stopPropagation();app.quickChip('has:attachment')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">has:attachment</button>
+                        <button type="button" data-adv-chip="is:starred" onclick="event.stopPropagation();app.quickChip('is:starred')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:starred</button>
+                        <button type="button" data-adv-chip="newer_than:7d" onclick="event.stopPropagation();app.quickChip('newer_than:7d')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">Last 7d</button>
+                        <button type="button" data-adv-chip="larger:5M" onclick="event.stopPropagation();app.quickChip('larger:5M')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">&gt; 5MB</button>
                     </div>
                     <div class="pt-3 space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -185,14 +188,14 @@
                             <div>
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Size</label>
                                 <div class="flex gap-1">
-                                    <select id="asSizeOp" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
-                                    <input id="asSizeVal" type="number" min="1" placeholder="5" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                    <select id="asSizeUnit" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="M">MB</option><option value="K">KB</option></select>
+                                    <select id="asSizeOp" onchange="app.syncAdvChipHighlights()" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
+                                    <input id="asSizeVal" oninput="app.syncAdvChipHighlights()" type="number" min="1" placeholder="5" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                    <select id="asSizeUnit" onchange="app.syncAdvChipHighlights()" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="M">MB</option><option value="K">KB</option></select>
                                 </div>
                             </div>
                             <div>
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Date Within</label>
-                                <select id="asDateWithin" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <select id="asDateWithin" onchange="app.syncAdvChipHighlights()" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                                     <option value="">Any time</option><option value="1d">1 day</option><option value="7d">7 days</option><option value="1m">1 month</option><option value="6m">6 months</option><option value="1y">1 year</option>
                                 </select>
                             </div>
@@ -207,8 +210,8 @@
                                 <select id="asScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
                             <div class="flex flex-wrap items-center gap-3 pt-4">
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" type="checkbox" class="rounded text-brand-600"><span>Has attachment</span></label>
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asUnread" type="checkbox" class="rounded text-brand-600"><span>Unread only</span></label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Has attachment</span></label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asUnread" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Unread only</span></label>
                             </div>
                         </div>
                         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -611,7 +614,10 @@
     <div id="minimizedDock" class="fixed bottom-0 right-4 z-40 flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"></div>
 
     <!-- REAL-TIME EMAIL & GROUP AUTOCOMPLETE DROPDOWN -->
-    <div id="acDropdown" class="hidden fixed z-[90] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden text-xs max-h-72 overflow-y-auto select-none"></div>
+    <div id="acDropdown" onclick="event.stopPropagation()" class="hidden fixed z-[90] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden text-xs max-h-72 overflow-y-auto select-none"></div>
+
+    <!-- GMAIL-STYLE CONTACT HOVER POPUP CARD -->
+    <div id="contactHoverCard" class="hidden fixed z-[95] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 text-xs select-text animate-slide-up"></div>
 
     <!-- RICH COMPOSE MODAL -->
     <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
@@ -1319,6 +1325,18 @@
             } catch (_) {}
         }
 
+        function inferImageMime(mime, filename = '') {
+            const m = String(mime || '').toLowerCase().trim();
+            if (m.startsWith('image/')) return m;
+            const cleanName = String(filename || '').split('?')[0].split('@')[0];
+            const ext = cleanName.includes('.') ? cleanName.split('.').pop().toLowerCase() : '';
+            const extMap = {
+                png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+                webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif'
+            };
+            return extMap[ext] || '';
+        }
+
         function sanitizeHtml(raw) {
             const docP = new DOMParser().parseFromString(raw || '', 'text/html');
             docP.querySelectorAll('script,iframe,object,embed,meta,base').forEach(e => e.remove());
@@ -1327,39 +1345,200 @@
                     if (a.name.toLowerCase().startsWith('on')) el.removeAttribute(a.name);
                 });
                 if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
-                if (el.tagName === 'IMG') { el.setAttribute('referrerpolicy', 'no-referrer'); }
+                if (el.tagName === 'SOURCE' && el.hasAttribute('srcset')) {
+                    const ss = (el.getAttribute('srcset') || '').trim();
+                    if (/^cid:/i.test(ss)) el.removeAttribute('srcset');
+                    else if (ss.includes('//')) el.setAttribute('srcset', ss.replace(/(^|,\s*)\/\//g, '$1https://'));
+                }
+                if (el.tagName === 'IMG') {
+                    let src = (el.getAttribute('src') || '').replace(/[\r\n\t]+/g, '').trim();
+                    if (!src || src === 'about:blank') {
+                        const lazySrc = el.getAttribute('data-src') || el.getAttribute('data-original') || el.getAttribute('data-lazy-src') || el.getAttribute('data-url') || '';
+                        if (lazySrc) src = lazySrc.trim();
+                    }
+                    if (src.startsWith('//')) src = 'https:' + src;
+                    if (/^https?:\/\//i.test(src)) {
+                        el.setAttribute('data-pm-orig-src', src);
+                        if (window.location?.protocol === 'https:' && src.startsWith('http://')) {
+                            src = src.replace(/^http:\/\//i, 'https://');
+                        }
+                        el.setAttribute('src', src);
+                    } else if (src) {
+                        el.setAttribute('src', src);
+                    }
+                    if (el.hasAttribute('srcset')) {
+                        const ss = (el.getAttribute('srcset') || '').trim();
+                        if (/cid:/i.test(ss)) el.removeAttribute('srcset');
+                        else el.setAttribute('srcset', ss.replace(/(^|,\s*)\/\//g, '$1https://'));
+                    }
+                    el.removeAttribute('loading');
+                    el.setAttribute('decoding', 'async');
+                    el.setAttribute('referrerpolicy', 'no-referrer');
+                    // Prevent CSS table auto-layout from collapsing explicit-width email logos/icons to 0px
+                    const wAttr = parseInt(el.getAttribute('width') || '', 10);
+                    if (wAttr >= 2 && wAttr <= 240 && el.closest('table') && el.style.display !== 'none' && !el.style.minWidth) {
+                        el.style.minWidth = `${wAttr}px`;
+                    }
+                }
             });
             return docP.body.innerHTML;
         }
 
         function parseGmailBody(payload, msgId, attOut) {
-            let html = '', plain = '';
             const cidMap = {};
-            function walk(p) {
+            const cidAttIndexMap = {};
+            const unreferencedInlineHtml = [];
+
+            const getHdr = (p, name) => (p.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
+
+            function collectMedia(p) {
                 if (!p) return;
                 const mime = (p.mimeType || '').toLowerCase();
-                const cid = (p.headers || []).find(h => h.name.toLowerCase() === 'content-id')?.value?.replace(/^<|>$/g, '');
-                if (cid && p.body?.data && mime.startsWith('image/')) {
-                    cidMap[cid] = `data:${mime};base64,${p.body.data.replace(/-/g, '+').replace(/_/g, '/')}`;
+                const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
+                const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
+                const contentLoc = getHdr(p, 'content-location').trim();
+                const disp = getHdr(p, 'content-disposition').toLowerCase();
+                const imgMime = inferImageMime(mime, p.filename || cidRaw || contentLoc);
+
+                let dataUri = '';
+                if (p.body?.data && (imgMime || cidRaw || xAttId)) {
+                    const cleanB64 = p.body.data.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+                    dataUri = `data:${imgMime || 'image/png'};base64,${cleanB64}`;
                 }
-                if (p.filename && p.body && (p.body.attachmentId || p.body.data)) {
+
+                let pushedAttIdx = -1;
+                if ((p.filename || (imgMime && !cidRaw && disp.includes('attachment'))) && p.body && (p.body.attachmentId || p.body.data)) {
                     const kb = Math.max(1, Math.round((p.body.size || 0) / 1024));
+                    pushedAttIdx = attOut.length;
                     attOut.push({
-                        messageId: msgId, attachmentId: p.body.attachmentId || null, inlineData: p.body.data || null,
-                        name: p.filename, mimeType: p.mimeType || 'application/octet-stream',
-                        size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`
+                        messageId: msgId,
+                        attachmentId: p.body.attachmentId || null,
+                        inlineData: p.body.data || null,
+                        name: p.filename || `image_${pushedAttIdx + 1}.${(imgMime.split('/')[1] || 'png').replace('+xml', '')}`,
+                        mimeType: imgMime || p.mimeType || 'application/octet-stream',
+                        size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`,
+                        previewUrl: imgMime && dataUri ? dataUri : '',
+                        usedInline: false
                     });
                 }
-                if (p.parts?.length) p.parts.forEach(walk);
-                else if (mime === 'text/html' && p.body?.data && !html) html = b64DecodeUtf8(p.body.data);
-                else if (mime === 'text/plain' && p.body?.data && !plain) plain = b64DecodeUtf8(p.body.data);
+
+                if (dataUri) {
+                    const keys = [
+                        cidRaw, cidRaw.toLowerCase(),
+                        cidRaw.split('@')[0], cidRaw.split('@')[0]?.toLowerCase(),
+                        xAttId, xAttId.toLowerCase(),
+                        (!contentLoc.includes('/') && !contentLoc.includes(':')) ? contentLoc : ''
+                    ].filter(Boolean);
+                    keys.forEach(k => {
+                        if (!cidMap[k]) cidMap[k] = dataUri;
+                        if (pushedAttIdx >= 0 && cidAttIndexMap[k] === undefined) cidAttIndexMap[k] = pushedAttIdx;
+                    });
+
+                    if (cidRaw && disp.startsWith('inline')) {
+                        unreferencedInlineHtml.push({ cidKeys: keys, dataUri, name: p.filename || 'Inline image', attIdx: pushedAttIdx });
+                    }
+                }
+
+                if (p.parts?.length) p.parts.forEach(collectMedia);
             }
-            walk(payload);
+
+            function extractBodySegments(p) {
+                if (!p) return { htmlSegs: [], plainSegs: [] };
+                const mime = (p.mimeType || '').toLowerCase();
+                const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
+                const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
+                const disp = getHdr(p, 'content-disposition').toLowerCase();
+                const imgMime = inferImageMime(mime, p.filename || cidRaw);
+
+                if (mime === 'multipart/alternative' && p.parts?.length) {
+                    let altHtml = [], altPlain = [];
+                    p.parts.forEach(ch => {
+                        const res = extractBodySegments(ch);
+                        if (res.htmlSegs.length) altHtml.push(...res.htmlSegs);
+                        if (res.plainSegs.length) altPlain.push(...res.plainSegs);
+                    });
+                    if (altHtml.length) return { htmlSegs: altHtml, plainSegs: [] };
+                    return { htmlSegs: [], plainSegs: altPlain };
+                }
+
+                if (p.parts?.length) {
+                    const htmlSegs = [], plainSegs = [];
+                    p.parts.forEach(ch => {
+                        const res = extractBodySegments(ch);
+                        htmlSegs.push(...res.htmlSegs);
+                        plainSegs.push(...res.plainSegs);
+                    });
+                    return { htmlSegs, plainSegs };
+                }
+
+                if (mime === 'text/html' && p.body?.data) {
+                    return { htmlSegs: [b64DecodeUtf8(p.body.data)], plainSegs: [] };
+                }
+                if (mime === 'text/plain' && p.body?.data && !disp.startsWith('attachment')) {
+                    return { htmlSegs: [], plainSegs: [b64DecodeUtf8(p.body.data)] };
+                }
+                // Inline image part without Content-ID (e.g. Apple Mail / mobile inline image)
+                if (imgMime && p.body?.data && !cidRaw && !xAttId && (disp.startsWith('inline') || !p.filename)) {
+                    const cleanB64 = p.body.data.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+                    const uri = `data:${imgMime};base64,${cleanB64}`;
+                    const matchAtt = attOut.find(a => a.inlineData === p.body.data);
+                    if (matchAtt) matchAtt.usedInline = true;
+                    const imgTag = `<div style="margin:10px 0;"><img src="${uri}" alt="${esc(p.filename || 'Inline image')}" style="max-width:100%;height:auto;border-radius:6px;"></div>`;
+                    return { htmlSegs: [imgTag], plainSegs: [] };
+                }
+                return { htmlSegs: [], plainSegs: [] };
+            }
+
+            collectMedia(payload);
+            const { htmlSegs, plainSegs } = extractBodySegments(payload);
+
+            let html = '';
+            if (htmlSegs.length) {
+                html = htmlSegs.join('\n');
+                if (plainSegs.length && htmlSegs.every(s => s.startsWith('<div style="margin:10px 0;"><img '))) {
+                    html = `<div class="whitespace-pre-wrap break-words">${esc(plainSegs.join('\n\n'))}</div>` + html;
+                }
+            } else if (plainSegs.length) {
+                html = `<div class="whitespace-pre-wrap break-words">${esc(plainSegs.join('\n\n'))}</div>`;
+            }
+
+            const matchedCids = new Set();
             if (html) {
-                Object.entries(cidMap).forEach(([cid, uri]) => { html = html.split(`cid:${cid}`).join(uri); });
+                html = html.replace(/cid:([^"'\s)>]+)/gi, (fullMatch, rawKey) => {
+                    const cleanKey = rawKey.replace(/^<|>$/g, '').trim();
+                    let decodedKey = cleanKey;
+                    try { decodedKey = decodeURIComponent(cleanKey); } catch (_) {}
+                    const candidates = [
+                        cleanKey, decodedKey,
+                        cleanKey.toLowerCase(), decodedKey.toLowerCase(),
+                        cleanKey.split('@')[0], decodedKey.split('@')[0],
+                        cleanKey.split('@')[0]?.toLowerCase(), decodedKey.split('@')[0]?.toLowerCase()
+                    ].filter(Boolean);
+                    for (const k of candidates) {
+                        if (cidMap[k]) {
+                            matchedCids.add(k);
+                            if (cidAttIndexMap[k] !== undefined && attOut[cidAttIndexMap[k]]) {
+                                attOut[cidAttIndexMap[k]].usedInline = true;
+                            }
+                            return cidMap[k];
+                        }
+                    }
+                    return fullMatch;
+                });
+            }
+
+            unreferencedInlineHtml.forEach(item => {
+                const wasUsed = item.cidKeys.some(k => matchedCids.has(k));
+                if (!wasUsed) {
+                    if (item.attIdx >= 0 && attOut[item.attIdx]) attOut[item.attIdx].usedInline = true;
+                    html += `<div style="margin:10px 0;"><img src="${item.dataUri}" alt="${esc(item.name)}" style="max-width:100%;height:auto;border-radius:6px;"></div>`;
+                }
+            });
+
+            if (html) {
                 return `<div class="gmail-html-body">${sanitizeHtml(html)}</div>`;
             }
-            return plain ? `<div class="whitespace-pre-wrap break-words">${esc(plain)}</div>` : '<p class="italic text-slate-400">(No content)</p>';
+            return '<p class="italic text-slate-400">(No content)</p>';
         }
 
         function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, inReplyTo, references, attachments }) {
@@ -2131,8 +2310,9 @@
                     });
                 });
 
-                // 3. Offer 1-click Save Contact if user typed a valid new email address
-                if (!isSearch && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q) && !this.isContactSaved(q)) {
+                // 3. Offer 1-click Save Contact only in composer/forward fields (never in search/filter boxes)
+                const isFilterInput = ['asFrom', 'asTo', 'frFrom', 'frTo'].includes(inp.id);
+                if (!isSearch && !isFilterInput && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(q) && !this.isContactSaved(q)) {
                     items.push({ kind: 'save_new', email: q });
                 }
 
@@ -2141,7 +2321,8 @@
                     return;
                 }
 
-                this.acState = { inputEl: inp, items, activeIdx: 0 };
+                const defaultIdx = items[0]?.kind === 'save_new' ? -1 : 0;
+                this.acState = { inputEl: inp, items, activeIdx: defaultIdx };
                 this.renderAutocompleteDropdown();
             },
 
@@ -2228,10 +2409,10 @@
                     e.preventDefault();
                     this.acState.activeIdx = (this.acState.activeIdx - 1 + len) % len;
                     this.renderAutocompleteDropdown();
-                } else if (e.key === 'Enter') {
+                } else if (e.key === 'Enter' && this.acState.activeIdx >= 0) {
                     e.preventDefault();
                     this.pickAutocompleteItem(this.acState.activeIdx, true);
-                } else if (e.key === 'Tab') {
+                } else if (e.key === 'Tab' && this.acState.activeIdx >= 0) {
                     e.preventDefault();
                     this.pickAutocompleteItem(this.acState.activeIdx, false);
                 } else if (e.key === 'Escape') {
@@ -2498,7 +2679,7 @@
                     }).join('');
                     return `
                         <div class="p-2.5 hover:bg-white dark:hover:bg-slate-900 rounded-xl flex items-center justify-between gap-2 transition-colors">
-                            <div class="flex items-center gap-2.5 min-w-0">
+                            <div data-contact-email="${esc(c.email)}" data-contact-name="${esc(c.name)}" class="flex items-center gap-2.5 min-w-0">
                                 ${renderAvatar('', c.name, c.email, PALETTE[c.email.charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -3531,17 +3712,46 @@
                 return out.sort((a, b) => b.lastDate - a.lastDate);
             },
 
+            async hydrateMessageMimeParts(email, msg) {
+                const partsToFetch = [];
+                function scan(p) {
+                    if (!p) return;
+                    const mime = (p.mimeType || '').toLowerCase();
+                    const getH = (n) => (p.headers || []).find(h => h.name.toLowerCase() === n)?.value || '';
+                    const hasCid = Boolean(getH('content-id') || getH('x-attachment-id'));
+                    const imgMime = inferImageMime(mime, p.filename || getH('content-id') || getH('content-location'));
+                    const isBodyText = mime === 'text/html' || mime === 'text/plain';
+                    const sizeBytes = Number(p.body?.size || 0);
+                    if (!p.body?.data && p.body?.attachmentId && (hasCid || isBodyText || (imgMime && sizeBytes <= 10 * 1024 * 1024))) {
+                        partsToFetch.push(p);
+                    }
+                    if (p.parts?.length) p.parts.forEach(scan);
+                }
+                scan(msg.payload);
+                if (!partsToFetch.length) return;
+                await batchRun(partsToFetch, 6, async (part) => {
+                    try {
+                        const attRes = await this.gmailReq(email, `/messages/${msg.id}/attachments/${part.body.attachmentId}`);
+                        if (attRes?.data) part.body.data = attRes.data;
+                    } catch (_) {}
+                });
+            },
+
             async fetchThreadSummary(email, threadId, format = 'metadata') {
                 const ck = `${email}::${threadId}`;
                 const cached = this.threadCache.get(ck);
-                if (cached && (format === 'metadata' || cached.fullLoaded)) return cached;
+                if (cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
 
                 const qParams = format === 'metadata'
-                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
+                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
                     : '?format=full';
                 const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
                 const msgs = raw.messages || [];
                 if (!msgs.length) return null;
+
+                if (format === 'full') {
+                    await Promise.all(msgs.map(m => this.hydrateMessageMimeParts(email, m)));
+                }
 
                 const allLabels = new Set();
                 const allAtts = [];
@@ -3564,6 +3774,8 @@
                         senderEmail,
                         to: hdr('To'),
                         cc: hdr('Cc'),
+                        bcc: hdr('Bcc'),
+                        replyTo: hdr('Reply-To'),
                         subject: hdr('Subject'),
                         messageIdHeader: hdr('Message-ID'),
                         referencesHeader: hdr('References'),
@@ -3608,7 +3820,8 @@
                         : new Date(last.internalDate).toLocaleDateString([], { month: 'short', day: 'numeric' }),
                     messages: parsedMsgs,
                     attachments: allAtts.length ? allAtts : (cached?.attachments || []),
-                    fullLoaded: format === 'full'
+                    fullLoaded: format === 'full',
+                    schemaV: format === 'full' ? 2 : (cached?.schemaV || 1)
                 };
                 this.threadCache.set(ck, threadObj);
                 this.harvestContactsFromThread(threadObj);
@@ -3651,7 +3864,7 @@
             prefetchThreadOnHover(ck) {
                 this.cancelHoverPrefetch();
                 const t = this.threadCache.get(ck);
-                if (!t || t.fullLoaded) return;
+                if (!t || (t.fullLoaded && t.schemaV === 2)) return;
                 this.hoverTimer = setTimeout(() => {
                     this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
                 }, 125);
@@ -4110,14 +4323,21 @@
             renderScopeDropdownInSearch() {
                 const sel = document.getElementById('asScope');
                 if (!sel) return;
+                const prevVal = sel.value;
                 sel.innerHTML = [
                     `<option value="in:anywhere">All Mail (Include Spam &amp; Trash)</option>`,
                     `<option value="in:inbox">Inbox</option>`,
                     `<option value="in:sent">Sent Mail</option>`,
                     `<option value="in:spam">Spam</option>`,
                     `<option value="in:trash">Trash</option>`,
-                    ...this.meta.customFolders.map(cf => `<option value="label:${esc(cf.name)}">Custom Folder: ${esc(cf.name)}</option>`)
+                    ...this.meta.customFolders.map(cf => {
+                        const lblVal = cf.name.includes(' ') ? `label:"${esc(cf.name)}"` : `label:${esc(cf.name)}`;
+                        return `<option value="${lblVal}">Custom Folder: ${esc(cf.name)}</option>`;
+                    })
                 ].join('');
+                if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+                    sel.value = prevVal;
+                }
             },
 
             getVisibleThreads() {
@@ -4231,12 +4451,14 @@
                                         <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
                                     </button>
                                 </div>
-                                ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full mt-0.5')}
+                                <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0 mt-0.5">
+                                    ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
+                                </span>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
-                                            <span class="text-xs truncate ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${esc(last.senderName || last.senderEmail)}</span>
+                                            <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${esc(last.senderName || last.senderEmail)}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
@@ -4273,9 +4495,26 @@
                 listEl.innerHTML = rowsHtml + moreBtn;
             },
 
+            resetReaderScroll() {
+                const rs = document.getElementById('readerScroll');
+                if (rs) {
+                    rs.scrollTop = 0;
+                    rs.scrollLeft = 0;
+                }
+            },
+
+            resetListScroll() {
+                const ls = document.getElementById('threadListEl');
+                if (ls) {
+                    ls.scrollTop = 0;
+                    ls.scrollLeft = 0;
+                }
+            },
+
             async openThread(compositeKey) {
                 this.activeKey = compositeKey;
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
+                this.hideContactHoverCardNow?.();
                 let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
 
@@ -4297,8 +4536,10 @@
                 this.renderThreadList();
                 this.renderMinimizedDock();
                 this.renderReader();
+                this.resetReaderScroll();
+                requestAnimationFrame(() => this.resetReaderScroll());
 
-                if (!t.fullLoaded && this.currentFolder !== 'snoozed') {
+                if ((!t.fullLoaded || t.schemaV !== 2) && this.currentFolder !== 'snoozed') {
                     try {
                         const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full');
                         if (full) {
@@ -4311,7 +4552,12 @@
                             });
                             this.schedulePersistFastCache();
                             if (this.activeKey === compositeKey) {
+                                const userAlreadyScrolled = (document.getElementById('readerScroll')?.scrollTop || 0) > 40;
                                 this.renderReader();
+                                if (!userAlreadyScrolled) {
+                                    this.resetReaderScroll();
+                                    requestAnimationFrame(() => this.resetReaderScroll());
+                                }
                                 this.setReplyMode(this.replyMode);
                             }
                         }
@@ -4327,6 +4573,7 @@
                     this.minimizedThreads.push(this.activeKey);
                 }
                 this.activeKey = null;
+                this.resetReaderScroll();
                 this.updateSplitPaneLayout();
                 this.renderThreadList();
                 this.renderMinimizedDock();
@@ -4337,6 +4584,7 @@
                 const closingKey = this.activeKey;
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
                 this.activeKey = null;
+                this.resetReaderScroll();
                 this.updateSplitPaneLayout();
                 this.renderThreadList();
                 this.renderMinimizedDock();
@@ -4449,6 +4697,190 @@
                 this.renderReader();
             },
 
+            resolveContactDetails(email, fallbackName = '') {
+                const em = String(email || '').trim().toLowerCase();
+                const saved = (this.meta.contacts || []).find(c => c.email?.toLowerCase().trim() === em);
+                const harv = this.harvestedContacts.get(em);
+                const acc = this.accounts.find(a => a.email.toLowerCase() === em);
+                const cleanFallback = (fallbackName || '').replace(/^["']|["']$/g, '').trim();
+                const displayName = saved?.name || (cleanFallback && cleanFallback.toLowerCase() !== em ? cleanFallback : '') || harv?.name || acc?.displayName || em.split('@')[0] || 'Contact';
+                return {
+                    name: displayName,
+                    email: em,
+                    company: saved?.company || harv?.company || '',
+                    phone: saved?.phone || harv?.phone || '',
+                    groups: saved?.groups || [],
+                    saved: Boolean(saved),
+                    savedId: saved?.id || null,
+                    photoURL: this.getPhotoForEmail(em)
+                };
+            },
+
+            renderRecipientRowHtml(label, rawHeader) {
+                const raw = String(rawHeader || '').trim();
+                if (!raw) return '';
+                const parsed = extractEmailsFromHeader(raw);
+                if (!parsed.length) {
+                    return `<div class="text-[11.5px] text-slate-500 dark:text-slate-400 break-words whitespace-normal leading-relaxed"><span class="font-semibold text-slate-400 dark:text-slate-500 mr-1">${esc(label)}:</span>${esc(raw)}</div>`;
+                }
+                const chips = parsed.map((rec, idx) => {
+                    const info = this.resolveContactDetails(rec.email, rec.name);
+                    const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
+                    const comma = idx < parsed.length - 1 ? '<span class="text-slate-400">,</span>' : '';
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1 px-1.5 py-0.5 rounded-md bg-slate-100/80 hover:bg-brand-50 dark:bg-slate-800/80 dark:hover:bg-brand-500/20 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer">${hasDistinctName ? `<span class="font-medium break-words">${esc(info.name)}</span>` : ''}<span class="text-slate-500 dark:text-slate-400 break-all">&lt;${esc(info.email)}&gt;</span></span>${comma}`;
+                }).join(' ');
+                return `<div class="flex flex-wrap items-baseline gap-x-1 gap-y-1 text-[11.5px] leading-relaxed whitespace-normal"><span class="font-semibold text-slate-400 dark:text-slate-500 mr-0.5 shrink-0">${esc(label)}:</span>${chips}</div>`;
+            },
+
+            showContactHoverCard(anchorEl, email, fallbackName = '') {
+                const em = String(email || '').trim().toLowerCase();
+                if (!em || !em.includes('@') || !anchorEl) return;
+                const card = document.getElementById('contactHoverCard');
+                if (!card) return;
+
+                if (this._chHideTimer) { clearTimeout(this._chHideTimer); this._chHideTimer = null; }
+                const info = this.resolveContactDetails(em, fallbackName);
+                const grpBadges = (info.groups || []).map(gid => {
+                    const g = (this.meta.contactGroups || []).find(x => x.id === gid);
+                    return g ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">${esc(g.name)}</span>` : '';
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        ${renderAvatar(info.photoURL, info.name, info.email, PALETTE[info.email.charCodeAt(0) % PALETTE.length], 'w-11 h-11', 'rounded-full')}
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-bold text-sm text-slate-900 dark:text-white break-words">${esc(info.name)}</span>
+                                ${info.saved ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Saved</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1">
+                                <span class="font-mono text-[11px] font-semibold text-brand-600 dark:text-brand-400 break-all select-all flex-1">${esc(info.email)}</span>
+                                <button type="button" onclick="app.copyContactEmail('${esc(info.email)}')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600 shrink-0" title="Copy full email address">
+                                    <i class="ph-bold ph-copy text-xs"></i>
+                                </button>
+                            </div>
+                            ${(info.company || info.phone) ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${esc([info.company, info.phone].filter(Boolean).join(' • '))}</div>` : ''}
+                            ${grpBadges ? `<div class="flex flex-wrap gap-1 pt-0.5">${grpBadges}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
+                        <button type="button" onclick="app.hideContactHoverCardNow();app.useContactInComposer('${esc(info.email)}','${esc(info.name)}')" class="flex-1 py-1.5 px-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-paper-plane-tilt"></i><span>Send mail</span>
+                        </button>
+                        <button type="button" onclick="app.quickSaveSenderContact('${esc(info.name)}','${esc(info.email)}');app.showContactHoverCard(app._chAnchorEl,'${esc(info.email)}','${esc(info.name)}')" class="py-1.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">
+                            ${info.saved ? 'Edit Contact' : '+ Add Contact'}
+                        </button>
+                        <button type="button" onclick="app.searchContactMail('${esc(info.email)}')" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="Search emails with ${esc(info.email)}">
+                            <i class="ph-bold ph-magnifying-glass text-sm"></i>
+                        </button>
+                    </div>
+                `;
+
+                this._chAnchorEl = anchorEl;
+                card.classList.remove('hidden');
+                const rect = anchorEl.getBoundingClientRect();
+                const cardW = card.offsetWidth || 320;
+                const cardH = card.offsetHeight || 150;
+                let left = Math.max(12, Math.min(rect.left, window.innerWidth - cardW - 12));
+                let top = rect.bottom + 6;
+                if (top + cardH > window.innerHeight - 12 && rect.top > cardH + 16) {
+                    top = rect.top - cardH - 6;
+                }
+                card.style.left = `${left}px`;
+                card.style.top = `${Math.max(12, top)}px`;
+            },
+
+            scheduleHideContactHoverCard(delay = 200) {
+                if (this._chShowTimer) { clearTimeout(this._chShowTimer); this._chShowTimer = null; }
+                if (this._chHideTimer) clearTimeout(this._chHideTimer);
+                this._chHideTimer = setTimeout(() => {
+                    document.getElementById('contactHoverCard')?.classList.add('hidden');
+                }, delay);
+            },
+
+            hideContactHoverCardNow() {
+                if (this._chShowTimer) { clearTimeout(this._chShowTimer); this._chShowTimer = null; }
+                if (this._chHideTimer) { clearTimeout(this._chHideTimer); this._chHideTimer = null; }
+                document.getElementById('contactHoverCard')?.classList.add('hidden');
+            },
+
+            copyContactEmail(email) {
+                navigator.clipboard?.writeText(email);
+                this.toast(`Copied ${email}`);
+            },
+
+            searchContactMail(email) {
+                this.hideContactHoverCardNow();
+                const q = `from:${email} OR to:${email}`;
+                document.getElementById('searchInput').value = q;
+                this.searchQuery = q;
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.remove('hidden');
+                this.resetListScroll();
+                this.resetReaderScroll();
+                this.loadCurrentMailbox(true);
+            },
+
+            bindContactHoverAndImageRecovery() {
+                if (this._contactHoverBound) return;
+                this._contactHoverBound = true;
+                const card = document.getElementById('contactHoverCard');
+                if (card) {
+                    card.addEventListener('mouseenter', () => {
+                        if (this._chHideTimer) { clearTimeout(this._chHideTimer); this._chHideTimer = null; }
+                    });
+                    card.addEventListener('mouseleave', () => this.scheduleHideContactHoverCard(180));
+                }
+
+                // Automatic external image recovery for mixed-content (http->https) or hotlink/referrer-protected images
+                document.addEventListener('error', (e) => {
+                    const img = e.target;
+                    if (!img || img.tagName !== 'IMG' || !img.closest('.gmail-html-body')) return;
+                    const orig = img.getAttribute('data-pm-orig-src') || img.getAttribute('src') || '';
+                    if (!/^https?:\/\//i.test(orig)) return;
+                    const step = Number(img.dataset.pmRetryStep || '0');
+                    if (step === 0) {
+                        img.dataset.pmRetryStep = '1';
+                        img.setAttribute('referrerpolicy', 'origin');
+                        img.src = img.src;
+                    } else if (step === 1) {
+                        img.dataset.pmRetryStep = '2';
+                        img.setAttribute('referrerpolicy', 'no-referrer');
+                        img.src = `https://wsrv.nl/?url=${encodeURIComponent(orig)}`;
+                    }
+                }, true);
+
+                document.addEventListener('mouseover', (e) => {
+                    const trigger = e.target.closest('[data-contact-email], .gmail-html-body a[href^="mailto:"]');
+                    if (!trigger) return;
+                    let email = trigger.dataset.contactEmail || '';
+                    let name = trigger.dataset.contactName || '';
+                    if (!email && trigger.tagName === 'A') {
+                        email = (trigger.getAttribute('href') || '').replace(/^mailto:/i, '').split('?')[0].trim();
+                        name = trigger.textContent?.trim() || '';
+                    }
+                    if (!email || !email.includes('@')) return;
+                    if (this._chHideTimer) { clearTimeout(this._chHideTimer); this._chHideTimer = null; }
+                    if (this._chShowTimer) clearTimeout(this._chShowTimer);
+                    const inList = Boolean(trigger.closest('#threadListEl'));
+                    this._chShowTimer = setTimeout(() => {
+                        this.showContactHoverCard(trigger, email, name);
+                    }, inList ? 260 : 140);
+                });
+
+                document.addEventListener('mouseout', (e) => {
+                    const trigger = e.target.closest('[data-contact-email], .gmail-html-body a[href^="mailto:"]');
+                    if (!trigger) return;
+                    const related = e.relatedTarget;
+                    if (related && (trigger.contains(related) || related.closest?.('#contactHoverCard'))) return;
+                    this.scheduleHideContactHoverCard(200);
+                });
+
+                ['readerScroll', 'threadListEl', 'contactsDirectoryListEl'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('scroll', () => this.hideContactHoverCardNow(), { passive: true });
+                });
+            },
+
             renderReader() {
                 if (!this.activeKey) return;
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
@@ -4537,7 +4969,7 @@
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${esc(t.accountEmail)}</span>
+                                <span data-contact-email="${esc(t.accountEmail)}" data-contact-name="${esc(this.accounts.find(a => a.email === t.accountEmail)?.displayName || '')}" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/20 cursor-pointer transition-colors">${esc(t.accountEmail)}</span>
                                 ${t.category && t.category !== 'ALL' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
                                 ${assignedChips}
                             </div>
@@ -4556,6 +4988,25 @@
                     const isCollapsed = collapsedSet.has(m.id);
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (m.senderEmail || '').toLowerCase());
                     const savedContact = this.isContactSaved(m.senderEmail);
+                    const toRowHtml = this.renderRecipientRowHtml('to', m.to || t.accountEmail);
+                    const ccRowHtml = m.cc ? this.renderRecipientRowHtml('cc', m.cc) : '';
+                    const bccRowHtml = m.bcc ? this.renderRecipientRowHtml('bcc', m.bcc) : '';
+
+                    const standaloneImgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(x => x.att.previewUrl && !x.att.usedInline);
+                    const imgPreviewsHtml = standaloneImgAtts.length ? `
+                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            ${standaloneImgAtts.map(({ att, aIdx }) => `
+                                <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800/60">
+                                    <img src="${att.previewUrl}" alt="${esc(att.name)}" class="w-full max-h-80 object-contain bg-white dark:bg-slate-950">
+                                    <div class="px-3 py-1.5 flex items-center justify-between gap-2 text-xs border-t border-slate-200/70 dark:border-slate-700">
+                                        <span class="truncate font-medium text-slate-700 dark:text-slate-200">${esc(att.name)} <span class="text-[10px] text-slate-400">(${esc(att.size)})</span></span>
+                                        <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline shrink-0">Download</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : '';
+
                     const attsHtml = (m.attachments?.length) ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
                             ${m.attachments.map((att, aIdx) => `
@@ -4574,18 +5025,28 @@
                         <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs min-w-0">
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
-                                    ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-9 h-9', 'rounded-full mt-0.5')}
-                                    <div class="min-w-0 flex-1">
+                                    <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="shrink-0 mt-0.5">
+                                        ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-9 h-9', 'rounded-full')}
+                                    </span>
+                                    <div class="min-w-0 flex-1 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="text-sm font-bold text-slate-900 dark:text-white">${esc(m.senderName)}</span>
-                                            <span class="text-xs text-slate-400 truncate">&lt;${esc(m.senderEmail)}&gt;</span>
+                                            <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1.5 hover:underline">
+                                                <span class="text-sm font-bold text-slate-900 dark:text-white break-words">${esc(m.senderName)}</span>
+                                                <span class="text-xs text-slate-400 dark:text-slate-400 break-all">&lt;${esc(m.senderEmail)}&gt;</span>
+                                            </span>
                                             <button type="button" onclick="event.stopPropagation();app.quickSaveSenderContact('${esc(m.senderName)}','${esc(m.senderEmail)}')" class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${savedContact ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 hover:bg-brand-50 dark:bg-slate-800 text-brand-600 dark:text-brand-400'}">
                                                 ${savedContact ? '✓ Saved Contact' : '+ Save Contact'}
                                             </button>
                                         </div>
-                                        <div class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate mt-0.5">Subject: ${esc(m.subject || t.subject || '(No Subject)')}</div>
-                                        <div class="text-[11px] text-slate-400 truncate">to ${esc(m.to || t.accountEmail)}${m.cc ? ` • cc: ${esc(m.cc)}` : ''}</div>
-                                        ${isCollapsed ? `<div class="text-xs text-slate-500 truncate mt-1">${esc(m.snippet)}</div>` : ''}
+                                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 break-words whitespace-normal leading-snug">
+                                            <span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject || t.subject || '(No Subject)')}
+                                        </div>
+                                        <div class="space-y-1 pt-0.5">
+                                            ${toRowHtml}
+                                            ${ccRowHtml}
+                                            ${bccRowHtml}
+                                        </div>
+                                        ${isCollapsed ? `<div class="text-xs text-slate-500 truncate pt-0.5">${esc(m.snippet)}</div>` : ''}
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -4600,6 +5061,7 @@
                             </div>
                             <div class="${isCollapsed ? 'hidden' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
                                 ${m.bodyHtml}
+                                ${imgPreviewsHtml}
                                 ${attsHtml}
                             </div>
                         </article>
@@ -5112,6 +5574,8 @@
                 this.activeKey = null;
                 this.selectedKeys.clear();
                 this.closeAllPopovers();
+                this.resetListScroll();
+                this.resetReaderScroll();
                 await this.loadCurrentMailbox();
             },
 
@@ -5123,12 +5587,16 @@
                 document.getElementById('clearSearchBtn').classList.add('hidden');
                 this.selectedKeys.clear();
                 this.toggleMobileSidebar(false);
+                this.resetListScroll();
+                this.resetReaderScroll();
                 await this.loadCurrentMailbox();
             },
 
             async selectCategory(catId) {
                 this.currentCategory = catId;
                 this.activeKey = null;
+                this.resetListScroll();
+                this.resetReaderScroll();
                 await this.loadCurrentMailbox();
             },
 
@@ -5141,6 +5609,7 @@
                         ? 'qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs'
                         : 'qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500';
                 });
+                this.resetListScroll();
                 this.renderThreadList();
             },
 
@@ -5150,6 +5619,8 @@
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 this.closeAllPopovers();
+                this.resetListScroll();
+                this.resetReaderScroll();
                 await this.loadCurrentMailbox();
             },
 
@@ -5158,34 +5629,106 @@
                 this.activeKey = null;
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
+                this.resetAdvSearch();
+                this.resetListScroll();
+                this.resetReaderScroll();
                 await this.loadCurrentMailbox();
             },
 
+            syncAdvChipHighlights() {
+                this.advSelectedChips = this.advSelectedChips || new Set();
+                const unreadOn = Boolean(document.getElementById('asUnread')?.checked);
+                const attOn = Boolean(document.getElementById('asAtt')?.checked);
+                const starredOn = this.advSelectedChips.has('is:starred');
+                const last7dOn = document.getElementById('asDateWithin')?.value === '7d';
+                const larger5MOn = document.getElementById('asSizeOp')?.value === 'larger'
+                    && document.getElementById('asSizeVal')?.value.trim() === '5'
+                    && document.getElementById('asSizeUnit')?.value === 'M';
+
+                const stateMap = {
+                    'is:unread': unreadOn,
+                    'has:attachment': attOn,
+                    'is:starred': starredOn,
+                    'newer_than:7d': last7dOn,
+                    'larger:5M': larger5MOn
+                };
+
+                document.querySelectorAll('[data-adv-chip]').forEach(btn => {
+                    const key = btn.dataset.advChip;
+                    const active = Boolean(stateMap[key]);
+                    btn.className = active
+                        ? 'px-2.5 py-1 rounded-full bg-brand-600 text-white font-semibold shadow-2xs transition-colors'
+                        : 'px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors';
+                });
+            },
+
             quickChip(op) {
-                const inp = document.getElementById('searchInput');
-                inp.value = `${inp.value.trim()} ${op}`.trim();
-                this.searchQuery = inp.value;
-                this.activeKey = null;
-                document.getElementById('clearSearchBtn').classList.remove('hidden');
-                this.closeAllPopovers();
-                this.loadCurrentMailbox();
+                this.advSelectedChips = this.advSelectedChips || new Set();
+                if (op === 'is:unread') {
+                    const cb = document.getElementById('asUnread');
+                    if (cb) cb.checked = !cb.checked;
+                } else if (op === 'has:attachment') {
+                    const cb = document.getElementById('asAtt');
+                    if (cb) cb.checked = !cb.checked;
+                } else if (op === 'is:starred') {
+                    if (this.advSelectedChips.has('is:starred')) this.advSelectedChips.delete('is:starred');
+                    else this.advSelectedChips.add('is:starred');
+                } else if (op === 'newer_than:7d') {
+                    const sel = document.getElementById('asDateWithin');
+                    if (sel) sel.value = sel.value === '7d' ? '' : '7d';
+                } else if (op === 'larger:5M') {
+                    const opEl = document.getElementById('asSizeOp');
+                    const valEl = document.getElementById('asSizeVal');
+                    const unitEl = document.getElementById('asSizeUnit');
+                    if (opEl && valEl && unitEl) {
+                        const isCurrently5M = opEl.value === 'larger' && valEl.value.trim() === '5' && unitEl.value === 'M';
+                        if (isCurrently5M) {
+                            valEl.value = '';
+                        } else {
+                            opEl.value = 'larger';
+                            valEl.value = '5';
+                            unitEl.value = 'M';
+                        }
+                    }
+                }
+                this.syncAdvChipHighlights();
             },
 
             resetAdvSearch() {
+                this.advSelectedChips = new Set();
                 ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asSizeVal', 'asDateWithin', 'asDateAfter'].forEach(id => {
-                    document.getElementById(id).value = '';
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
                 });
-                document.getElementById('asAtt').checked = false;
-                document.getElementById('asUnread').checked = false;
+                const scopeEl = document.getElementById('asScope');
+                if (scopeEl) scopeEl.value = 'in:anywhere';
+                const attEl = document.getElementById('asAtt');
+                const unreadEl = document.getElementById('asUnread');
+                if (attEl) attEl.checked = false;
+                if (unreadEl) unreadEl.checked = false;
+                this.syncAdvChipHighlights();
+            },
+
+            formatAdvAddressClause(op, rawVal) {
+                const trimmed = (rawVal || '').trim();
+                if (!trimmed) return '';
+                const extracted = extractEmailsFromHeader(trimmed);
+                if (extracted.length === 1) return `${op}:${extracted[0].email}`;
+                if (extracted.length > 1) return `${op}:(${extracted.map(x => x.email).join(' OR ')})`;
+                return trimmed.includes(' ') ? `${op}:("${trimmed.replace(/"/g, '')}")` : `${op}:${trimmed}`;
             },
 
             async applyAdvSearch() {
+                this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope').value;
                 if (scope) parts.push(scope);
                 const fv = (id) => document.getElementById(id).value.trim();
-                if (fv('asFrom')) parts.push(`from:(${fv('asFrom')})`);
-                if (fv('asTo')) parts.push(`to:(${fv('asTo')})`);
+
+                const fromClause = this.formatAdvAddressClause('from', fv('asFrom'));
+                const toClause = this.formatAdvAddressClause('to', fv('asTo'));
+                if (fromClause) parts.push(fromClause);
+                if (toClause) parts.push(toClause);
                 if (fv('asSubject')) parts.push(`subject:(${fv('asSubject')})`);
                 if (fv('asHas')) parts.push(fv('asHas'));
                 if (fv('asNot')) fv('asNot').split(/\s+/).filter(Boolean).forEach(w => parts.push(`-${w}`));
@@ -5194,13 +5737,17 @@
                 if (fv('asDateAfter')) parts.push(`after:${fv('asDateAfter').replace(/-/g, '/')}`);
                 if (document.getElementById('asAtt').checked) parts.push('has:attachment');
                 if (document.getElementById('asUnread').checked) parts.push('is:unread');
+                if (this.advSelectedChips.has('is:starred')) parts.push('is:starred');
 
                 this.searchQuery = parts.join(' ').trim();
                 this.activeKey = null;
                 document.getElementById('searchInput').value = this.searchQuery;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
+                document.getElementById('acDropdown')?.classList.add('hidden');
                 this.closeAllPopovers();
-                await this.loadCurrentMailbox();
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
             },
 
             // =====================================================================
@@ -5831,6 +6378,8 @@
             },
 
             bindKeysAndOutsideClicks() {
+                this.bindContactHoverAndImageRecovery();
+
                 window.addEventListener('resize', () => {
                     if (this.accounts.length) {
                         this.applySidebarState();
@@ -5839,9 +6388,17 @@
                 });
 
                 document.addEventListener('click', (e) => {
-                    if (!e.target.closest('.dropdown-root')) this.closeAllPopovers();
-                    if (!e.target.closest('#acDropdown') && !e.target.closest('[data-ac]')) {
+                    const path = e.composedPath ? e.composedPath() : [];
+                    const inAcDropdown = e.target.closest('#acDropdown') || path.some(n => n?.id === 'acDropdown');
+                    const inContactCard = e.target.closest('#contactHoverCard') || path.some(n => n?.id === 'contactHoverCard');
+                    if (!e.target.closest('.dropdown-root') && !inAcDropdown && !inContactCard) {
+                        this.closeAllPopovers();
+                    }
+                    if (!inAcDropdown && !e.target.closest('[data-ac]')) {
                         document.getElementById('acDropdown')?.classList.add('hidden');
+                    }
+                    if (!inContactCard && !e.target.closest('[data-contact-email]')) {
+                        this.hideContactHoverCardNow();
                     }
                     if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal')) {
                         this.clearSelectedImage();
@@ -5865,6 +6422,7 @@
                         this.closeAllPopovers();
                         this.clearSelectedImage();
                         this.hideMediaBubble();
+                        this.hideContactHoverCardNow();
                         document.getElementById('acDropdown')?.classList.add('hidden');
                         ['linkModal', 'imgUrlModal', 'contactsModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
                         return;
