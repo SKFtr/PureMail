@@ -297,15 +297,10 @@
                             <span class="font-bold text-slate-900 dark:text-white">Connected Accounts</span>
                             <button onclick="app.selectAccountScope('ALL')" class="text-[11px] text-brand-600 font-semibold hover:underline">Unified Inbox</button>
                         </div>
-                        <div id="accountPopoverList" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
-                        <div class="flex gap-1.5">
-                            <button onclick="app.signInAccount()" class="flex-1 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5">
-                                <i class="ph-bold ph-user-plus"></i><span>+ Add Account</span>
-                            </button>
-                            <button onclick="app.closeAllPopovers();app.openSetupModal()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold" title="24/7 Session Config">
-                                <i class="ph-bold ph-shield-check text-emerald-600"></i>
-                            </button>
-                        </div>
+                        <div id="accountPopoverList" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+                        <button onclick="app.signInAccount()" class="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-user-plus"></i><span>+ Add another Gmail account</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -626,76 +621,76 @@
                 <button onclick="app.minimizeComposeToDock()" class="p-1 rounded hover:bg-slate-700" title="Minimize to dock"><i class="ph-bold ph-minus text-xs"></i></button>
                 <button onclick="app.toggleMaximizeCompose()" class="p-1 rounded hover:bg-slate-700" title="Maximize / Restore"><i class="ph-bold ph-arrows-out-simple text-xs"></i></button>
                 <button onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-xs"></i></button>
-    <!-- FIREBASE & CONTINUOUS 24/7 TOKEN RENEWAL SETUP MODAL -->
-    <div id="setupModal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('setupModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4 text-xs select-text" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                    <h3 class="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                        <i class="ph-bold ph-shield-check text-emerald-600 text-lg"></i>
-                        <span>Firebase &amp; Continuous 24/7 Session Config</span>
-                    </h3>
-                    <p class="text-[11px] text-slate-400">Dual-Engine Renewal: Option 2 (Firebase Proxy — zero Client ID) + Option 3 (24/7 Silent Refresh Token)</p>
+            </div>
+        </div>
+        <div id="composeBodyWrap" class="flex flex-col max-h-[82vh]">
+            <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-1 overflow-x-auto">
+                    <button type="button" onclick="app.insertPresetTemplate('standup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Standup</button>
+                    <button type="button" onclick="app.insertPresetTemplate('followup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Follow-up</button>
+                    <div id="composeSnippetsBar" class="flex items-center gap-1"></div>
                 </div>
-                <button onclick="app.closeModal('setupModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i class="ph-bold ph-x"></i></button>
+                <button type="button" onclick="app.saveCurrentComposeSnippet()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">+ Save Snippet</button>
+            </div>
+            <div class="px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">From</span><select id="compFrom" onchange="app.refreshComposeSignature()" class="flex-1 bg-transparent font-semibold outline-none"></select></div>
+                <div class="py-1.5 flex items-center gap-2">
+                    <span class="w-12 text-slate-400">To</span>
+                    <input id="compTo" data-ac="multi" autocomplete="off" type="text" placeholder="Type name, email, or mail group..." class="flex-1 bg-transparent outline-none select-text min-w-0">
+                    <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
+                    <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600">Cc/Bcc</button>
+                </div>
+                <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
+                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Cc</span><input id="compCc" data-ac="multi" autocomplete="off" type="text" placeholder="Cc recipients or group..." class="flex-1 bg-transparent outline-none select-text"></div>
+                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Bcc</span><input id="compBcc" data-ac="multi" autocomplete="off" type="text" placeholder="Bcc recipients or group..." class="flex-1 bg-transparent outline-none select-text"></div>
+                </div>
+                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
             </div>
 
-            <!-- Exact Browser Origin Helper Box -->
-            <div class="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
-                        <i class="ph-bold ph-globe"></i> Exact Browser Origin (Required ONLY for Option 3 Client ID)
-                    </span>
-                    <button type="button" onclick="app.copyCurrentOrigin()" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1 shrink-0">
-                        <i class="ph-bold ph-copy"></i><span>Copy Origin</span>
+            <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
+                    <i class="ph-bold ph-palette text-brand-600"></i>
+                    <input type="color" value="#4f46e5" onchange="app.applyTextColor('composeEditor', this.value)" class="sr-only">
+                </label>
+                <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('composeEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link (Ctrl+K)">
+                    <i class="ph-bold ph-link"></i><span class="text-[11px]">Link</span>
+                </button>
+                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Upload &amp; Embed Picture">
+                    <i class="ph-bold ph-image"></i>
+                    <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'composeEditor')" class="hidden">
+                </label>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
+                <button type="button" onclick="app.openSignatureModal()" class="ml-auto text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1"><i class="ph-bold ph-signature"></i> Signature</button>
+            </div>
+
+            <div id="composeEditor" contenteditable="true" data-placeholder="Write your message... Select text or click any picture to attach a link!" class="rich-editor p-4 min-h-[190px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed select-text flex-1"></div>
+            <div id="compAttList" class="px-4 py-1.5 flex flex-wrap gap-1.5 empty:hidden border-t border-slate-100 dark:border-slate-800"></div>
+            <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                    <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
+                        <button onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                            <i class="ph-bold ph-paper-plane-right"></i><span>Send</span>
+                        </button>
+                        <button onclick="app.openScheduleModal('compose')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
+                            <i class="ph-bold ph-clock"></i>
+                        </button>
+                    </div>
+                    <label class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Attach Files">
+                        <i class="ph ph-paperclip text-lg"></i>
+                        <input type="file" multiple onchange="app.attachFiles(event)" class="hidden">
+                    </label>
+                    <button type="button" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200">
+                        Save Draft
                     </button>
                 </div>
-                <div id="currentOriginDisplay" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all"></div>
-                <p id="currentOriginHint" class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                    To use Option 3 below without <code class="font-mono text-rose-600 dark:text-rose-400">Error 400: origin_mismatch</code>, paste this exact URL into <strong>Google Cloud Console &rarr; Credentials &rarr; OAuth 2.0 Client ID &rarr; Authorized JavaScript origins</strong>. Or click <strong>Use Firebase Proxy Only</strong> below to skip Client ID completely!
-                </p>
-            </div>
-
-            <!-- Option 2 Quick-Switch Bar (Stops origin_mismatch Immediately) -->
-            <div class="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                    <div class="font-bold text-emerald-900 dark:text-emerald-200">Option 2: Firebase Auth Proxy Mode (Zero <code class="font-mono">origin_mismatch</code>)</div>
-                    <div class="text-[11px] text-emerald-700 dark:text-emerald-400">Routes token renewal through <code class="font-mono">webmail-01.firebaseapp.com</code> — works on any localhost, IP, or PWA without a Client ID.</div>
-                </div>
-                <button type="button" onclick="app.clearOAuthClientConfig()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0">
-                    Clear Client ID (Use Firebase Proxy Only)
-                </button>
-            </div>
-
-            <!-- Option 3: 24/7 Silent OAuth Refresh Token Credentials -->
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3">
-                <div class="font-bold text-slate-800 dark:text-slate-100 flex items-center justify-between">
-                    <span>Option 3: 24/7 Popup-Free OAuth Refresh Token (Optional)</span>
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300">Zero Popups Forever</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Google OAuth Web Client ID</label>
-                        <input id="oauthClientIdIn" type="text" placeholder="801311674379-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Google OAuth Client Secret</label>
-                        <input id="oauthClientSecretIn" type="password" placeholder="GOCSPX-xxxxxxxxxxxxxxxx" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
-                    </div>
-                </div>
-                <div class="space-y-1.5 pt-1">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account Session Renewal Status</div>
-                    <div id="setupAccountsStatusList" class="space-y-1.5"></div>
-                </div>
-            </div>
-
-            <div>
-                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Firebase Config JSON</label>
-                <textarea id="firebaseJsonIn" rows="5" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none"></textarea>
-            </div>
-            <div class="flex justify-end gap-2 pt-1">
-                <button onclick="app.closeModal('setupModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">Cancel</button>
-                <button onclick="app.saveSetupConfig()" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Config</button>
+                <button onclick="app.closeCompose()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600" title="Discard"><i class="ph ph-trash text-lg"></i></button>
             </div>
         </div>
     </div>
@@ -1082,7 +1077,6 @@
         const KEYS = {
             CFG: 'pm_fb_cfg_v3',
             CLIENT_ID: 'pm_oauth_cid_v3',
-            CLIENT_SECRET: 'pm_oauth_csec_v3',
             ACCOUNTS: 'pm_accounts_v3',
             PROFILES: 'pm_profiles_v3',
             META: 'pm_meta_v3',
@@ -1091,8 +1085,9 @@
         };
 
         const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
-        const CORE_SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
-        const SCOPES = `${CORE_SCOPES} https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly`;
+        const SCOPES = 'https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly';
+
+        const SYSTEM_FOLDERS = [
             { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox', labelMatch: 'INBOX' },
             { id: 'starred', name: 'Starred', icon: 'ph-star', q: 'is:starred', labelMatch: 'STARRED' },
             { id: 'important', name: 'Important', icon: 'ph-bookmark-simple', q: 'is:important', labelMatch: 'IMPORTANT' },
@@ -1419,10 +1414,6 @@
         const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
             oauthClientId: '',
-            oauthClientSecret: '',
-            renewCooldown: {},
-            renewInFlight: {},
-            gestureRenewArmedFor: null,
             slots: {},
             accounts: [],
             savedProfiles: [],
@@ -1565,8 +1556,7 @@
                 try {
                     const cfg = localStorage.getItem(KEYS.CFG);
                     if (cfg) this.fbConfig = JSON.parse(cfg);
-                    this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || '').trim();
-                    this.oauthClientSecret = (localStorage.getItem(KEYS.CLIENT_SECRET) || '').trim();
+                    this.oauthClientId = localStorage.getItem(KEYS.CLIENT_ID) || '';
                     const accs = localStorage.getItem(KEYS.ACCOUNTS);
                     if (accs) this.accounts = JSON.parse(accs);
                     const profs = localStorage.getItem(KEYS.PROFILES);
@@ -1585,20 +1575,13 @@
                     if (p) this.prefs = { ...this.prefs, ...JSON.parse(p) };
                 } catch (_) {}
                 if (!this.prefs.listPaneWidth || isNaN(this.prefs.listPaneWidth)) this.prefs.listPaneWidth = 390;
-                if (typeof this.prefs.sidebarCollapsed === 'boolean' && typeof this.prefs.sidebarMinimized !== 'boolean') {
-                    this.prefs.sidebarMinimized = this.prefs.sidebarCollapsed;
-                }
                 document.getElementById('firebaseJsonIn').value = JSON.stringify(this.fbConfig, null, 2);
                 document.getElementById('oauthClientIdIn').value = this.oauthClientId;
-                const secIn = document.getElementById('oauthClientSecretIn');
-                if (secIn) secIn.value = this.oauthClientSecret;
                 document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
                 document.getElementById('soundToggleBtn').textContent = this.prefs.sound ? 'On' : 'Muted';
-                this.bindGestureRenewalListener();
             },
 
             savePrefs() {
-                this.prefs.sidebarCollapsed = Boolean(this.prefs.sidebarMinimized);
                 localStorage.setItem(KEYS.PREFS, JSON.stringify(this.prefs));
             },
 
@@ -1740,271 +1723,14 @@
             },
 
             // =====================================================================
-            // DUAL-ENGINE SESSION RENEWAL (OPTION 2 FIREBASE PROXY + OPTION 3 24/7 REFRESH TOKEN)
+            // HAZARD-FREE MANUALLY RESIZABLE SPLIT PANE (#paneResizer)
             // =====================================================================
-            buildGoogleProvider(scopeStr = SCOPES, customParams = {}) {
-                const provider = new GoogleAuthProvider();
-                scopeStr.split(' ').filter(Boolean).forEach(s => provider.addScope(s));
-                provider.setCustomParameters(customParams);
-                return provider;
-            },
-
-            async signInAccount(hintEmail = '') {
-                document.getElementById('loginBanner').classList.add('hidden');
-                this.closeAllPopovers();
-                try {
-                    const slot = this.getSlot(hintEmail || `new_${Date.now()}`);
-                    const baseParams = hintEmail ? { login_hint: hintEmail } : { prompt: 'select_account' };
-                    let res;
-                    try {
-                        res = await signInWithPopup(slot.auth, this.buildGoogleProvider(SCOPES, baseParams));
-                    } catch (scopeErr) {
-                        if (/scope|invalid_scope|access_denied/i.test(scopeErr?.message || '')) {
-                            res = await signInWithPopup(slot.auth, this.buildGoogleProvider(CORE_SCOPES, baseParams));
-                        } else {
-                            throw scopeErr;
-                        }
-                    }
-                    const cred = GoogleAuthProvider.credentialFromResult(res);
-                    if (!cred?.accessToken) throw new Error('No Gmail OAuth accessToken returned.');
-
-                    const email = res.user.email;
-                    const idx = this.accounts.findIndex(a => a.email === email);
-                    const detectedPhoto = normalizePhotoUrl(res.user.photoURL || res.user.providerData?.[0]?.photoURL || res._tokenResponse?.photoUrl || (idx >= 0 ? this.accounts[idx].photoURL : ''));
-                    const accObj = {
-                        email,
-                        displayName: res.user.displayName || res.user.providerData?.[0]?.displayName || email.split('@')[0],
-                        photoURL: detectedPhoto,
-                        accessToken: cred.accessToken,
-                        refreshToken: idx >= 0 ? (this.accounts[idx].refreshToken || '') : '',
-                        expiresAt: Date.now() + 55 * 60 * 1000,
-                        colorIdx: idx >= 0 ? this.accounts[idx].colorIdx : this.accounts.length,
-                        unread: idx >= 0 ? (this.accounts[idx].unread || 0) : 0
-                    };
-                    if (idx >= 0) this.accounts[idx] = accObj;
-                    else this.accounts.push(accObj);
-                    if (detectedPhoto) this.contactPhotos.set(email.toLowerCase(), detectedPhoto);
-
-                    const pIdx = this.savedProfiles.findIndex(p => p.email === email);
-                    if (pIdx >= 0) this.savedProfiles[pIdx] = { email, displayName: accObj.displayName, photoURL: accObj.photoURL };
-                    else this.savedProfiles.push({ email, displayName: accObj.displayName, photoURL: accObj.photoURL });
-
-                    this.slots['puremail_slot_' + email.replace(/[^a-z0-9]/gi, '_')] = slot;
-                    delete this.renewCooldown[email];
-                    if (this.gestureRenewArmedFor === email) this.gestureRenewArmedFor = null;
-                    this.completedViews.clear();
-                    this.saveAccounts();
-                    document.getElementById('topAlertBanner').classList.add('hidden');
-                    this.updateShellVisibility();
-                    this.renderSetupAccountsList();
-                    this.fetchUserPhotos();
-                    this.refreshAttachmentIdsIndex();
-                    this.autoSyncAllMailContacts(false);
-                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
-                    await this.loadCurrentMailbox(true);
-                    this.toast(`Connected ${email}`);
-                } catch (err) {
-                    const msg = err.code === 'auth/unauthorized-domain'
-                        ? `Domain "${location.hostname || 'preview-iframe'}" is not authorized in Firebase Auth yet. Add this domain under Firebase Console → Authentication → Settings → Authorized domains.`
-                        : `Sign-in error: ${err.message}`;
-                    const b = document.getElementById('loginBanner');
-                    b.textContent = msg; b.classList.remove('hidden');
-                    this.toast(msg);
-                }
-            },
-
-            // Option 3: Explicit User-Click Offline Refresh Token Linker (NEVER called from background timers!)
-            linkOfflineRefreshToken(email) {
-                const cid = (document.getElementById('oauthClientIdIn')?.value || this.oauthClientId || '').trim();
-                const csec = (document.getElementById('oauthClientSecretIn')?.value || this.oauthClientSecret || '').trim();
-                if (!cid || !csec) {
-                    this.openSetupModal();
-                    this.toast('Enter both Google OAuth Web Client ID and Client Secret first');
-                    return;
-                }
-                if (location.protocol === 'file:' || location.origin === 'null') {
-                    this.toast('Cannot link Google OAuth Client ID from file:// — use Firebase Proxy mode or host on localhost/https');
-                    return;
-                }
-                if (!window.google?.accounts?.oauth2?.initCodeClient) {
-                    this.toast('Google Identity Services script is still loading — try again in a moment');
-                    return;
-                }
-                // Persist latest inputs before opening code popup
-                this.oauthClientId = cid;
-                this.oauthClientSecret = csec;
-                localStorage.setItem(KEYS.CLIENT_ID, cid);
-                localStorage.setItem(KEYS.CLIENT_SECRET, csec);
-
-                const acc = this.accounts.find(a => a.email === email);
-                if (!acc) return;
-
-                try {
-                    const codeClient = google.accounts.oauth2.initCodeClient({
-                        client_id: cid,
-                        scope: SCOPES,
-                        hint: acc.email,
-                        access_type: 'offline',
-                        prompt: 'consent',
-                        ux_mode: 'popup',
-                        callback: async (resp) => {
-                            if (resp?.error || !resp?.code) {
-                                this.toast(`24/7 Link cancelled or failed: ${resp?.error || 'no code'}`);
-                                return;
-                            }
-                            try {
-                                const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                                    body: new URLSearchParams({
-                                        code: resp.code,
-                                        client_id: cid,
-                                        client_secret: csec,
-                                        redirect_uri: 'postmessage',
-                                        grant_type: 'authorization_code'
-                                    })
-                                });
-                                const data = await tokenRes.json();
-                                if (!tokenRes.ok || !data.access_token) {
-                                    throw new Error(data.error_description || data.error || 'Token exchange failed');
-                                }
-                                acc.accessToken = data.access_token;
-                                if (data.refresh_token) acc.refreshToken = data.refresh_token;
-                                acc.expiresAt = Date.now() + (Number(data.expires_in || 3500) * 1000);
-                                delete this.renewCooldown[acc.email];
-                                if (this.gestureRenewArmedFor === acc.email) this.gestureRenewArmedFor = null;
-                                this.saveAccounts();
-                                document.getElementById('topAlertBanner')?.classList.add('hidden');
-                                this.renderAccountControls();
-                                this.renderSetupAccountsList();
-                                this.toast(acc.refreshToken
-                                    ? `24/7 Silent Refresh Token linked for ${acc.email}! Zero popups from now on.`
-                                    : `Token refreshed for ${acc.email}`);
-                            } catch (exErr) {
-                                this.toast(`Token exchange error: ${exErr.message}`);
-                            }
-                        }
-                    });
-                    codeClient.requestCode();
-                } catch (e) {
-                    this.toast(`Could not start OAuth code flow: ${e.message}`);
-                }
-            },
-
-            // Option 3 Background Engine: 100% Silent HTTP POST Refresh (Zero Popups, Zero origin_mismatch!)
-            async silentRenewToken(acc) {
-                if (!acc) return false;
-                if (this.renewInFlight[acc.email]) return this.renewInFlight[acc.email];
-                if (!acc.refreshToken || !this.oauthClientId || !this.oauthClientSecret) return false;
-
-                const now = Date.now();
-                if (this.renewCooldown[acc.email] && now < this.renewCooldown[acc.email]) return false;
-
-                this.renewInFlight[acc.email] = (async () => {
-                    try {
-                        const res = await fetch('https://oauth2.googleapis.com/token', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                            body: new URLSearchParams({
-                                client_id: this.oauthClientId,
-                                client_secret: this.oauthClientSecret,
-                                refresh_token: acc.refreshToken,
-                                grant_type: 'refresh_token'
-                            })
-                        });
-                        const data = await res.json().catch(() => ({}));
-                        if (!res.ok || !data.access_token) {
-                            if (data.error === 'invalid_grant') acc.refreshToken = '';
-                            this.renewCooldown[acc.email] = Date.now() + 5 * 60 * 1000;
-                            this.saveAccounts();
-                            this.renderAccountControls();
-                            this.renderSetupAccountsList();
-                            return false;
-                        }
-                        acc.accessToken = data.access_token;
-                        if (data.refresh_token) acc.refreshToken = data.refresh_token;
-                        acc.expiresAt = Date.now() + (Number(data.expires_in || 3500) * 1000);
-                        delete this.renewCooldown[acc.email];
-                        if (this.gestureRenewArmedFor === acc.email) this.gestureRenewArmedFor = null;
-                        this.saveAccounts();
-                        document.getElementById('topAlertBanner')?.classList.add('hidden');
-                        this.renderAccountControls();
-                        this.renderSetupAccountsList();
-                        return true;
-                    } catch (_) {
-                        this.renewCooldown[acc.email] = Date.now() + 3 * 60 * 1000;
-                        return false;
-                    } finally {
-                        delete this.renewInFlight[acc.email];
-                    }
-                })();
-
-                return this.renewInFlight[acc.email];
-            },
-
-            // Option 2 Default/Fallback Engine: Firebase Auth Proxy Renewal (Routes via webmail-01.firebaseapp.com -> Zero origin_mismatch!)
-            async renewViaFirebaseProxy(acc, interactiveFallback = true) {
-                if (!acc) return false;
-                if (this.renewInFlight[acc.email]) return this.renewInFlight[acc.email];
-
-                this.renewInFlight[acc.email] = (async () => {
-                    try {
-                        const slot = this.getSlot(acc.email);
-                        let res;
-                        try {
-                            res = await signInWithPopup(slot.auth, this.buildGoogleProvider(SCOPES, { login_hint: acc.email, prompt: 'none' }));
-                        } catch (silentErr) {
-                            if (!interactiveFallback) throw silentErr;
-                            const code = silentErr?.code || '';
-                            if (code === 'auth/popup-blocked') throw silentErr;
-                            res = await signInWithPopup(slot.auth, this.buildGoogleProvider(CORE_SCOPES, { login_hint: acc.email }));
-                        }
-                        const cred = GoogleAuthProvider.credentialFromResult(res);
-                        if (!cred?.accessToken) throw new Error('No accessToken returned');
-                        acc.accessToken = cred.accessToken;
-                        acc.expiresAt = Date.now() + 55 * 60 * 1000;
-                        delete this.renewCooldown[acc.email];
-                        if (this.gestureRenewArmedFor === acc.email) this.gestureRenewArmedFor = null;
-                        this.saveAccounts();
-                        document.getElementById('topAlertBanner')?.classList.add('hidden');
-                        this.renderAccountControls();
-                        this.renderSetupAccountsList();
-                        this.toast(`Session renewed via Firebase for ${acc.email}`);
-                        return true;
-                    } catch (_) {
-                        // 10-minute cooldown prevents any popup spam if user closes or blocks popup
-                        this.renewCooldown[acc.email] = Date.now() + 10 * 60 * 1000;
-                        return false;
-                    } finally {
-                        delete this.renewInFlight[acc.email];
-                    }
-                })();
-
-                return this.renewInFlight[acc.email];
-            },
-
-            armFirebaseGestureRenewal(email) {
-                const now = Date.now();
-                if (this.renewCooldown[email] && now < this.renewCooldown[email]) return;
-                this.gestureRenewArmedFor = email;
-            },
-
-            bindGestureRenewalListener() {
-                if (this._gestureBound) return;
-                this._gestureBound = true;
-                document.addEventListener('click', (e) => {
-                    if (!this.gestureRenewArmedFor) return;
-                    if (e.target.closest('#setupModal') || e.target.closest('#topAlertBanner')) return;
-                    const email = this.gestureRenewArmedFor;
-                    this.gestureRenewArmedFor = null;
-                    const acc = this.accounts.find(a => a.email === email);
-                    if (!acc) return;
-                    const now = Date.now();
-                    if (this.renewCooldown[email] && now < this.renewCooldown[email]) return;
-                    if (acc.expiresAt - now < 8 * 60 * 1000) {
-                        this.renewViaFirebaseProxy(acc, true);
-                    }
-                }, { capture: true });
+            clampListPaneWidth(desiredPx) {
+                const container = document.getElementById('splitContainer');
+                const containerW = container?.clientWidth || Math.max(768, window.innerWidth - 300);
+                const minW = 265;
+                const maxW = Math.max(300, Math.min(containerW - 360, Math.floor(containerW * 0.68)));
+                return Math.max(minW, Math.min(maxW, Math.round(desiredPx)));
             },
 
             bindPaneResizer() {
@@ -3302,12 +3028,7 @@
                 if (res.status === 401) {
                     const renewed = await this.silentRenewToken(acc);
                     if (renewed && retry < 1) return this.gmailReq(email, path, opts, retry + 1);
-                    this.armFirebaseGestureRenewal(email);
-                    this.showTopBanner(
-                        `Session expired for ${email}. Click Renew Session for 1-click Firebase renewal (or link 24/7 silent mode in Settings).`,
-                        'Renew Session (Firebase)',
-                        () => this.renewViaFirebaseProxy(acc, true).then(ok => { if (ok) this.loadCurrentMailbox(true); })
-                    );
+                    this.showTopBanner(`Session expired for ${email}. Click Reconnect to refresh Gmail access.`, 'Reconnect', () => this.signInAccount(email));
                     throw new Error('Token expired');
                 }
 
@@ -4079,18 +3800,12 @@
 
             startSyncLoop() {
                 if (this.syncTimer) clearInterval(this.syncTimer);
-                this.syncTimer = setInterval(async () => {
+                this.syncTimer = setInterval(() => {
                     if (!this.accounts.length) return;
                     this.dispatchDueScheduled();
-                    for (const acc of this.accounts) {
-                        if (acc.expiresAt - Date.now() < 8 * 60 * 1000) {
-                            const ok = await this.silentRenewToken(acc);
-                            if (!ok) {
-                                // Browser-safe: NEVER open popups from setInterval! Arm one-shot user-gesture Firebase renewal instead.
-                                this.armFirebaseGestureRenewal(acc.email);
-                            }
-                        }
-                    }
+                    this.accounts.forEach(acc => {
+                        if (acc.expiresAt - Date.now() < 10 * 60 * 1000) this.silentRenewToken(acc);
+                    });
                     if (this.prefs.intervalSec > 0) this.backgroundDeltaCheck();
                 }, Math.max(20, this.prefs.intervalSec || 60) * 1000);
 
@@ -4361,33 +4076,33 @@
                             <i class="ph-bold ph-folder-plus text-base"></i>
                         </button>
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
-                const hasOAuthPair = Boolean(this.oauthClientId && this.oauthClientSecret);
-                document.getElementById('accountPopoverList').innerHTML = this.accounts.map((a, i) => {
-                    const is247 = Boolean(a.refreshToken && hasOAuthPair);
-                    const modeBadge = is247
-                        ? `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"><i class="ph-fill ph-check-circle"></i> 24/7 Silent Active</span>`
-                        : `<span class="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">Firebase Proxy</span>`;
-                    const linkBtn = (!is247 && hasOAuthPair)
-                        ? `<button onclick="app.linkOfflineRefreshToken('${esc(a.email)}')" class="mt-1 w-full py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">Link 24/7 Offline Token</button>`
-                        : '';
+                        <button onclick="app.openContactsModal()" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
+                            <i class="ph-bold ph-address-book text-lg"></i>
+                        </button>
+                        <button onclick="app.openFilterModal()" title="Filter Rules (${this.meta.filterRules.length})" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/15">
+                            <i class="ph-bold ph-funnel text-lg"></i>
+                        </button>
+                        <button onclick="app.toggleSidebar()" title="Expand Folder Panel" class="mt-auto w-10 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                            <i class="ph-bold ph-caret-double-right text-sm"></i>
+                        </button>
+                    `;
+                }
+            },
+
+            renderCategoryTabs() {
+                const bar = document.getElementById('categoryTabsBar');
+                if (!bar) return;
+                if (this.currentFolder !== 'inbox' || this.searchQuery) {
+                    bar.classList.add('hidden');
+                    return;
+                }
+                bar.classList.remove('hidden');
+                bar.innerHTML = CATEGORIES.map(cat => {
+                    const active = this.currentCategory === cat.id;
                     return `
-                        <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${this.accountScope === a.email ? 'border-brand-500' : 'border-slate-200 dark:border-slate-700'} space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <button onclick="app.selectAccountScope('${esc(a.email)}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
-                                    ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-8 h-8', 'rounded-xl')}
-                                    <div class="min-w-0">
-                                        <div class="font-semibold truncate flex items-center gap-1.5">${esc(a.displayName)}</div>
-                                        <div class="text-[10px] text-slate-400 truncate">${esc(a.email)}</div>
-                                        <div class="mt-0.5">${modeBadge}</div>
-                                    </div>
-                                </button>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button onclick="app.renewViaFirebaseProxy(app.accounts.find(x=>x.email==='${esc(a.email)}'), true)" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500" title="Renew via Firebase Proxy"><i class="ph-bold ph-arrows-clockwise"></i></button>
-                                    <button onclick="app.removeAccount('${esc(a.email)}')" class="p-1 rounded hover:bg-rose-100 text-rose-500" title="Sign out account"><i class="ph-bold ph-sign-out"></i></button>
-                                </div>
-                            </div>
-                            ${linkBtn}
-                        </div>
+                        <button onclick="app.selectCategory('${cat.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition-all ${active ? 'bg-brand-600 text-white shadow-2xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                            <i class="ph-bold ${cat.icon}"></i><span>${cat.name}</span>
+                        </button>
                     `;
                 }).join('');
             },
@@ -5896,91 +5611,97 @@
             toggleTask(id) {
                 const t = this.meta.tasks.find(x => x.id === id);
                 if (t) { t.done = !t.done; this.saveMeta(); this.renderTasks(); }
-            openSetupModal() {
-                const originBox = document.getElementById('currentOriginDisplay');
-                const originHint = document.getElementById('currentOriginHint');
-                const isFile = location.protocol === 'file:' || location.origin === 'null';
-                if (originBox) {
-                    originBox.textContent = isFile
-                        ? 'file:// (Local File — Google Cloud OAuth Client IDs do NOT allow file:// origins!)'
-                        : window.location.origin;
-                }
-                if (originHint && isFile) {
-                    originHint.innerHTML = `<span class="text-amber-600 dark:text-amber-400 font-semibold">Warning:</span> Because PureMail is opened from <code class="font-mono">file://</code>, use <strong>Firebase Proxy Only</strong> or host this file on <code class="font-mono">http://localhost</code> / GitHub Pages / Firebase Hosting to link Option 3.`;
-                }
-                document.getElementById('oauthClientIdIn').value = this.oauthClientId || '';
-                const secIn = document.getElementById('oauthClientSecretIn');
-                if (secIn) secIn.value = this.oauthClientSecret || '';
-                document.getElementById('firebaseJsonIn').value = JSON.stringify(this.fbConfig, null, 2);
-                this.renderSetupAccountsList();
-                this.openModal('setupModal');
             },
 
-            renderSetupAccountsList() {
-                const el = document.getElementById('setupAccountsStatusList');
-                if (!el) return;
-                if (!this.accounts.length) {
-                    el.innerHTML = `<div class="text-[11px] text-slate-400 py-1">Sign in with at least one Gmail account first to link 24/7 offline renewal.</div>`;
+            deleteTask(id) {
+                this.meta.tasks = this.meta.tasks.filter(x => x.id !== id);
+                this.saveMeta();
+                this.renderTasks();
+            },
+
+            renderTasks() {
+                const open = (this.meta.tasks || []).filter(t => !t.done).length;
+                document.getElementById('taskCountBadge').textContent = open;
+                const el = document.getElementById('tasksListEl');
+                if (!this.meta.tasks?.length) {
+                    el.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">No tasks yet. Pin any email or add a task above.</div>`;
                     return;
                 }
-                const cid = (document.getElementById('oauthClientIdIn')?.value || this.oauthClientId || '').trim();
-                const csec = (document.getElementById('oauthClientSecretIn')?.value || this.oauthClientSecret || '').trim();
-                const canLink = Boolean(cid && csec && location.protocol !== 'file:' && location.origin !== 'null');
-
-                el.innerHTML = this.accounts.map(a => {
-                    const is247 = Boolean(a.refreshToken && cid && csec);
-                    return `
-                        <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(a.email)}</div>
-                                <div class="mt-0.5 flex items-center gap-1.5">
-                                    ${is247
-                                        ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"><i class="ph-fill ph-check-circle"></i> 24/7 Silent Active</span>`
-                                        : `<span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">Firebase Proxy</span>`}
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="app.linkOfflineRefreshToken('${esc(a.email)}')" ${canLink ? '' : 'disabled'} class="px-2.5 py-1.5 rounded-xl font-semibold text-[11px] ${canLink ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'}" title="${canLink ? 'Authorize 24/7 offline refresh token' : 'Fill Client ID & Client Secret above first'}">
-                                    ${is247 ? 'Re-link 24/7 Token' : 'Link 24/7 Offline Token'}
-                                </button>
-                                <button type="button" onclick="app.renewViaFirebaseProxy(app.accounts.find(x=>x.email==='${esc(a.email)}'), true)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-[11px]">
-                                    Renew via Firebase
-                                </button>
+                el.innerHTML = [...this.meta.tasks].sort((a, b) => Number(a.done) - Number(b.done)).map(t => `
+                    <div class="p-2.5 rounded-xl border text-xs ${t.done ? 'opacity-60 bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'} flex items-start gap-2">
+                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="mt-0.5 rounded text-brand-600 cursor-pointer">
+                        <div class="flex-1 min-w-0">
+                            <div class="${t.done ? 'line-through text-slate-400' : 'font-medium'}">${esc(t.title)}</div>
+                            <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                                <span>${esc(t.due || '')}</span>
+                                ${t.threadKey ? `<button onclick="app.openThread('${esc(t.threadKey)}')" class="text-brand-600 font-semibold hover:underline">Open Mail</button>` : ''}
                             </div>
                         </div>
-                    `;
-                }).join('');
+                        <button onclick="app.deleteTask('${esc(t.id)}')" class="text-slate-400 hover:text-rose-500"><i class="ph ph-trash"></i></button>
+                    </div>
+                `).join('');
             },
 
-            copyCurrentOrigin() {
-                const text = (location.protocol === 'file:' || location.origin === 'null') ? '' : window.location.origin;
-                if (!text) {
-                    this.toast('Running from file:// — host on http://localhost or https:// first');
-                    return;
-                }
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                try { document.execCommand('copy'); } catch (_) {}
-                ta.remove();
-                this.toast(`Copied origin: ${text}`);
+            async loadCloudMeta() {
+                const primary = this.accounts[0];
+                if (!primary) return;
+                try {
+                    const slot = this.getSlot(primary.email);
+                    if (!slot.auth.currentUser) return;
+                    const snap = await getDoc(doc(slot.db, 'puremail_workspaces', primary.email));
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        this.meta = {
+                            ...this.meta,
+                            ...data,
+                            contacts: data.contacts || this.meta.contacts || [],
+                            contactGroups: data.contactGroups || this.meta.contactGroups || []
+                        };
+                        localStorage.setItem(KEYS.META, JSON.stringify(this.meta));
+                    }
+                } catch (_) {}
             },
 
-            clearOAuthClientConfig() {
-                this.oauthClientId = '';
-                this.oauthClientSecret = '';
-                localStorage.removeItem(KEYS.CLIENT_ID);
-                localStorage.removeItem(KEYS.CLIENT_SECRET);
-                const cidIn = document.getElementById('oauthClientIdIn');
-                const csecIn = document.getElementById('oauthClientSecretIn');
-                if (cidIn) cidIn.value = '';
-                if (csecIn) csecIn.value = '';
-                this.renderAccountControls();
-                this.renderSetupAccountsList();
-                this.toast('Switched to Option 2: Firebase Proxy Mode (Client ID cleared — zero origin_mismatch!)');
+            async saveCloudMeta() {
+                const primary = this.accounts[0];
+                if (!primary) return;
+                try {
+                    const slot = this.getSlot(primary.email);
+                    if (!slot.auth.currentUser) return;
+                    await setDoc(doc(slot.db, 'puremail_workspaces', primary.email), {
+                        customFolders: this.meta.customFolders,
+                        contacts: this.meta.contacts,
+                        contactGroups: this.meta.contactGroups,
+                        threadFolders: this.meta.threadFolders,
+                        threadCategories: this.meta.threadCategories,
+                        filterRules: this.meta.filterRules,
+                        tasks: this.meta.tasks,
+                        signatures: this.meta.signatures,
+                        sigPrefs: this.meta.sigPrefs,
+                        snippets: this.meta.snippets
+                    }, { merge: true });
+                } catch (_) {}
+            },
+
+            setSyncInterval(val) {
+                this.prefs.intervalSec = Number(val);
+                this.savePrefs();
+                this.startSyncLoop();
+                this.toast(this.prefs.intervalSec ? `Auto-sync every ${this.prefs.intervalSec}s` : 'Auto-sync paused');
+            },
+
+            toggleSoundPref() {
+                this.prefs.sound = !this.prefs.sound;
+                this.savePrefs();
+                document.getElementById('soundToggleBtn').textContent = this.prefs.sound ? 'On' : 'Muted';
+                if (this.prefs.sound) playChime();
+            },
+
+            async requestDesktopPermission() {
+                if (!('Notification' in window)) { this.toast('Browser notifications unsupported'); return; }
+                const p = await Notification.requestPermission();
+                document.getElementById('desktopPermBtn').textContent = p === 'granted' ? 'Enabled' : 'Blocked';
+                this.toast(`Desktop notifications: ${p}`);
             },
 
             saveSetupConfig() {
@@ -5988,16 +5709,10 @@
                     const parsed = JSON.parse(document.getElementById('firebaseJsonIn').value.trim());
                     this.fbConfig = parsed;
                     this.oauthClientId = document.getElementById('oauthClientIdIn').value.trim();
-                    this.oauthClientSecret = (document.getElementById('oauthClientSecretIn')?.value || '').trim();
                     localStorage.setItem(KEYS.CFG, JSON.stringify(parsed));
                     localStorage.setItem(KEYS.CLIENT_ID, this.oauthClientId);
-                    localStorage.setItem(KEYS.CLIENT_SECRET, this.oauthClientSecret);
-                    this.renderAccountControls();
-                    this.renderSetupAccountsList();
                     this.closeModal('setupModal');
-                    this.toast(this.oauthClientId && this.oauthClientSecret
-                        ? 'Saved 24/7 OAuth Config — click "Link 24/7 Offline Token" on your account to activate!'
-                        : 'Saved Firebase Proxy Session Config');
+                    this.toast('Saved Firebase & OAuth session settings');
                 } catch (_) {
                     this.toast('Invalid JSON in Firebase Config');
                 }
@@ -6052,26 +5767,26 @@
                     compBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2';
                     compLbl.classList.remove('hidden');
                     compKbd.classList.remove('hidden');
-            openModal(id) {
-                if (id === 'setupModal') {
-                    const originBox = document.getElementById('currentOriginDisplay');
-                    if (originBox) {
-                        const isFile = location.protocol === 'file:' || location.origin === 'null';
-                        originBox.textContent = isFile
-                            ? 'file:// (Local File — Google Cloud OAuth Client IDs do NOT allow file:// origins!)'
-                            : window.location.origin;
-                    }
-                    const cidEl = document.getElementById('oauthClientIdIn');
-                    const csecEl = document.getElementById('oauthClientSecretIn');
-                    if (cidEl && !cidEl.dataset.boundLive) {
-                        cidEl.dataset.boundLive = '1';
-                        cidEl.addEventListener('input', () => this.renderSetupAccountsList());
-                        csecEl?.addEventListener('input', () => this.renderSetupAccountsList());
-                    }
-                    this.renderSetupAccountsList();
+                    colBtn.classList.remove('hidden');
+                    colBtn.classList.add('lg:inline-flex');
                 }
-                document.getElementById(id)?.classList.remove('hidden');
             },
+
+            toggleMobileSidebar(show) {
+                if (show) {
+                    this.closeAllPopovers();
+                    // Ensure mobile drawer always displays full expanded navigation
+                    const expNav = document.getElementById('sidebarExpandedNav');
+                    const colNav = document.getElementById('sidebarCollapsedNav');
+                    expNav?.classList.remove('hidden');
+                    colNav?.classList.add('hidden');
+                    colNav?.classList.remove('flex');
+                }
+                document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
+                document.getElementById('mobileBackdrop').classList.toggle('hidden', !show);
+            },
+
+            openModal(id) { document.getElementById(id)?.classList.remove('hidden'); },
             closeModal(id) { document.getElementById(id)?.classList.add('hidden'); },
 
             togglePopover(id) {
