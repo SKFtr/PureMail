@@ -443,13 +443,13 @@
 
         <!-- Dynamic Resizable Split-View Workspace -->
         <div id="mainWorkspaceRow" class="flex-1 flex overflow-hidden relative min-h-0">
-            <!-- Far-Left Multi-Account Rail (Compact Profile Size) -->
-            <div class="hidden sm:flex w-11 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2.5 gap-2 z-20">
-                <button id="railUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm" title="All Accounts Unified Inbox">
-                    <i class="ph-bold ph-tray text-sm"></i>
+            <!-- Far-Left Multi-Account Rail (Extra-Compact Profile Size) -->
+            <div class="hidden sm:flex w-9 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2 gap-1.5 z-20">
+                <button id="railUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm" title="All Accounts Unified Inbox">
+                    <i class="ph-bold ph-tray text-xs"></i>
                 </button>
-                <div class="w-5 h-px bg-slate-300 dark:bg-slate-800"></div>
-                <div id="accountRailAvatars" class="flex flex-col items-center gap-2 overflow-y-auto"></div>
+                <div class="w-4 h-px bg-slate-300 dark:bg-slate-800"></div>
+                <div id="accountRailAvatars" class="flex flex-col items-center gap-1.5 overflow-y-auto"></div>
             </div>
 
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
@@ -1822,7 +1822,7 @@
             composeReplyMeta: {},
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
-            prefs: { intervalSec: 20, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
+            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
             syncTimer: null,
             syncWorker: null,
             swReg: null,
@@ -4173,21 +4173,12 @@
                 acc.unread = inboxThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
             },
 
-            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false) {
-                const ck = `${email}::${threadId}`;
+            normalizeRawThreadObject(email, raw, format = 'metadata') {
+                if (!raw?.id) return null;
+                const ck = `${email}::${raw.id}`;
                 const cached = this.threadCache.get(ck);
-                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
-
-                const qParams = format === 'metadata'
-                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
-                    : '?format=full';
-                const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
                 const msgs = raw.messages || [];
                 if (!msgs.length) return null;
-
-                if (format === 'full') {
-                    await Promise.all(msgs.map(m => this.hydrateMessageMimeParts(email, m)));
-                }
 
                 const allLabels = new Set();
                 const allAtts = [];
@@ -4263,6 +4254,110 @@
                 this.threadCache.set(ck, threadObj);
                 this.harvestContactsFromThread(threadObj);
                 return threadObj;
+            },
+
+            async fetchThreadsBatchMetadata(email, threadIds, forceRefresh = false) {
+                if (!threadIds.length) return [];
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return [];
+
+                const results = [];
+                const toFetch = [];
+                for (const tid of threadIds) {
+                    const cached = this.threadCache.get(`${email}::${tid}`);
+                    if (!forceRefresh && cached) results.push(cached);
+                    else toFetch.push(tid);
+                }
+                if (!toFetch.length) return results;
+
+                const metaQuery = 'format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References';
+
+                // Split into chunks of up to 80 per HTTP multipart/mixed batch request (fetches 80 threads in 1 round-trip!)
+                const chunks = [];
+                for (let i = 0; i < toFetch.length; i += 80) {
+                    chunks.push(toFetch.slice(i, i + 80));
+                }
+
+                await batchRun(chunks, 4, async (chunkIds) => {
+                    const boundary = `pm_batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+                    const bodyParts = chunkIds.map((tid, idx) =>
+                        `--${boundary}
+Content-Type: application/http
+Content-ID: <item${idx}>
+
+GET /gmail/v1/users/me/threads/${tid}?${metaQuery}
+`
+                    ).join('
+') + `
+--${boundary}--`;
+
+                    let parsedBatchCount = 0;
+                    const missingInChunk = new Set(chunkIds);
+                    try {
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const parts = rawText.split(`--${respBoundary}`);
+                                for (const part of parts) {
+                                    const jsonStart = part.indexOf('{');
+                                    const jsonEnd = part.lastIndexOf('}');
+                                    if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                                        try {
+                                            const obj = JSON.parse(part.slice(jsonStart, jsonEnd + 1));
+                                            if (obj?.id && obj?.messages) {
+                                                const th = this.normalizeRawThreadObject(email, obj, 'metadata');
+                                                if (th) {
+                                                    results.push(th);
+                                                    missingInChunk.delete(obj.id);
+                                                    parsedBatchCount++;
+                                                }
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {}
+
+                    // Fallback for any items not returned by batch endpoint
+                    if (missingInChunk.size > 0) {
+                        const fallbackFetched = await batchRun([...missingInChunk], 16, (tid) =>
+                            this.fetchThreadSummary(email, tid, 'metadata', true).catch(() => null)
+                        );
+                        fallbackFetched.filter(Boolean).forEach(th => results.push(th));
+                    }
+                });
+
+                return results;
+            },
+
+            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false) {
+                const ck = `${email}::${threadId}`;
+                const cached = this.threadCache.get(ck);
+                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
+
+                const qParams = format === 'metadata'
+                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
+                    : '?format=full';
+                const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
+                const msgs = raw.messages || [];
+                if (!msgs.length) return null;
+
+                if (format === 'full') {
+                    await Promise.all(msgs.map(m => this.hydrateMessageMimeParts(email, m)));
+                }
+                return this.normalizeRawThreadObject(email, raw, format);
             },
 
             buildThreadListParams(email) {
@@ -4395,17 +4490,13 @@
 
                 let pageNum = 0;
                 let hadFetchError = false;
-                const chunkSize = isMobileView ? 15 : 25;
-                const concurrency = isMobileView ? 6 : 12;
 
                 while (this.loadReqId === reqId) {
                     pageNum++;
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
-                    // Fast initial page (35 items) so first screen paints almost instantaneously, then 100 per page
-                    const pageMax = pageNum === 1 ? 35 : 100;
-
+                    // Fetch up to 500 thread IDs per page so the entire mailbox is retrieved in minimal round-trips
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
                         for (let attempt = 0; attempt < 2; attempt++) {
                             try {
@@ -4415,7 +4506,7 @@
                                 }
                                 const listParams = this.buildThreadListParams(acc.email);
                                 const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
-                                const res = await this.gmailReq(acc.email, `/threads?maxResults=${pageMax}&${listParams}${tokParam}`);
+                                const res = await this.gmailReq(acc.email, `/threads?maxResults=500&${listParams}${tokParam}`);
                                 pageTokens[acc.email] = res.nextPageToken || null;
                                 const rawItems = res.threads || [];
                                 if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
@@ -4423,7 +4514,7 @@
                                 return { email: acc.email, items: rawItems };
                             } catch (_) {
                                 if (attempt === 0) {
-                                    await sleep(500);
+                                    await sleep(400);
                                     continue;
                                 }
                                 hadFetchError = true;
@@ -4435,33 +4526,41 @@
 
                     if (this.loadReqId !== reqId) return;
 
-                    const batchItems = [];
-                    pageResponses.forEach(pr => pr.items.forEach((it, idx) => batchItems.push({
-                        email: pr.email,
-                        id: it.id,
-                        forceFresh: pageNum === 1 && idx < 35
-                    })));
+                    // Hydrate all discovered threads per account in parallel via Gmail Batch Multipart API (80 per HTTP call)
+                    await Promise.all(pageResponses.map(async (pr) => {
+                        if (!pr.items.length || this.loadReqId !== reqId) return;
+                        const freshIds = pageNum === 1 ? pr.items.slice(0, 40).map(x => x.id) : [];
+                        const cachedOrRestIds = pageNum === 1 ? pr.items.slice(40).map(x => x.id) : pr.items.map(x => x.id);
 
-                    for (let offset = 0; offset < batchItems.length; offset += chunkSize) {
-                        if (this.loadReqId !== reqId) return;
-                        const slice = batchItems.slice(offset, offset + chunkSize);
-                        const fetched = await batchRun(slice, concurrency, (item) =>
-                            this.fetchThreadSummary(item.email, item.id, 'metadata', item.forceFresh).catch(() => null)
-                        );
-                        fetched.filter(Boolean).forEach(th => collectedMap.set(th.compositeKey, th));
-
-                        if (this.loadReqId === reqId && collectedMap.size > 0) {
-                            const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
-                            this.threads = mergedNow;
-                            this.viewMap.set(viewKey, mergedNow);
-                            if (pageNum === 1 && offset === 0) this.saveQuickSnapshot(viewKey, mergedNow);
-                            statusChip.textContent = `Loading (${mergedNow.length})…`;
-                            statusChip.classList.remove('hidden');
-                            pagFooterText.textContent = `Loaded ${mergedNow.length} conversations…`;
-                            pagFooter.classList.remove('hidden');
-                            this.renderThreadList();
+                        if (freshIds.length) {
+                            const freshThreads = await this.fetchThreadsBatchMetadata(pr.email, freshIds, true);
+                            freshThreads.forEach(th => collectedMap.set(th.compositeKey, th));
+                            if (this.loadReqId === reqId && collectedMap.size > 0) {
+                                const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                                this.threads = mergedNow;
+                                this.viewMap.set(viewKey, mergedNow);
+                                this.saveQuickSnapshot(viewKey, mergedNow);
+                                statusChip.textContent = `Loading (${mergedNow.length})…`;
+                                statusChip.classList.remove('hidden');
+                                this.renderThreadList();
+                            }
                         }
-                    }
+
+                        if (cachedOrRestIds.length && this.loadReqId === reqId) {
+                            const restThreads = await this.fetchThreadsBatchMetadata(pr.email, cachedOrRestIds, false);
+                            restThreads.forEach(th => collectedMap.set(th.compositeKey, th));
+                            if (this.loadReqId === reqId && collectedMap.size > 0) {
+                                const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                                this.threads = mergedNow;
+                                this.viewMap.set(viewKey, mergedNow);
+                                statusChip.textContent = `Loading (${mergedNow.length})…`;
+                                statusChip.classList.remove('hidden');
+                                pagFooterText.textContent = `Loaded ${mergedNow.length} conversations…`;
+                                pagFooter.classList.remove('hidden');
+                                this.renderThreadList();
+                            }
+                        }
+                    }));
 
                     const anyMore = targetAccs.some(a => pageTokens[a.email] !== null);
                     if (!anyMore) break;
@@ -4558,7 +4657,12 @@
                     });
                     window.addEventListener('focus', () => {
                         this.stopTitleFlash();
-                        if (this.accounts.length) this.backgroundDeltaCheck();
+                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                    });
+                    window.addEventListener('blur', () => {
+                        if (this.accounts.length) {
+                            setTimeout(() => this.backgroundDeltaCheck(true), 2500);
+                        }
                     });
                     window.addEventListener('online', () => {
                         if (this.accounts.length) this.backgroundDeltaCheck(true);
@@ -4570,6 +4674,7 @@
                 const icon = document.getElementById('syncSpinnerIcon');
                 icon.classList.add('animate-spin');
                 try {
+                    await this.backgroundDeltaCheck(true);
                     await this.loadCurrentMailbox(true);
                     const otherAccs = this.accounts.filter(a => !this.getTargetAccounts().some(t => t.email === a.email));
                     await Promise.all(otherAccs.map(a => this.refreshAccurateUnreadCount(a.email)));
@@ -4589,45 +4694,56 @@
                     try {
                         const prof = await this.gmailReq(acc.email, '/profile');
                         const historyChanged = !this.lastHistoryId[acc.email] || this.lastHistoryId[acc.email] !== prof.historyId;
-                        if (!force && !historyChanged) continue;
                         this.lastHistoryId[acc.email] = prof.historyId;
 
-                        const list = await this.gmailReq(acc.email, '/threads?labelIds=INBOX&maxResults=25');
+                        // Always inspect top 20 inbox threads so new mail / replies are never missed even if profile historyId lags
+                        const listMax = (force || historyChanged) ? 30 : 15;
+                        const list = await this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${listMax}`);
                         const items = list.threads || [];
                         const hadBaseline = Boolean(this.knownIds[acc.email]);
                         if (!this.knownIds[acc.email]) {
                             this.knownIds[acc.email] = new Set();
                         }
 
-                        const updatedThreads = [];
-                        await batchRun(items, 6, async (it) => {
+                        const idsToInspect = [];
+                        const prevMap = new Map();
+                        const newIdSet = new Set();
+
+                        for (const it of items) {
                             const ck = `${acc.email}::${it.id}`;
                             const prev = this.threadCache.get(ck);
                             const isBrandNewId = hadBaseline && !this.knownIds[acc.email].has(it.id);
                             this.knownIds[acc.email].add(it.id);
+                            if (isBrandNewId) newIdSet.add(it.id);
+                            if (prev) prevMap.set(it.id, prev);
 
-                            // Re-fetch metadata when thread is new, not cached yet, or its historyId changed (e.g. a new reply arrived!)
-                            if (isBrandNewId || !prev || (it.historyId && prev.historyId && it.historyId !== prev.historyId) || force) {
-                                const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata', true).catch(() => null);
-                                if (summary) {
-                                    const prevLastMsgId = prev?.messages?.[prev.messages.length - 1]?.id || '';
-                                    const currLastMsgId = summary.messages?.[summary.messages.length - 1]?.id || '';
-                                    const gotNewerReply = prev && (
-                                        summary.lastDate > prev.lastDate ||
-                                        summary.messages.length > prev.messages.length ||
-                                        (currLastMsgId && prevLastMsgId && currLastMsgId !== prevLastMsgId)
-                                    );
-                                    const arrivedRecently = (Date.now() - Number(summary.lastDate || 0)) < 3 * 60 * 1000;
-                                    const stateChanged = !prev || isBrandNewId || gotNewerReply || summary.unread !== prev.unread || summary.starred !== prev.starred;
-                                    if (stateChanged) {
-                                        updatedThreads.push({
-                                            summary,
-                                            isNewOrReply: isBrandNewId || gotNewerReply || (!prev && arrivedRecently)
-                                        });
-                                    }
-                                }
+                            if (isBrandNewId || !prev || (it.historyId && prev.historyId && it.historyId !== prev.historyId) || force || historyChanged) {
+                                idsToInspect.push(it.id);
                             }
-                        });
+                        }
+
+                        const fetchedSummaries = await this.fetchThreadsBatchMetadata(acc.email, idsToInspect, true);
+                        const updatedThreads = [];
+
+                        for (const summary of fetchedSummaries) {
+                            const prev = prevMap.get(summary.id);
+                            const isBrandNewId = newIdSet.has(summary.id);
+                            const prevLastMsgId = prev?.messages?.[prev.messages.length - 1]?.id || '';
+                            const currLastMsgId = summary.messages?.[summary.messages.length - 1]?.id || '';
+                            const gotNewerReply = prev && (
+                                summary.lastDate > prev.lastDate ||
+                                summary.messages.length > prev.messages.length ||
+                                (currLastMsgId && prevLastMsgId && currLastMsgId !== prevLastMsgId)
+                            );
+                            const arrivedRecently = (Date.now() - Number(summary.lastDate || 0)) < 5 * 60 * 1000;
+                            const stateChanged = !prev || isBrandNewId || gotNewerReply || summary.unread !== prev.unread || summary.starred !== prev.starred;
+                            if (stateChanged) {
+                                updatedThreads.push({
+                                    summary,
+                                    isNewOrReply: isBrandNewId || gotNewerReply || (!prev && arrivedRecently)
+                                });
+                            }
+                        }
 
                         for (const { summary, isNewOrReply } of updatedThreads) {
                             anyInboxChanged = true;
@@ -4667,6 +4783,7 @@
                                     filtered.unshift(summary);
                                 }
                                 this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
+                                this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
                             }
 
                             if (this.activeKey === summary.compositeKey && isNewOrReply) {
@@ -4698,16 +4815,38 @@
                 this.updateDocTitle();
             },
 
-            getAppIconDataUri() {
-                const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#059669"/><path d="M24 42l40 28 40-28v44c0 6-4 10-10 10H34c-6 0-10-4-10-10V42zm40 18L24 34c2-4 6-6 10-6h60c4 0 8 2 10 6L64 60z" fill="#ffffff"/></svg>`;
-                return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            getAppIconPngUri() {
+                if (this._cachedPngIcon) return this._cachedPngIcon;
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = 96;
+                    c.height = 96;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#059669';
+                    ctx.beginPath();
+                    ctx.roundRect(0, 0, 96, 96, 22);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(18, 28, 60, 40);
+                    ctx.strokeStyle = '#059669';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(18, 30);
+                    ctx.lineTo(48, 52);
+                    ctx.lineTo(78, 30);
+                    ctx.stroke();
+                    this._cachedPngIcon = c.toDataURL('image/png');
+                    return this._cachedPngIcon;
+                } catch (_) {
+                    return '';
+                }
             },
 
             async initStrongNotificationSystem() {
-                // 1. Inject dynamic Web App Manifest for Android/iOS Home Screen & Strong Push Support
+                // 1. Inject dynamic Web App Manifest with real PNG icon for Desktop & Mobile PWA OS Alerts
                 try {
                     if (!document.querySelector('link[rel="manifest"]')) {
-                        const iconUri = this.getAppIconDataUri();
+                        const pngIcon = this.getAppIconPngUri();
                         const manifest = {
                             name: 'PureMail Workspace',
                             short_name: 'PureMail',
@@ -4715,7 +4854,7 @@
                             display: 'standalone',
                             background_color: '#0f172a',
                             theme_color: '#059669',
-                            icons: [{ src: iconUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+                            icons: pngIcon ? [{ src: pngIcon, sizes: '96x96', type: 'image/png', purpose: 'any maskable' }] : []
                         };
                         const mLink = document.createElement('link');
                         mLink.rel = 'manifest';
@@ -4724,55 +4863,42 @@
                     }
                 } catch (_) {}
 
-                // 2. Register Service Worker (required by Android Chrome / Mobile browsers for OS notifications)
+                // 2. Check for any existing same-origin Service Worker registration (avoid invalid blob: SW URLs)
                 if ('serviceWorker' in navigator) {
                     try {
-                        const swCode = `
-                            self.addEventListener('install', (e) => self.skipWaiting());
-                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                            self.addEventListener('notificationclick', (e) => {
-                                e.notification.close();
-                                const ck = e.notification.data?.compositeKey || '';
-                                e.waitUntil(
-                                    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-                                        for (const client of clients) {
-                                            if ('focus' in client) {
-                                                client.focus();
-                                                if (ck) client.postMessage({ type: 'OPEN_THREAD', compositeKey: ck });
-                                                return;
-                                            }
-                                        }
-                                        if (self.clients.openWindow) return self.clients.openWindow('./');
-                                    })
-                                );
-                            });
-                        `;
-                        const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
-                        this.swReg = await navigator.serviceWorker.register(swUrl).catch(() => null);
-                        if (!this.swReg) {
-                            this.swReg = await navigator.serviceWorker.getRegistration().catch(() => null);
-                        }
-                        navigator.serviceWorker.addEventListener('message', (ev) => {
-                            if (ev.data?.type === 'OPEN_THREAD' && ev.data.compositeKey) {
-                                this.openThread(ev.data.compositeKey);
-                            }
-                        });
+                        this.swReg = await navigator.serviceWorker.getRegistration().catch(() => null);
                     } catch (_) {}
                 }
 
-                // 3. Auto-request OS Notification permission on first user interaction if still 'default'
-                if ('Notification' in window && Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
-                    const askOnce = async () => {
-                        window.removeEventListener('pointerdown', askOnce);
-                        if (Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
-                            try {
-                                const p = await Notification.requestPermission();
-                                this.syncNotificationButtonsUI();
-                                if (p === 'granted') this.showTopBanner && document.getElementById('topAlertBanner')?.classList.add('hidden');
-                            } catch (_) {}
+                // 3. Auto-request OS Notification permission on user click/tap AND show clear top banner if still 'default'
+                if ('Notification' in window && this.prefs.desktopAlerts !== false) {
+                    if (Notification.permission === 'default') {
+                        const requestPermHandler = async () => {
+                            if (Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
+                                try {
+                                    const p = await Notification.requestPermission();
+                                    this.syncNotificationButtonsUI();
+                                    if (p === 'granted') {
+                                        document.getElementById('topAlertBanner')?.classList.add('hidden');
+                                        window.removeEventListener('click', requestPermHandler);
+                                    }
+                                } catch (_) {}
+                            }
+                        };
+                        window.addEventListener('click', requestPermHandler);
+                        if (this.accounts.length > 0) {
+                            this.showTopBanner(
+                                'Enable Desktop & Mobile OS Popups so PureMail alerts you even when working in another app.',
+                                'Allow Popups',
+                                async () => {
+                                    await this.setDesktopAlertsEnabled(true);
+                                    if (Notification.permission === 'granted') {
+                                        document.getElementById('topAlertBanner')?.classList.add('hidden');
+                                    }
+                                }
+                            );
                         }
-                    };
-                    window.addEventListener('pointerdown', askOnce, { once: true, passive: true });
+                    }
                 }
 
                 this.syncNotificationButtonsUI();
@@ -4784,7 +4910,7 @@
                 const alertTitle = `🔔 ${sender}: ${subject}`;
                 document.title = alertTitle;
                 this.titleFlashTimer = setInterval(() => {
-                    if (document.visibilityState === 'visible') {
+                    if (document.visibilityState === 'visible' && document.hasFocus()) {
                         this.stopTitleFlash();
                         return;
                     }
@@ -4794,7 +4920,7 @@
                     } else {
                         this.updateDocTitle();
                     }
-                }, 1400);
+                }, 1300);
             },
 
             stopTitleFlash() {
@@ -4805,50 +4931,57 @@
                 }
             },
 
-            async fireNativeOSNotification(title, body, compositeKey = '', tag = 'puremail-new') {
+            async fireNativeOSNotification(title, body, compositeKey = '', tag = '') {
                 if (this.prefs.desktopAlerts === false || !('Notification' in window)) return false;
+
+                if (Notification.permission === 'default') {
+                    try {
+                        await Notification.requestPermission();
+                        this.syncNotificationButtonsUI();
+                    } catch (_) {}
+                }
                 if (Notification.permission !== 'granted') return false;
 
-                const iconUri = this.getAppIconDataUri();
-                const opts = {
-                    body,
-                    icon: iconUri,
-                    badge: iconUri,
-                    tag,
-                    renotify: true,
-                    requireInteraction: true,
-                    vibrate: [250, 100, 250, 100, 350],
-                    silent: false,
-                    data: { compositeKey }
-                };
+                const pngIcon = this.getAppIconPngUri();
+                const uniqueTag = tag || `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-                // Prefer ServiceWorkerRegistration.showNotification() — works on BOTH Desktop AND Mobile (Android/iOS PWA)!
+                // 1. Primary Desktop OS Notification (works across Windows, macOS, Linux even when working in another app/window)
                 try {
-                    const reg = this.swReg || await navigator.serviceWorker?.getRegistration?.() || await navigator.serviceWorker?.ready;
+                    const notifOpts = {
+                        body,
+                        tag: uniqueTag,
+                        renotify: true,
+                        silent: false
+                    };
+                    if (pngIcon) notifOpts.icon = pngIcon;
+
+                    const n = new Notification(title, notifOpts);
+                    n.onclick = () => {
+                        try { window.focus(); } catch (_) {}
+                        if (compositeKey) this.openThread(compositeKey);
+                        try { n.close(); } catch (_) {}
+                    };
+                    return true;
+                } catch (_) {}
+
+                // 2. Mobile / PWA ServiceWorkerRegistration fallback (for Android Chrome where new Notification() throws)
+                try {
+                    const reg = this.swReg || await navigator.serviceWorker?.getRegistration?.();
                     if (reg && typeof reg.showNotification === 'function') {
-                        await reg.showNotification(title, opts);
+                        await reg.showNotification(title, {
+                            body,
+                            icon: pngIcon || undefined,
+                            badge: pngIcon || undefined,
+                            tag: uniqueTag,
+                            renotify: true,
+                            vibrate: [250, 100, 250, 100, 350],
+                            data: { compositeKey }
+                        });
                         return true;
                     }
                 } catch (_) {}
 
-                // Fallback standard desktop Notification constructor
-                try {
-                    const n = new Notification(title, {
-                        body,
-                        icon: iconUri,
-                        tag,
-                        renotify: true,
-                        requireInteraction: true
-                    });
-                    n.onclick = () => {
-                        window.focus();
-                        if (compositeKey) this.openThread(compositeKey);
-                        n.close();
-                    };
-                    return true;
-                } catch (_) {
-                    return false;
-                }
+                return false;
             },
 
             async notifyNewMessages(arr) {
@@ -4931,35 +5064,35 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (chip) chip.textContent = this.accountScope === 'ALL' ? `All Accounts (${this.accounts.length})` : this.accountScope;
 
                 document.getElementById('headerAvatarStack').innerHTML = this.accounts.slice(0, 4).map((a, i) =>
-                    renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6', 'rounded-full ring-2 ring-white dark:ring-slate-900')
+                    renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-5 h-5 text-[10px]', 'rounded-full ring-1 ring-white dark:ring-slate-900')
                 ).join('');
 
                 document.getElementById('railUnifiedBtn').className = this.accountScope === 'ALL'
-                    ? 'w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm'
-                    : 'w-8 h-8 rounded-xl bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
+                    ? 'w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm'
+                    : 'w-6 h-6 rounded-lg bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
 
                 document.getElementById('accountRailAvatars').innerHTML = this.accounts.map((a, i) => `
-                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative ${this.accountScope === a.email ? 'ring-2 ring-brand-600 rounded-xl scale-105' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
-                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-8 h-8', 'rounded-xl')}
-                        ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white text-[8.5px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
+                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative ${this.accountScope === a.email ? 'ring-2 ring-brand-600 rounded-lg scale-105' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
+                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-lg')}
+                        ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-0.5 min-w-[13px] h-3 rounded-full bg-rose-600 text-white text-[8px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
                     </button>
                 `).join('');
 
                 const mobUniBtn = document.getElementById('mobileUnifiedBtn');
                 if (mobUniBtn) {
                     mobUniBtn.className = this.accountScope === 'ALL'
-                        ? 'px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-brand-600 text-white'
-                        : 'px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800';
+                        ? 'px-2 py-0.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-brand-600 text-white'
+                        : 'px-2 py-0.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800';
                 }
                 const mobChips = document.getElementById('mobileAccountChips');
                 if (mobChips) {
                     mobChips.innerHTML = this.accounts.map((a, i) => {
                         const active = this.accountScope === a.email;
                         return `
-                            <button onclick="app.selectAccountScope('${esc(a.email)}')" class="px-2 py-0.5 rounded-lg text-[11px] flex items-center gap-1.5 shrink-0 border ${active ? 'bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
-                                ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-4 h-4', 'rounded-full')}
-                                <span class="max-w-[110px] truncate">${esc(a.email.split('@')[0])}</span>
-                                ${a.unread > 0 ? `<span class="px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold">${a.unread}</span>` : ''}
+                            <button onclick="app.selectAccountScope('${esc(a.email)}')" class="px-1.5 py-0.5 rounded-lg text-[11px] flex items-center gap-1 shrink-0 border ${active ? 'bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+                                ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-3.5 h-3.5 text-[9px]', 'rounded-full')}
+                                <span class="max-w-[100px] truncate">${esc(a.email.split('@')[0])}</span>
+                                ${a.unread > 0 ? `<span class="px-1 rounded-full bg-rose-600 text-white text-[8.5px] font-bold">${a.unread}</span>` : ''}
                             </button>
                         `;
                     }).join('');
@@ -4968,7 +5101,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 document.getElementById('accountPopoverList').innerHTML = this.accounts.map((a, i) => `
                     <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${this.accountScope === a.email ? 'border-brand-500' : 'border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2">
                         <button onclick="app.selectAccountScope('${esc(a.email)}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
-                            ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-7 h-7', 'rounded-lg')}
+                            ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-lg')}
                             <div class="min-w-0">
                                 <div class="font-semibold truncate">${esc(a.displayName)}</div>
                                 <div class="text-[10px] text-slate-400 truncate">${esc(a.email)}</div>
@@ -5275,7 +5408,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     </button>
                                 </div>
                                 <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0 mt-0.5">
-                                    ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
+                                    ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-full')}
                                 </span>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
@@ -5569,8 +5702,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }).join('');
 
                 card.innerHTML = `
-                    <div class="flex items-start gap-3">
-                        ${renderAvatar(info.photoURL, info.name, info.email, PALETTE[info.email.charCodeAt(0) % PALETTE.length], 'w-11 h-11', 'rounded-full')}
+                    <div class="flex items-start gap-2.5">
+                        ${renderAvatar(info.photoURL, info.name, info.email, PALETTE[info.email.charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="font-bold text-sm text-slate-900 dark:text-white break-words">${esc(info.name)}</span>
@@ -5849,7 +5982,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
                                     <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="shrink-0 mt-0.5">
-                                        ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-9 h-9', 'rounded-full')}
+                                        ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-7 h-7 text-[11px]', 'rounded-full')}
                                     </span>
                                     <div class="min-w-0 flex-1 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
