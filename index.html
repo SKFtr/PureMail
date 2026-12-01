@@ -34,7 +34,6 @@
         .email-row .quick-actions { opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
         @media (min-width: 1024px) {
             .email-row:hover .quick-actions { opacity: 1; pointer-events: auto; }
-            .email-row:hover .row-time { opacity: 0; }
         }
         .gmail-html-body { max-width: 100%; overflow-x: auto; word-break: break-word; }
         .gmail-html-body img {
@@ -45,8 +44,80 @@
             transition: box-shadow 0.15s ease;
         }
         #composeEditor a, #inlineReplyEditor a, #sigEditor a, .gmail-html-body a { color: #4f46e5; text-decoration: underline; }
-        .dark #composeEditor a, .dark #inlineReplyEditor a, .dark #sigEditor a, .dark .gmail-html-body a { color: #818cf8; }
-        .pm-selected-img { outline: 2px solid #4f46e5 !important; outline-offset: 2px; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25); }
+        .dark #composeEditor a, .dark #inlineReplyEditor a, .dark #sigEditor a, .dark .gmail-html-body a { color: #34d399 !important; text-decoration: underline; }
+        .pm-selected-img { outline: 2px solid #10b981 !important; outline-offset: 2px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); }
+
+        /* Dark Mode High-Contrast Green & White Palette Overrides */
+        html.dark .text-brand-600,
+        html.dark .text-brand-500,
+        html.dark .text-brand-700,
+        html.dark .text-indigo-600,
+        html.dark .text-indigo-700,
+        html.dark .text-purple-600,
+        html.dark .text-purple-700,
+        html.dark .dark\:text-brand-300,
+        html.dark .dark\:text-brand-400,
+        html.dark .dark\:text-indigo-300,
+        html.dark .dark\:text-purple-300 {
+            color: #6ee7b7 !important;
+        }
+        html.dark .hover\:text-brand-600:hover,
+        html.dark .hover\:text-brand-700:hover,
+        html.dark .dark\:hover\:text-brand-300:hover,
+        html.dark .dark\:hover\:text-brand-400:hover {
+            color: #ffffff !important;
+        }
+        html.dark .bg-brand-600,
+        html.dark .bg-indigo-600,
+        html.dark .bg-purple-600 {
+            background-color: #059669 !important;
+            color: #ffffff !important;
+        }
+        html.dark .hover\:bg-brand-700:hover,
+        html.dark .bg-brand-700,
+        html.dark .hover\:bg-brand-800:hover {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+        }
+        html.dark .bg-brand-500,
+        html.dark .bg-indigo-500,
+        html.dark .bg-purple-500 {
+            background-color: #10b981 !important;
+            color: #ffffff !important;
+        }
+        html.dark .dark\:bg-brand-500\/15,
+        html.dark .dark\:bg-brand-500\/20,
+        html.dark .dark\:bg-indigo-500\/15,
+        html.dark .dark\:bg-purple-500\/15,
+        html.dark .bg-brand-50\/90 {
+            background-color: rgba(16, 185, 129, 0.22) !important;
+            color: #ffffff !important;
+        }
+        html.dark .dark\:bg-indigo-950\/20,
+        html.dark .dark\:bg-indigo-950\/40 {
+            background-color: rgba(6, 78, 59, 0.35) !important;
+        }
+        html.dark .border-brand-500,
+        html.dark .border-l-brand-600,
+        html.dark .focus\:border-brand-500:focus,
+        html.dark .hover\:border-brand-500:hover,
+        html.dark .dark\:border-brand-500\/30,
+        html.dark .dark\:border-brand-500\/40,
+        html.dark .dark\:border-indigo-500\/30,
+        html.dark .dark\:border-indigo-800\/50,
+        html.dark .dark\:border-indigo-800\/60,
+        html.dark .dark\:border-purple-500\/30 {
+            border-color: rgba(52, 211, 153, 0.55) !important;
+        }
+        html.dark .ring-brand-500,
+        html.dark .ring-brand-600,
+        html.dark .dark\:ring-brand-500 {
+            --tw-ring-color: #10b981 !important;
+        }
+        html.dark .shadow-brand-600\/20,
+        html.dark .shadow-brand-600\/30 {
+            --tw-shadow-color: rgba(16, 185, 129, 0.25) !important;
+        }
         .pane-smooth { transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease; }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
@@ -162,7 +233,7 @@
                     </button>
                 </form>
 
-                <div id="advSearchPopover" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[520px] max-w-[94vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
+                <div id="advSearchPopover" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter' && document.getElementById('acDropdown')?.classList.contains('hidden') && ['INPUT','SELECT'].includes(event.target.tagName)){event.preventDefault();app.applyAdvSearch();}" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[520px] max-w-[94vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
                     <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
                         <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Gmail Advanced Search</span>
                         <button type="button" onclick="app.resetAdvSearch()" class="text-[11px] text-slate-400 hover:text-rose-500">Reset</button>
@@ -252,13 +323,26 @@
                                 <option value="0">Paused</option>
                             </select>
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-slate-600 dark:text-slate-300">Sound Chime</span>
-                            <button onclick="app.toggleSoundPref()" id="soundToggleBtn" class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 font-semibold">On</button>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-600 dark:text-slate-300">Notifications</span>
+                            <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
+                                <button type="button" id="notifEnableBtn" onclick="app.setNotificationsEnabled(true)" class="px-2 py-0.5 rounded-md font-semibold bg-emerald-600 text-white">Enable</button>
+                                <button type="button" id="notifDisableBtn" onclick="app.setNotificationsEnabled(false)" class="px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400">Disable</button>
+                            </div>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-slate-600 dark:text-slate-300">Sound Chime</span>
+                            <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
+                                <button type="button" id="soundEnableBtn" onclick="app.setSoundEnabled(true)" class="px-2 py-0.5 rounded-md font-semibold bg-emerald-600 text-white">Enable</button>
+                                <button type="button" id="soundDisableBtn" onclick="app.setSoundEnabled(false)" class="px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400">Disable</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-slate-600 dark:text-slate-300">Desktop Alerts</span>
-                            <button onclick="app.requestDesktopPermission()" id="desktopPermBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Enable</button>
+                            <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
+                                <button type="button" id="desktopEnableBtn" onclick="app.setDesktopAlertsEnabled(true)" class="px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400">Enable</button>
+                                <button type="button" id="desktopDisableBtn" onclick="app.setDesktopAlertsEnabled(false)" class="px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white">Disable</button>
+                            </div>
                         </div>
                         <button onclick="app.testNotification()" class="w-full py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold">Test Alert &amp; Chime</button>
                     </div>
@@ -318,9 +402,6 @@
                 </button>
                 <div class="w-6 h-px bg-slate-300 dark:bg-slate-800"></div>
                 <div id="accountRailAvatars" class="flex flex-col items-center gap-2.5 overflow-y-auto"></div>
-                <button onclick="app.signInAccount()" class="mt-auto w-9 h-9 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-brand-500 text-slate-500 hover:text-brand-600 flex items-center justify-center" title="Add another Gmail account">
-                    <i class="ph-bold ph-plus text-sm"></i>
-                </button>
             </div>
 
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
@@ -929,11 +1010,12 @@
         </div>
     </div>
 
-    <!-- NEW CUSTOM FOLDER MODAL -->
+    <!-- CREATE / EDIT CUSTOM FOLDER MODAL -->
     <div id="newFolderModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('newFolderModal')">
         <form onsubmit="app.createCustomFolderSubmit(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
+            <input id="nfEditId" type="hidden" value="">
             <div class="flex items-center justify-between">
-                <h3 class="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2"><i class="ph-bold ph-folder-plus text-brand-600"></i> Create Custom Folder</h3>
+                <h3 id="nfModalTitle" class="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2"><i class="ph-bold ph-folder-plus text-brand-600"></i> Create Custom Folder</h3>
                 <button type="button" onclick="app.closeModal('newFolderModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
             </div>
             <div>
@@ -946,9 +1028,27 @@
             </div>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="app.closeModal('newFolderModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">Cancel</button>
-                <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Create Folder</button>
+                <button id="nfSubmitBtn" type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Create Folder</button>
             </div>
         </form>
+    </div>
+
+    <!-- CUSTOM FOLDER ACCOUNT LINK MODAL -->
+    <div id="folderAccountsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('folderAccountsModal')">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="faModalTitle" class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2"><i class="ph-bold ph-user-circle-plus text-brand-600"></i> Folder Accounts</h3>
+                <button type="button" onclick="app.closeModal('folderAccountsModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
+            </div>
+            <p class="text-[11px] text-slate-400">Sync this custom folder label with your connected Gmail accounts or add a new account:</p>
+            <div id="faAccountsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <button type="button" onclick="app.closeModal('folderAccountsModal');app.signInAccount()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1.5">
+                    <i class="ph-bold ph-user-plus"></i><span>+ Add Gmail Account</span>
+                </button>
+                <button type="button" onclick="app.closeModal('folderAccountsModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold">Done</button>
+            </div>
+        </div>
     </div>
 
     <!-- SIGNATURE & SNIPPETS STUDIO MODAL -->
@@ -1165,6 +1265,20 @@
             d.textContent = s ?? '';
             return d.innerHTML;
         };
+
+        const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        function formatInboxDateTime(ms) {
+            const d = new Date(Number(ms) || Date.now());
+            let hrs = d.getHours();
+            const ampm = hrs >= 12 ? 'PM' : 'AM';
+            hrs = hrs % 12;
+            if (hrs === 0) hrs = 12;
+            const mins = String(d.getMinutes()).padStart(2, '0');
+            const day = d.getDate();
+            const mon = MONTHS_SHORT[d.getMonth()];
+            const year = d.getFullYear();
+            return `${hrs}.${mins} ${ampm}, ${day} ${mon}, ${year}`;
+        }
 
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -1596,7 +1710,7 @@
             slots: {},
             accounts: [],
             savedProfiles: [],
-            accountScope: 'ALL',
+            accountScope: '',
             currentFolder: 'inbox',
             currentCategory: 'ALL',
             quickTab: 'all',
@@ -1627,7 +1741,7 @@
             composeReplyMeta: {},
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
-            prefs: { intervalSec: 60, sound: true, listPaneWidth: 390, sidebarMinimized: false },
+            prefs: { intervalSec: 60, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
             syncTimer: null,
             idbSaveTimer: null,
 
@@ -1651,6 +1765,7 @@
             imgUrlTargetEditor: 'composeEditor',
 
             meta: {
+                folderOrder: SYSTEM_FOLDERS.map(f => f.id),
                 customFolders: [
                     { id: 'cf_clients', name: 'Clients', color: 'indigo', gmailLabelIds: {} },
                     { id: 'cf_finance', name: 'Invoices & Finance', color: 'emerald', gmailLabelIds: {} },
@@ -1754,10 +1869,18 @@
                     if (p) this.prefs = { ...this.prefs, ...JSON.parse(p) };
                 } catch (_) {}
                 if (!this.prefs.listPaneWidth || isNaN(this.prefs.listPaneWidth)) this.prefs.listPaneWidth = 390;
+                if (this.accounts.length > 0) {
+                    const preferredSingle = this.prefs.lastSingleAccount && this.prefs.lastSingleAccount !== 'ALL'
+                        ? this.accounts.find(a => a.email === this.prefs.lastSingleAccount)?.email
+                        : '';
+                    this.accountScope = preferredSingle || this.accounts[0].email;
+                } else {
+                    this.accountScope = '';
+                }
                 document.getElementById('firebaseJsonIn').value = JSON.stringify(this.fbConfig, null, 2);
                 document.getElementById('oauthClientIdIn').value = this.oauthClientId;
                 document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
-                document.getElementById('soundToggleBtn').textContent = this.prefs.sound ? 'On' : 'Muted';
+                this.syncNotificationButtonsUI();
             },
 
             savePrefs() {
@@ -2424,6 +2547,7 @@
                 const { inputEl, items } = this.acState;
                 const item = items[idx];
                 if (!inputEl || !item) return;
+                this._suppressOutsideCloseUntil = Date.now() + 500;
                 const { prefix, suffix } = this.getActiveTokenInfo(inputEl);
                 inputEl.value = `${prefix}${forcedOp}${item.email} ${suffix.trimStart()}`.trim();
                 document.getElementById('acDropdown')?.classList.add('hidden');
@@ -2438,6 +2562,7 @@
                 const item = items[idx];
                 const dd = document.getElementById('acDropdown');
                 if (!inputEl || !item) return;
+                this._suppressOutsideCloseUntil = Date.now() + 500;
 
                 if (item.kind === 'save_new') {
                     dd.classList.add('hidden');
@@ -3092,6 +3217,9 @@
                     else this.savedProfiles.push({ email, displayName: accObj.displayName, photoURL: accObj.photoURL });
 
                     this.slots['puremail_slot_' + email.replace(/[^a-z0-9]/gi, '_')] = slot;
+                    this.accountScope = email;
+                    this.prefs.lastSingleAccount = email;
+                    this.savePrefs();
                     this.completedViews.clear();
                     this.saveAccounts();
                     document.getElementById('topAlertBanner').classList.add('hidden');
@@ -3142,7 +3270,11 @@
                 this.viewMap.clear();
                 this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
                 if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
-                if (this.accountScope === email) this.accountScope = 'ALL';
+                if (this.accountScope === email) {
+                    this.accountScope = this.accounts[0]?.email || '';
+                    this.prefs.lastSingleAccount = this.accountScope;
+                    this.savePrefs();
+                }
                 this.saveAccounts();
                 this.updateShellVisibility();
             },
@@ -3309,9 +3441,87 @@
             },
 
             openNewFolderModal() {
+                this.closeAllPopovers();
+                document.getElementById('nfEditId').value = '';
                 document.getElementById('nfName').value = '';
+                document.getElementById('nfModalTitle').innerHTML = `<i class="ph-bold ph-folder-plus text-brand-600"></i> Create Custom Folder`;
+                document.getElementById('nfSubmitBtn').textContent = 'Create Folder';
+                this.nfSelectedColor = 'indigo';
+                this.renderColorPicker();
                 this.openModal('newFolderModal');
                 setTimeout(() => document.getElementById('nfName').focus(), 50);
+            },
+
+            openEditFolderModal(folderId) {
+                this.closeAllPopovers();
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                if (!f) return;
+                document.getElementById('nfEditId').value = f.id;
+                document.getElementById('nfName').value = f.name;
+                document.getElementById('nfModalTitle').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-600"></i> Edit Custom Folder`;
+                document.getElementById('nfSubmitBtn').textContent = 'Save Changes';
+                this.nfSelectedColor = f.color || 'indigo';
+                this.renderColorPicker();
+                this.openModal('newFolderModal');
+                setTimeout(() => document.getElementById('nfName').focus(), 50);
+            },
+
+            setCustomFolderColor(folderId, colorId) {
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                if (!f) return;
+                f.color = colorId;
+                this.saveMeta();
+                this.closeAllPopovers();
+                this.renderAll();
+                this.toast(`Updated "${f.name}" color`);
+            },
+
+            openFolderAccountsModal(folderId) {
+                this.closeAllPopovers();
+                this._activeFolderAccountsId = folderId;
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                if (!f) return;
+                document.getElementById('faModalTitle').innerHTML = `<i class="ph-bold ph-user-circle-plus text-brand-600"></i> Accounts for "${esc(f.name)}"`;
+                this.renderFolderAccountsList();
+                this.openModal('folderAccountsModal');
+            },
+
+            renderFolderAccountsList() {
+                const f = this.meta.customFolders.find(x => x.id === this._activeFolderAccountsId);
+                const listEl = document.getElementById('faAccountsList');
+                if (!f || !listEl) return;
+                f.gmailLabelIds = f.gmailLabelIds || {};
+                if (!this.accounts.length) {
+                    listEl.innerHTML = `<div class="text-slate-400 py-4 text-center">No accounts connected yet.</div>`;
+                    return;
+                }
+                listEl.innerHTML = this.accounts.map((acc, idx) => {
+                    const linked = Boolean(f.gmailLabelIds[acc.email]);
+                    return `
+                        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${renderAvatar(acc.photoURL, acc.displayName, acc.email, PALETTE[idx % PALETTE.length], 'w-7 h-7', 'rounded-full')}
+                                <div class="min-w-0">
+                                    <div class="font-semibold truncate">${esc(acc.displayName)}</div>
+                                    <div class="text-[10px] text-slate-400 truncate">${esc(acc.email)}</div>
+                                </div>
+                            </div>
+                            ${linked
+                                ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] shrink-0">✓ Linked</span>`
+                                : `<button type="button" onclick="app.linkAccountToCustomFolder('${esc(f.id)}','${esc(acc.email)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] shrink-0">+ Add Account</button>`}
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            async linkAccountToCustomFolder(folderId, email) {
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                if (!f) return;
+                const gid = await this.ensureGmailLabelForFolder(f, email);
+                this.saveMeta();
+                this.renderFolderAccountsList();
+                this.renderSidebar();
+                this.toast(gid ? `Linked "${f.name}" to ${email}` : `Saved "${f.name}" for ${email}`);
             },
 
             renderColorPicker() {
@@ -3329,8 +3539,37 @@
 
             async createCustomFolderSubmit(e) {
                 e.preventDefault();
+                const editId = document.getElementById('nfEditId').value;
                 const name = document.getElementById('nfName').value.trim();
                 if (!name) return;
+
+                if (editId) {
+                    const existing = this.meta.customFolders.find(f => f.id === editId);
+                    if (!existing) return;
+                    if (this.meta.customFolders.some(f => f.id !== editId && f.name.toLowerCase() === name.toLowerCase())) {
+                        this.toast('Another folder already uses this name');
+                        return;
+                    }
+                    const oldName = existing.name;
+                    existing.name = name;
+                    existing.color = this.nfSelectedColor;
+                    this.closeModal('newFolderModal');
+                    if (oldName !== name && existing.gmailLabelIds) {
+                        for (const [accEmail, lblId] of Object.entries(existing.gmailLabelIds)) {
+                            if (lblId) {
+                                await this.gmailReq(accEmail, `/labels/${lblId}`, {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({ name })
+                                }).catch(() => {});
+                            }
+                        }
+                    }
+                    this.saveMeta();
+                    this.renderAll();
+                    this.toast(`Updated folder "${name}"`);
+                    return;
+                }
+
                 if (this.meta.customFolders.some(f => f.name.toLowerCase() === name.toLowerCase())) {
                     this.toast('Folder already exists');
                     return;
@@ -3342,6 +3581,26 @@
                 this.saveMeta();
                 this.renderAll();
                 this.toast(`Created folder "${name}"`);
+            },
+
+            getOrderedSystemFolders() {
+                const defaultIds = SYSTEM_FOLDERS.map(f => f.id);
+                const savedOrder = Array.isArray(this.meta.folderOrder) ? this.meta.folderOrder : [];
+                const validSaved = savedOrder.filter(id => defaultIds.includes(id));
+                const missing = defaultIds.filter(id => !validSaved.includes(id));
+                const fullOrder = [...validSaved, ...missing];
+                return fullOrder.map(id => SYSTEM_FOLDERS.find(f => f.id === id)).filter(Boolean);
+            },
+
+            moveSystemFolder(folderId, direction) {
+                const ordered = this.getOrderedSystemFolders().map(f => f.id);
+                const idx = ordered.indexOf(folderId);
+                const targetIdx = idx + direction;
+                if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return;
+                [ordered[idx], ordered[targetIdx]] = [ordered[targetIdx], ordered[idx]];
+                this.meta.folderOrder = ordered;
+                this.saveMeta();
+                this.renderSidebar();
             },
 
             deleteCustomFolder(folderId) {
@@ -3815,9 +4074,7 @@
                     category: this.detectThreadCategory(labelArr, ck),
                     hasAttachment: allAtts.length > 0 || hasAttIndexed || cached?.hasAttachment || false,
                     lastDate: last.internalDate,
-                    timeShort: new Date(last.internalDate).toDateString() === new Date().toDateString()
-                        ? new Date(last.internalDate).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-                        : new Date(last.internalDate).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+                    timeShort: formatInboxDateTime(last.internalDate),
                     messages: parsedMsgs,
                     attachments: allAtts.length ? allAtts : (cached?.attachments || []),
                     fullLoaded: format === 'full',
@@ -3942,7 +4199,8 @@
                         try {
                             const q = this.buildActiveQuery(acc.email);
                             const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
-                            const res = await this.gmailReq(acc.email, `/threads?maxResults=100&q=${encodeURIComponent(q)}${tokParam}`);
+                            const spamTrashParam = (this.searchQuery && this.searchIncludeSpamTrash) ? '&includeSpamTrash=true' : '';
+                            const res = await this.gmailReq(acc.email, `/threads?maxResults=100&q=${encodeURIComponent(q)}${spamTrashParam}${tokParam}`);
                             pageTokens[acc.email] = res.nextPageToken || null;
                             const rawItems = res.threads || [];
                             if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
@@ -3986,12 +4244,22 @@
 
                 if (this.loadReqId !== reqId) return;
 
-                // Merge locally tagged Custom Folder threads if applicable
-                if (customF) {
+                // Merge locally tagged Custom Folder threads if applicable (only when not searching)
+                if (customF && !this.searchQuery) {
                     this.threadCache.forEach((th, ck) => {
                         if (!collectedMap.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
                             collectedMap.set(ck, th);
                         }
+                    });
+                }
+
+                // Fallback local cache match when search keywords are present and API returned empty (e.g. offline/rate-limit)
+                if (this.searchQuery && collectedMap.size === 0 && this.advKeywords?.length) {
+                    const kws = this.advKeywords.map(w => w.toLowerCase());
+                    this.threadCache.forEach((th, ck) => {
+                        if (this.accountScope !== 'ALL' && th.accountEmail !== this.accountScope) return;
+                        const hay = `${th.subject || ''} ${th.snippet || ''} ${(th.messages || []).map(m => `${m.senderName} ${m.senderEmail} ${m.to} ${m.cc} ${m.snippet}`).join(' ')}`.toLowerCase();
+                        if (kws.every(w => hay.includes(w))) collectedMap.set(ck, th);
                     });
                 }
 
@@ -4099,7 +4367,8 @@
             },
 
             notifyNewMessages(arr) {
-                if (this.prefs.sound) playChime();
+                if (this.prefs.notifications === false) return;
+                if (this.prefs.sound !== false) playChime();
                 document.getElementById('bellDot')?.classList.remove('hidden');
                 const first = arr[0];
                 const lastM = first.messages[first.messages.length - 1];
@@ -4124,7 +4393,7 @@
                 stack.appendChild(card);
                 setTimeout(() => card.remove(), 8000);
 
-                if ('Notification' in window && Notification.permission === 'granted') {
+                if (this.prefs.desktopAlerts !== false && 'Notification' in window && Notification.permission === 'granted') {
                     const n = new Notification(lastM?.senderName || 'New Gmail Message', { body: first.subject });
                     n.onclick = () => { window.focus(); if (first.compositeKey) this.openThread(first.compositeKey); };
                 }
@@ -4198,19 +4467,30 @@
 
             renderSidebar() {
                 const totalUnread = this.getTargetAccounts().reduce((s, a) => s + (Number(a.unread) || 0), 0);
-                document.getElementById('systemFolderList').innerHTML = SYSTEM_FOLDERS.map(f => {
+                const orderedFolders = this.getOrderedSystemFolders();
+                document.getElementById('systemFolderList').innerHTML = orderedFolders.map((f, idx) => {
                     const active = this.currentFolder === f.id;
+                    const isFirst = idx === 0;
+                    const isLast = idx === orderedFolders.length - 1;
                     const snoozedCount = f.id === 'snoozed' ? Object.keys(this.meta.snoozed || {}).length : 0;
                     const badge = f.id === 'inbox' && totalUnread > 0
                         ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">${totalUnread}</span>`
                         : (snoozedCount > 0 ? `<span class="ml-auto text-[10px] font-semibold px-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">${snoozedCount}</span>` : '');
                     return `
-                        <li>
-                            <button onclick="app.selectFolder('${f.id}')" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                                <i class="ph ${active ? 'ph-fill' : ''} ${f.icon} text-base"></i>
-                                <span>${f.name}</span>
+                        <li class="group flex items-center gap-0.5 rounded-xl transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/15' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                            <button onclick="app.selectFolder('${f.id}')" class="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium ${active ? 'text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400'}">
+                                <i class="ph ${active ? 'ph-fill' : ''} ${f.icon} text-base shrink-0"></i>
+                                <span class="truncate">${f.name}</span>
                                 ${badge}
                             </button>
+                            <div class="flex flex-col pr-1 shrink-0 ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity">
+                                <button type="button" ${isFirst ? 'disabled' : ''} onclick="event.stopPropagation();app.moveSystemFolder('${f.id}', -1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 dark:hover:text-white disabled:opacity-25 disabled:pointer-events-none" title="Move Up">
+                                    <i class="ph-bold ph-caret-up text-[10px]"></i>
+                                </button>
+                                <button type="button" ${isLast ? 'disabled' : ''} onclick="event.stopPropagation();app.moveSystemFolder('${f.id}', 1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 dark:hover:text-white disabled:opacity-25 disabled:pointer-events-none" title="Move Down">
+                                    <i class="ph-bold ph-caret-down text-[10px]"></i>
+                                </button>
+                            </div>
                         </li>
                     `;
                 }).join('');
@@ -4219,14 +4499,34 @@
                     const active = this.currentFolder === cf.id;
                     const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
                     const count = Object.values(this.meta.threadFolders).filter(arr => (arr || []).includes(cf.id)).length;
+                    const menuId = `cfMenu_${cf.id}`;
                     return `
-                        <li class="group flex items-center">
-                            <button onclick="app.selectFolder('${esc(cf.id)}')" class="flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                        <li class="group relative dropdown-root flex items-center rounded-xl transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                            <button onclick="app.selectFolder('${esc(cf.id)}')" class="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400'}">
                                 <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0"></span>
                                 <span class="truncate">${esc(cf.name)}</span>
                                 ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400">${count}</span>` : ''}
                             </button>
-                            <button onclick="app.deleteCustomFolder('${esc(cf.id)}')" class="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-500" title="Remove folder"><i class="ph ph-trash text-xs"></i></button>
+                            <button type="button" onclick="event.stopPropagation();app.togglePopover('${esc(menuId)}')" class="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 mr-0.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-opacity" title="Folder options">
+                                <i class="ph-bold ph-dots-three-vertical text-xs"></i>
+                            </button>
+                            <div id="${esc(menuId)}" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-1 top-8 w-44 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 text-xs">
+                                <button type="button" onclick="app.openEditFolderModal('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                                    <i class="ph-bold ph-pencil-simple text-brand-600"></i><span>Edit</span>
+                                </button>
+                                <button type="button" onclick="app.openFolderAccountsModal('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                                    <i class="ph-bold ph-user-plus text-emerald-500"></i><span>Add Account</span>
+                                </button>
+                                <div class="px-3 py-1.5 border-y border-slate-100 dark:border-slate-800 my-1">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400 mb-1.5 flex items-center gap-1.5"><i class="ph-bold ph-palette"></i><span>Color</span></div>
+                                    <div class="flex items-center gap-1.5">
+                                        ${FOLDER_COLORS.map(c => `<button type="button" onclick="app.setCustomFolderColor('${esc(cf.id)}','${c.id}')" class="w-4 h-4 rounded-full ${c.dot} ${cf.color === c.id ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : 'opacity-75 hover:opacity-100'}" title="${c.id}"></button>`).join('')}
+                                    </div>
+                                </div>
+                                <button type="button" onclick="app.closeAllPopovers();app.deleteCustomFolder('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center gap-2 text-rose-600 dark:text-rose-400 font-medium">
+                                    <i class="ph-bold ph-trash"></i><span>Delete</span>
+                                </button>
+                            </div>
                         </li>
                     `;
                 }).join('');
@@ -4258,7 +4558,7 @@
                 // Populate Minimized Compact Icon Rail (#sidebarCollapsedNav)
                 const colNav = document.getElementById('sidebarCollapsedNav');
                 if (colNav) {
-                    const sysIcons = SYSTEM_FOLDERS.map(f => {
+                    const sysIcons = orderedFolders.map(f => {
                         const active = this.currentFolder === f.id;
                         const badge = f.id === 'inbox' && totalUnread > 0
                             ? `<span class="absolute -top-1 -right-1 px-1 min-w-[15px] h-3.5 rounded-full bg-brand-600 text-white text-[9px] font-bold flex items-center justify-center">${totalUnread > 99 ? '99+' : totalUnread}</span>`
@@ -4462,7 +4762,7 @@
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
-                                        <span class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(t.timeShort)}</span>
+                                        <span class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(t.lastDate))}</span>
                                     </div>
                                     <div title="${esc(t.subject || '(No Subject)')}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${esc(t.subject || '(No Subject)')}</div>
                                     <div class="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${esc(t.snippet)}</div>
@@ -4475,7 +4775,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="quick-actions absolute top-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
+                            <div class="quick-actions absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
                                 ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
                                 <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
@@ -5571,6 +5871,10 @@
             // =====================================================================
             async selectAccountScope(scope) {
                 this.accountScope = scope;
+                if (scope && scope !== 'ALL') {
+                    this.prefs.lastSingleAccount = scope;
+                    this.savePrefs();
+                }
                 this.activeKey = null;
                 this.selectedKeys.clear();
                 this.closeAllPopovers();
@@ -5616,16 +5920,21 @@
             async runSearchForm(e) {
                 e.preventDefault();
                 this.searchQuery = document.getElementById('searchInput').value.trim();
+                this.searchIncludeSpamTrash = false;
+                this.advKeywords = this.searchQuery ? this.searchQuery.split(/\s+/).filter(w => !w.includes(':')) : [];
                 this.activeKey = null;
+                if (this.quickTab !== 'all') this.setQuickTab('all');
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 this.closeAllPopovers();
                 this.resetListScroll();
                 this.resetReaderScroll();
-                await this.loadCurrentMailbox();
+                await this.loadCurrentMailbox(true);
             },
 
             async clearSearch() {
                 this.searchQuery = '';
+                this.searchIncludeSpamTrash = false;
+                this.advKeywords = [];
                 this.activeKey = null;
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
@@ -5722,7 +6031,8 @@
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope').value;
-                if (scope) parts.push(scope);
+                this.searchIncludeSpamTrash = (scope === 'in:anywhere');
+                if (scope && scope !== 'in:anywhere') parts.push(scope);
                 const fv = (id) => document.getElementById(id).value.trim();
 
                 const fromClause = this.formatAdvAddressClause('from', fv('asFrom'));
@@ -5730,7 +6040,18 @@
                 if (fromClause) parts.push(fromClause);
                 if (toClause) parts.push(toClause);
                 if (fv('asSubject')) parts.push(`subject:(${fv('asSubject')})`);
-                if (fv('asHas')) parts.push(fv('asHas'));
+
+                const hasWordsRaw = fv('asHas');
+                this.advKeywords = [];
+                if (hasWordsRaw) {
+                    const tokens = hasWordsRaw.match(/"[^"]+"|\S+/g) || [hasWordsRaw];
+                    tokens.forEach(tok => {
+                        const clean = tok.replace(/^"+|"+$/g, '').trim();
+                        if (clean) this.advKeywords.push(clean);
+                        parts.push(tok);
+                    });
+                }
+
                 if (fv('asNot')) fv('asNot').split(/\s+/).filter(Boolean).forEach(w => parts.push(`-${w}`));
                 if (fv('asSizeVal')) parts.push(`${document.getElementById('asSizeOp').value}:${fv('asSizeVal')}${document.getElementById('asSizeUnit').value}`);
                 if (fv('asDateWithin')) parts.push(`newer_than:${fv('asDateWithin')}`);
@@ -5741,6 +6062,7 @@
 
                 this.searchQuery = parts.join(' ').trim();
                 this.activeKey = null;
+                if (this.quickTab !== 'all') this.setQuickTab('all');
                 document.getElementById('searchInput').value = this.searchQuery;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 document.getElementById('acDropdown')?.classList.add('hidden');
@@ -6216,6 +6538,7 @@
                     const slot = this.getSlot(primary.email);
                     if (!slot.auth.currentUser) return;
                     await setDoc(doc(slot.db, 'puremail_workspaces', primary.email), {
+                        folderOrder: this.meta.folderOrder,
                         customFolders: this.meta.customFolders,
                         contacts: this.meta.contacts,
                         contactGroups: this.meta.contactGroups,
@@ -6237,18 +6560,86 @@
                 this.toast(this.prefs.intervalSec ? `Auto-sync every ${this.prefs.intervalSec}s` : 'Auto-sync paused');
             },
 
-            toggleSoundPref() {
-                this.prefs.sound = !this.prefs.sound;
-                this.savePrefs();
-                document.getElementById('soundToggleBtn').textContent = this.prefs.sound ? 'On' : 'Muted';
-                if (this.prefs.sound) playChime();
+            syncNotificationButtonsUI() {
+                const notifOn = this.prefs.notifications !== false;
+                const soundOn = notifOn && this.prefs.sound !== false;
+                const browserPerm = ('Notification' in window) ? Notification.permission : 'denied';
+                const desktopOn = notifOn && this.prefs.desktopAlerts !== false && browserPerm === 'granted';
+
+                const onCls = 'px-2 py-0.5 rounded-md font-semibold bg-emerald-600 text-white transition-colors';
+                const offActiveCls = 'px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white transition-colors';
+                const idleCls = 'px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors';
+
+                const nEn = document.getElementById('notifEnableBtn');
+                const nDis = document.getElementById('notifDisableBtn');
+                if (nEn && nDis) {
+                    nEn.className = notifOn ? onCls : idleCls;
+                    nDis.className = !notifOn ? offActiveCls : idleCls;
+                }
+
+                const sEn = document.getElementById('soundEnableBtn');
+                const sDis = document.getElementById('soundDisableBtn');
+                if (sEn && sDis) {
+                    sEn.className = soundOn ? onCls : idleCls;
+                    sDis.className = !soundOn ? offActiveCls : idleCls;
+                }
+
+                const dEn = document.getElementById('desktopEnableBtn');
+                const dDis = document.getElementById('desktopDisableBtn');
+                if (dEn && dDis) {
+                    dEn.className = desktopOn ? onCls : idleCls;
+                    dDis.className = !desktopOn ? offActiveCls : idleCls;
+                }
             },
 
-            async requestDesktopPermission() {
-                if (!('Notification' in window)) { this.toast('Browser notifications unsupported'); return; }
-                const p = await Notification.requestPermission();
-                document.getElementById('desktopPermBtn').textContent = p === 'granted' ? 'Enabled' : 'Blocked';
-                this.toast(`Desktop notifications: ${p}`);
+            setNotificationsEnabled(enabled) {
+                this.prefs.notifications = Boolean(enabled);
+                if (!enabled) {
+                    document.getElementById('bellDot')?.classList.add('hidden');
+                    document.getElementById('newMailStack').innerHTML = '';
+                }
+                this.savePrefs();
+                this.syncNotificationButtonsUI();
+                this.toast(enabled ? 'Notifications enabled' : 'Notifications disabled');
+            },
+
+            setSoundEnabled(enabled) {
+                this.prefs.sound = Boolean(enabled);
+                if (enabled && this.prefs.notifications === false) this.prefs.notifications = true;
+                this.savePrefs();
+                this.syncNotificationButtonsUI();
+                if (enabled) playChime();
+                this.toast(enabled ? 'Notification sound enabled' : 'Notification sound disabled');
+            },
+
+            async setDesktopAlertsEnabled(enabled) {
+                if (!enabled) {
+                    this.prefs.desktopAlerts = false;
+                    this.savePrefs();
+                    this.syncNotificationButtonsUI();
+                    this.toast('Desktop alerts disabled');
+                    return;
+                }
+                if (!('Notification' in window)) {
+                    this.toast('Browser desktop notifications are unsupported here');
+                    return;
+                }
+                let perm = Notification.permission;
+                if (perm !== 'granted') {
+                    perm = await Notification.requestPermission();
+                }
+                if (perm === 'granted') {
+                    this.prefs.desktopAlerts = true;
+                    if (this.prefs.notifications === false) this.prefs.notifications = true;
+                    this.savePrefs();
+                    this.syncNotificationButtonsUI();
+                    this.toast('Desktop alerts enabled');
+                } else {
+                    this.prefs.desktopAlerts = false;
+                    this.savePrefs();
+                    this.syncNotificationButtonsUI();
+                    this.toast('Desktop permission blocked by browser settings');
+                }
             },
 
             saveSetupConfig() {
@@ -6389,9 +6780,11 @@
 
                 document.addEventListener('click', (e) => {
                     const path = e.composedPath ? e.composedPath() : [];
+                    const inDropdownRoot = e.target.closest('.dropdown-root') || path.some(n => n?.classList?.contains?.('dropdown-root') || n?.id === 'advSearchPopover');
                     const inAcDropdown = e.target.closest('#acDropdown') || path.some(n => n?.id === 'acDropdown');
                     const inContactCard = e.target.closest('#contactHoverCard') || path.some(n => n?.id === 'contactHoverCard');
-                    if (!e.target.closest('.dropdown-root') && !inAcDropdown && !inContactCard) {
+                    const suppressed = Date.now() < (this._suppressOutsideCloseUntil || 0);
+                    if (!suppressed && !inDropdownRoot && !inAcDropdown && !inContactCard) {
                         this.closeAllPopovers();
                     }
                     if (!inAcDropdown && !e.target.closest('[data-ac]')) {
