@@ -1407,8 +1407,8 @@
             return results;
         }
 
-        const loadedAvatarUrls = new Set();
-        const failedAvatarUrls = new Set();
+        const loadedAvatarUrls = window.loadedAvatarUrls = new Set();
+        const failedAvatarUrls = window.failedAvatarUrls = new Set();
 
         function renderAvatar(photo, name, email, bgClass = 'bg-indigo-600', size = 'w-8 h-8', round = 'rounded-xl') {
             const label = (name || email || 'U').trim();
@@ -1430,7 +1430,7 @@
             if (primarySrc) {
                 const alreadyLoaded = loadedAvatarUrls.has(primarySrc);
                 const imgOpacityCls = alreadyLoaded ? 'opacity-100' : 'opacity-0 transition-opacity duration-150';
-                return `<span class="relative ${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden select-none"><span>${esc(init)}</span><img src="${esc(primarySrc)}" data-fb="${esc(fallbackSrc)}" referrerpolicy="no-referrer" decoding="sync" alt="" class="absolute inset-0 w-full h-full object-cover ${imgOpacityCls}" onload="loadedAvatarUrls.add(this.src);this.style.opacity='1';" onerror="failedAvatarUrls.add(this.src);if(this.dataset.fb&&!failedAvatarUrls.has(this.dataset.fb)&&this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.remove();}"></span>`;
+                return `<span class="relative ${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden select-none"><span>${esc(init)}</span><img src="${esc(primarySrc)}" data-fb="${esc(fallbackSrc)}" referrerpolicy="no-referrer" decoding="sync" alt="" class="absolute inset-0 w-full h-full object-cover ${imgOpacityCls}" onload="this.style.opacity='1';window.loadedAvatarUrls?.add(this.currentSrc||this.src);" onerror="window.failedAvatarUrls?.add(this.currentSrc||this.src);if(this.dataset.fb&&!window.failedAvatarUrls?.has(this.dataset.fb)&&this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.remove();}"></span>`;
             }
             return `<span class="${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 select-none">${esc(init)}</span>`;
         }
@@ -1950,14 +1950,14 @@
                         }
                     }
 
-                    // Prioritize initial Inbox load first so network & CPU aren't choked on desktop or mobile
+                    // Prioritize initial Inbox load & account profile photos immediately
                     this.loadCurrentMailbox();
+                    this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
                         this.renderSidebar();
                     });
                     setTimeout(() => {
-                        this.fetchUserPhotos();
                         this.refreshAttachmentIdsIndex();
                         this.autoSyncAllMailContacts(false);
                     }, 2200);
