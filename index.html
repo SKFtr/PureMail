@@ -1407,6 +1407,9 @@
             return results;
         }
 
+        const loadedAvatarUrls = new Set();
+        const failedAvatarUrls = new Set();
+
         function renderAvatar(photo, name, email, bgClass = 'bg-indigo-600', size = 'w-8 h-8', round = 'rounded-xl') {
             const label = (name || email || 'U').trim();
             const parts = label.split(/\s+/);
@@ -1414,11 +1417,20 @@
             const resolvedPhoto = normalizePhotoUrl(photo || window.app?.getPhotoForEmail?.(email) || '');
             const cleanEm = (email || '').trim().toLowerCase();
             const gravUrl = cleanEm.includes('@') ? `https://www.gravatar.com/avatar/${md5Hex(cleanEm)}?s=96&d=404` : '';
-            const primarySrc = resolvedPhoto || gravUrl;
-            const fallbackSrc = resolvedPhoto && gravUrl && resolvedPhoto !== gravUrl ? gravUrl : '';
+
+            let primarySrc = resolvedPhoto && !failedAvatarUrls.has(resolvedPhoto) ? resolvedPhoto : '';
+            let fallbackSrc = gravUrl && !failedAvatarUrls.has(gravUrl) ? gravUrl : '';
+            if (!primarySrc && fallbackSrc) {
+                primarySrc = fallbackSrc;
+                fallbackSrc = '';
+            } else if (primarySrc === fallbackSrc) {
+                fallbackSrc = '';
+            }
 
             if (primarySrc) {
-                return `<span class="relative ${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden select-none"><span>${esc(init)}</span><img src="${esc(primarySrc)}" data-fb="${esc(fallbackSrc)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" alt="" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-150" onload="this.style.opacity='1'" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.remove();}"></span>`;
+                const alreadyLoaded = loadedAvatarUrls.has(primarySrc);
+                const imgOpacityCls = alreadyLoaded ? 'opacity-100' : 'opacity-0 transition-opacity duration-150';
+                return `<span class="relative ${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 overflow-hidden select-none"><span>${esc(init)}</span><img src="${esc(primarySrc)}" data-fb="${esc(fallbackSrc)}" referrerpolicy="no-referrer" decoding="sync" alt="" class="absolute inset-0 w-full h-full object-cover ${imgOpacityCls}" onload="loadedAvatarUrls.add(this.src);this.style.opacity='1';" onerror="failedAvatarUrls.add(this.src);if(this.dataset.fb&&!failedAvatarUrls.has(this.dataset.fb)&&this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.remove();}"></span>`;
             }
             return `<span class="${size} ${round} ${bgClass} text-white font-bold text-xs inline-flex items-center justify-center shrink-0 select-none">${esc(init)}</span>`;
         }
@@ -5152,24 +5164,34 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderSnippetBars();
             },
 
+            setHtmlIfChanged(el, nextHtml) {
+                if (!el) return;
+                if (el.dataset.lastHtml !== nextHtml) {
+                    el.dataset.lastHtml = nextHtml;
+                    el.innerHTML = nextHtml;
+                }
+            },
+
             renderAccountControls() {
                 const chip = document.getElementById('activeScopeChip');
                 if (chip) chip.textContent = this.accountScope === 'ALL' ? `All Accounts (${this.accounts.length})` : this.accountScope;
 
-                document.getElementById('headerAvatarStack').innerHTML = this.accounts.slice(0, 4).map((a, i) =>
+                const headerStackHtml = this.accounts.slice(0, 4).map((a, i) =>
                     renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-5 h-5 text-[10px]', 'rounded-full ring-1 ring-white dark:ring-slate-900')
                 ).join('');
+                this.setHtmlIfChanged(document.getElementById('headerAvatarStack'), headerStackHtml);
 
                 document.getElementById('railUnifiedBtn').className = this.accountScope === 'ALL'
                     ? 'w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm'
                     : 'w-6 h-6 rounded-lg bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
 
-                document.getElementById('accountRailAvatars').innerHTML = this.accounts.map((a, i) => `
-                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative ${this.accountScope === a.email ? 'ring-2 ring-brand-600 rounded-lg scale-105' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
+                const railHtml = this.accounts.map((a, i) => `
+                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative rounded-lg transition-opacity ${this.accountScope === a.email ? 'ring-2 ring-brand-600 opacity-100' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
                         ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-lg')}
                         ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-0.5 min-w-[13px] h-3 rounded-full bg-rose-600 text-white text-[8px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
                     </button>
                 `).join('');
+                this.setHtmlIfChanged(document.getElementById('accountRailAvatars'), railHtml);
 
                 const mobUniBtn = document.getElementById('mobileUnifiedBtn');
                 if (mobUniBtn) {
@@ -5179,7 +5201,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 const mobChips = document.getElementById('mobileAccountChips');
                 if (mobChips) {
-                    mobChips.innerHTML = this.accounts.map((a, i) => {
+                    const mobHtml = this.accounts.map((a, i) => {
                         const active = this.accountScope === a.email;
                         return `
                             <button onclick="app.selectAccountScope('${esc(a.email)}')" class="px-1.5 py-0.5 rounded-lg text-[11px] flex items-center gap-1 shrink-0 border ${active ? 'bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
@@ -5189,9 +5211,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </button>
                         `;
                     }).join('');
+                    this.setHtmlIfChanged(mobChips, mobHtml);
                 }
 
-                document.getElementById('accountPopoverList').innerHTML = this.accounts.map((a, i) => `
+                const popHtml = this.accounts.map((a, i) => `
                     <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${this.accountScope === a.email ? 'border-brand-500' : 'border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2">
                         <button onclick="app.selectAccountScope('${esc(a.email)}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
                             ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-lg')}
@@ -5206,6 +5229,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </div>
                     </div>
                 `).join('');
+                this.setHtmlIfChanged(document.getElementById('accountPopoverList'), popHtml);
             },
 
             renderSidebar() {
