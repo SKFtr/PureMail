@@ -382,8 +382,17 @@
                                 <button type="button" id="desktopDisableBtn" onclick="app.setDesktopAlertsEnabled(false)" class="px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white">Disable</button>
                             </div>
                         </div>
-                        <button type="button" onclick="app.testNotification()" class="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm">
-                            <i class="ph-bold ph-bell-ringing"></i><span>Test Desktop, Mobile &amp; Sound</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-slate-600 dark:text-slate-300 block">Cross-Window Popup</span>
+                                <span class="text-[10px] text-slate-400">Pops over other apps/tabs</span>
+                            </div>
+                            <button type="button" id="pipWidgetBtn" onclick="app.toggleFloatingMonitor()" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-600 hover:text-white font-semibold text-[11px] transition-colors">
+                                Open Mini Monitor
+                            </button>
+                        </div>
+                        <button type="button" onclick="app.testBackgroundNotification()" class="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm">
+                            <i class="ph-bold ph-bell-ringing"></i><span>Test Popup (3s Delay — Switch Window)</span>
                         </button>
                     </div>
                 </div>
@@ -4634,6 +4643,12 @@
                     if (Number(this.prefs.intervalSec) > 0) this.backgroundDeltaCheck();
                 };
 
+                // Acquire a non-resolving Web Lock so Chromium keeps background sync active when you switch windows/tabs
+                if (!this._bgLockHeld && navigator.locks?.request) {
+                    this._bgLockHeld = true;
+                    navigator.locks.request('puremail_active_sync_lock', () => new Promise(() => {})).catch(() => {});
+                }
+
                 // Use a dedicated Web Worker timer so background desktop & mobile tabs are NOT throttled to 60s+
                 if (Number(this.prefs.intervalSec) > 0 && window.Worker && window.Blob) {
                     try {
@@ -4931,6 +4946,71 @@
                 }
             },
 
+            async toggleFloatingMonitor() {
+                if (this._pipWin && !this._pipWin.closed) {
+                    this._pipWin.close();
+                    this._pipWin = null;
+                    this.toast('Closed floating monitor');
+                    return;
+                }
+                const totalUnread = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                const initHtml = `<!DOCTYPE html><html><head><title>PureMail Live Alerts</title><style>
+                    body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;gap:8px;}
+                    .hdr{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:#34d399;}
+                    .card{background:#1e293b;border:1px solid #10b981;border-radius:12px;padding:10px;font-size:12px;}
+                    .sub{font-weight:700;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+                    .snip{color:#94a3b8;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+                    button{margin-top:8px;width:100%;padding:6px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:600;cursor:pointer;}
+                </style></head><body>
+                    <div class="hdr"><span>🔔 PureMail Live Monitor</span><span id="cnt">${totalUnread} unread</span></div>
+                    <div id="box" class="card"><div style="color:#94a3b8">Watching ${this.accounts.length} account(s) in background…</div></div>
+                </body></html>`;
+
+                try {
+                    if (window.documentPictureInPicture?.requestWindow) {
+                        this._pipWin = await window.documentPictureInPicture.requestWindow({ width: 320, height: 175 });
+                        this._pipWin.document.write(initHtml);
+                        this._pipWin.document.close();
+                        this.toast('Always-on-top mini monitor active');
+                        return;
+                    }
+                } catch (_) {}
+
+                const pop = window.open('', 'PureMailLiveMonitor', 'width=340,height=195,left=24,top=24');
+                if (pop) {
+                    this._pipWin = pop;
+                    pop.document.write(initHtml);
+                    pop.document.close();
+                    this.toast('Floating alert window opened');
+                } else {
+                    this.toast('Allow popups in browser bar to open floating monitor');
+                }
+            },
+
+            pushToFloatingMonitor(sender, subject, snippet, accountEmail, compositeKey) {
+                if (!this._pipWin || this._pipWin.closed) return;
+                try {
+                    const doc = this._pipWin.document;
+                    const totalUnread = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                    const cnt = doc.getElementById('cnt');
+                    if (cnt) cnt.textContent = `${totalUnread} unread`;
+                    const box = doc.getElementById('box');
+                    if (box) {
+                        box.innerHTML = `
+                            <div style="font-size:10px;color:#34d399;font-weight:700;">NEW MAIL • ${esc(accountEmail)}</div>
+                            <div class="sub">${esc(sender)} — ${esc(subject)}</div>
+                            <div class="snip">${esc(snippet || '')}</div>
+                            <button id="openBtn">Open in PureMail</button>
+                        `;
+                        doc.getElementById('openBtn').onclick = () => {
+                            try { window.focus(); } catch (_) {}
+                            if (compositeKey) this.openThread(compositeKey);
+                        };
+                    }
+                    this._pipWin.focus();
+                } catch (_) {}
+            },
+
             async fireNativeOSNotification(title, body, compositeKey = '', tag = '') {
                 if (this.prefs.desktopAlerts === false || !('Notification' in window)) return false;
 
@@ -4942,20 +5022,17 @@
                 }
                 if (Notification.permission !== 'granted') return false;
 
-                const pngIcon = this.getAppIconPngUri();
                 const uniqueTag = tag || `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-                // 1. Primary Desktop OS Notification (works across Windows, macOS, Linux even when working in another app/window)
+                // 1. Primary Desktop OS Notification (omit data: URI icon so Windows Action Center & Chrome never drop it)
                 try {
-                    const notifOpts = {
+                    const n = new Notification(title, {
                         body,
                         tag: uniqueTag,
                         renotify: true,
+                        requireInteraction: true,
                         silent: false
-                    };
-                    if (pngIcon) notifOpts.icon = pngIcon;
-
-                    const n = new Notification(title, notifOpts);
+                    });
                     n.onclick = () => {
                         try { window.focus(); } catch (_) {}
                         if (compositeKey) this.openThread(compositeKey);
@@ -4964,16 +5041,15 @@
                     return true;
                 } catch (_) {}
 
-                // 2. Mobile / PWA ServiceWorkerRegistration fallback (for Android Chrome where new Notification() throws)
+                // 2. Mobile / PWA ServiceWorkerRegistration fallback
                 try {
                     const reg = this.swReg || await navigator.serviceWorker?.getRegistration?.();
                     if (reg && typeof reg.showNotification === 'function') {
                         await reg.showNotification(title, {
                             body,
-                            icon: pngIcon || undefined,
-                            badge: pngIcon || undefined,
                             tag: uniqueTag,
                             renotify: true,
+                            requireInteraction: true,
                             vibrate: [250, 100, 250, 100, 350],
                             data: { compositeKey }
                         });
@@ -5025,8 +5101,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 stack.appendChild(card);
                 setTimeout(() => card.remove(), 12000);
 
+                // Update Floating Always-On-Top Monitor if open
+                this.pushToFloatingMonitor(senderLabel, first.subject, first.snippet || '', first.accountEmail, first.compositeKey || '');
+
                 // Fire Native Desktop & Mobile OS Notification
-                await this.fireNativeOSNotification(osTitle, osBody, first.compositeKey || '', `pm-${first.id || Date.now()}`);
+                const osSent = await this.fireNativeOSNotification(osTitle, osBody, first.compositeKey || '', `pm-${first.id || Date.now()}`);
+                if (!osSent && document.visibilityState === 'visible') {
+                    const reason = location.protocol === 'file:'
+                        ? 'Opened as a local file:// — host on localhost/HTTPS or click "Open Mini Monitor" in the bell menu for cross-window popups.'
+                        : (Notification.permission !== 'granted'
+                            ? 'Browser OS notification permission is blocked. Click the lock/tune icon in your address bar → Allow Notifications.'
+                            : 'OS notification suppressed by browser/OS — use "Open Mini Monitor" in the bell menu.');
+                    this.toast(reason);
+                }
             },
 
             testNotification() {
@@ -5034,8 +5121,14 @@ ${(first.snippet || '').slice(0, 110)}`;
                     compositeKey: this.activeKey || this.threads[0]?.compositeKey || '',
                     accountEmail: this.accounts[0]?.email || 'you@gmail.com',
                     subject: 'PureMail Live Notification & Chime Test',
+                    snippet: 'If you see a system toast outside the browser, OS popups are working!',
                     messages: [{ senderName: 'PureMail Workspace' }]
                 }]);
+            },
+
+            testBackgroundNotification() {
+                this.toast('Switch to another window or tab now — alert fires in 3 seconds…');
+                setTimeout(() => this.testNotification(), 3000);
             },
 
             updateDocTitle() {
