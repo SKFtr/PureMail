@@ -4281,15 +4281,15 @@
                 await batchRun(chunks, 4, async (chunkIds) => {
                     const boundary = `pm_batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
                     const bodyParts = chunkIds.map((tid, idx) =>
-                        `--${boundary}
-Content-Type: application/http
-Content-ID: <item${idx}>
-
-GET /gmail/v1/users/me/threads/${tid}?${metaQuery}
-`
-                    ).join('
-') + `
---${boundary}--`;
+                        [
+                            `--${boundary}`,
+                            'Content-Type: application/http',
+                            `Content-ID: <item${idx}>`,
+                            '',
+                            `GET /gmail/v1/users/me/threads/${tid}?${metaQuery}`,
+                            ''
+                        ].join('\r\n')
+                    ).join('\r\n') + `\r\n--${boundary}--`;
 
                     let parsedBatchCount = 0;
                     const missingInChunk = new Set(chunkIds);
