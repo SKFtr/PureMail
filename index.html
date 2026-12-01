@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PureMail">
     <title>PureMail — Multi-Account Live Gmail Workspace</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -336,14 +341,19 @@
                         <i class="ph ph-bell text-lg"></i>
                         <span id="bellDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
                     </button>
-                    <div id="bellPopover" class="popover-panel hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-3.5 z-50 text-xs space-y-3">
+                    <div id="bellPopover" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-0 mt-2 w-80 max-w-[92vw] rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-3.5 z-50 text-xs space-y-3">
                         <div class="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                            <span>Auto-Refresh &amp; Alerts</span>
+                            <span>Strong Sync &amp; OS Alerts</span>
                             <span id="lastSyncLabel" class="text-[10px] font-normal text-slate-400">Live</span>
                         </div>
+                        <div id="notifPermStatusBox" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                            <span id="notifPermStatusText" class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">Checking OS permission…</span>
+                            <button type="button" id="notifGrantNowBtn" onclick="app.setDesktopAlertsEnabled(true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] shrink-0">Grant OS Alert</button>
+                        </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-slate-600 dark:text-slate-300">Auto-Sync Interval</span>
+                            <span class="text-slate-600 dark:text-slate-300">Background Check</span>
                             <select id="syncIntervalSelect" onchange="app.setSyncInterval(this.value)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+                                <option value="15">Every 15s (Fast)</option>
                                 <option value="30">Every 30s</option>
                                 <option value="60">Every 1m</option>
                                 <option value="120">Every 2m</option>
@@ -359,20 +369,22 @@
                             </div>
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-slate-600 dark:text-slate-300">Sound Chime</span>
+                            <span class="text-slate-600 dark:text-slate-300">Strong Sound Chime</span>
                             <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
                                 <button type="button" id="soundEnableBtn" onclick="app.setSoundEnabled(true)" class="px-2 py-0.5 rounded-md font-semibold bg-emerald-600 text-white">Enable</button>
                                 <button type="button" id="soundDisableBtn" onclick="app.setSoundEnabled(false)" class="px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400">Disable</button>
                             </div>
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-slate-600 dark:text-slate-300">Desktop Alerts</span>
+                            <span class="text-slate-600 dark:text-slate-300">Desktop &amp; Mobile OS</span>
                             <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px]">
                                 <button type="button" id="desktopEnableBtn" onclick="app.setDesktopAlertsEnabled(true)" class="px-2 py-0.5 rounded-md font-medium text-slate-500 dark:text-slate-400">Enable</button>
                                 <button type="button" id="desktopDisableBtn" onclick="app.setDesktopAlertsEnabled(false)" class="px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white">Disable</button>
                             </div>
                         </div>
-                        <button onclick="app.testNotification()" class="w-full py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold">Test Alert &amp; Chime</button>
+                        <button type="button" onclick="app.testNotification()" class="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm">
+                            <i class="ph-bold ph-bell-ringing"></i><span>Test Desktop, Mobile &amp; Sound</span>
+                        </button>
                     </div>
                 </div>
 
@@ -1462,22 +1474,47 @@
             return u;
         }
 
-        function playChime() {
+        let sharedAudioCtx = null;
+        function unlockAudioContext() {
             try {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                const ctx = new Ctx();
-                [587.33, 880].forEach((freq, idx) => {
+                if (!Ctx) return null;
+                if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
+                if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+                return sharedAudioCtx;
+            } catch (_) { return null; }
+        }
+        ['pointerdown', 'touchstart', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, unlockAudioContext, { passive: true });
+        });
+
+        function playChime() {
+            try {
+                if (navigator.vibrate) {
+                    navigator.vibrate([240, 90, 240, 90, 340]);
+                }
+            } catch (_) {}
+            try {
+                const ctx = unlockAudioContext();
+                if (!ctx) return;
+                // Strong, clear 3-note ascending chime audible on desktop speakers and mobile devices
+                const notes = [
+                    { freq: 659.25, delay: 0.00, dur: 0.28, vol: 0.28 },
+                    { freq: 880.00, delay: 0.13, dur: 0.30, vol: 0.30 },
+                    { freq: 1174.66, delay: 0.27, dur: 0.45, vol: 0.32 }
+                ];
+                notes.forEach(n => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.value = freq;
-                    gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.12);
-                    gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + idx * 0.12 + 0.03);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.12 + 0.35);
-                    osc.connect(gain); gain.connect(ctx.destination);
-                    osc.start(ctx.currentTime + idx * 0.12);
-                    osc.stop(ctx.currentTime + idx * 0.12 + 0.36);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.freq, ctx.currentTime + n.delay);
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + n.delay);
+                    gain.gain.exponentialRampToValueAtTime(n.vol, ctx.currentTime + n.delay + 0.025);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + n.delay + n.dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + n.delay);
+                    osc.stop(ctx.currentTime + n.delay + n.dur + 0.02);
                 });
             } catch (_) {}
         }
@@ -1785,8 +1822,12 @@
             composeReplyMeta: {},
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
-            prefs: { intervalSec: 60, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
+            prefs: { intervalSec: 20, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
             syncTimer: null,
+            syncWorker: null,
+            swReg: null,
+            notifiedMsgIds: new Set(),
+            titleFlashTimer: null,
             idbSaveTimer: null,
 
             // Fast Pagination & Hover Prefetch
@@ -1852,6 +1893,12 @@
                     });
                 }
 
+                try {
+                    const savedNotified = JSON.parse(localStorage.getItem('pm_notified_ids_v1') || '[]');
+                    if (Array.isArray(savedNotified)) this.notifiedMsgIds = new Set(savedNotified.slice(-500));
+                } catch (_) {}
+
+                this.initStrongNotificationSystem();
                 this.applySidebarState();
                 this.updateShellVisibility();
                 this.startSyncLoop();
@@ -4473,18 +4520,50 @@
 
             startSyncLoop() {
                 if (this.syncTimer) clearInterval(this.syncTimer);
-                this.syncTimer = setInterval(() => {
+                if (this.syncWorker) {
+                    try { this.syncWorker.terminate(); } catch (_) {}
+                    this.syncWorker = null;
+                }
+
+                const intervalMs = Math.max(15, Number(this.prefs.intervalSec) || 20) * 1000;
+                const runTick = () => {
                     if (!this.accounts.length) return;
                     this.dispatchDueScheduled();
                     this.accounts.forEach(acc => {
                         if (acc.expiresAt - Date.now() < 10 * 60 * 1000) this.silentRenewToken(acc);
                     });
-                    if (this.prefs.intervalSec > 0) this.backgroundDeltaCheck();
-                }, Math.max(20, this.prefs.intervalSec || 60) * 1000);
+                    if (Number(this.prefs.intervalSec) > 0) this.backgroundDeltaCheck();
+                };
 
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible' && this.accounts.length) this.backgroundDeltaCheck();
-                });
+                // Use a dedicated Web Worker timer so background desktop & mobile tabs are NOT throttled to 60s+
+                if (Number(this.prefs.intervalSec) > 0 && window.Worker && window.Blob) {
+                    try {
+                        const workerCode = `setInterval(() => postMessage('tick'), ${intervalMs});`;
+                        const blobUrl = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
+                        this.syncWorker = new Worker(blobUrl);
+                        this.syncWorker.onmessage = runTick;
+                    } catch (_) {}
+                }
+
+                // Fallback standard timer
+                this.syncTimer = setInterval(runTick, intervalMs);
+
+                if (!this._syncEventsBound) {
+                    this._syncEventsBound = true;
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            this.stopTitleFlash();
+                            if (this.accounts.length) this.backgroundDeltaCheck(true);
+                        }
+                    });
+                    window.addEventListener('focus', () => {
+                        this.stopTitleFlash();
+                        if (this.accounts.length) this.backgroundDeltaCheck();
+                    });
+                    window.addEventListener('online', () => {
+                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                    });
+                }
             },
 
             async syncNow(manualToast = false) {
@@ -4515,25 +4594,36 @@
 
                         const list = await this.gmailReq(acc.email, '/threads?labelIds=INBOX&maxResults=25');
                         const items = list.threads || [];
+                        const hadBaseline = Boolean(this.knownIds[acc.email]);
                         if (!this.knownIds[acc.email]) {
-                            this.knownIds[acc.email] = new Set(items.map(x => x.id));
+                            this.knownIds[acc.email] = new Set();
                         }
 
                         const updatedThreads = [];
                         await batchRun(items, 6, async (it) => {
                             const ck = `${acc.email}::${it.id}`;
                             const prev = this.threadCache.get(ck);
-                            const isBrandNewId = !this.knownIds[acc.email].has(it.id);
+                            const isBrandNewId = hadBaseline && !this.knownIds[acc.email].has(it.id);
                             this.knownIds[acc.email].add(it.id);
 
-                            // Re-fetch metadata when thread is new, not cached yet, or its historyId/position changed (e.g. a new reply arrived!)
+                            // Re-fetch metadata when thread is new, not cached yet, or its historyId changed (e.g. a new reply arrived!)
                             if (isBrandNewId || !prev || (it.historyId && prev.historyId && it.historyId !== prev.historyId) || force) {
                                 const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata', true).catch(() => null);
                                 if (summary) {
-                                    const gotNewerReply = prev && (summary.lastDate > prev.lastDate || summary.messages.length > prev.messages.length);
+                                    const prevLastMsgId = prev?.messages?.[prev.messages.length - 1]?.id || '';
+                                    const currLastMsgId = summary.messages?.[summary.messages.length - 1]?.id || '';
+                                    const gotNewerReply = prev && (
+                                        summary.lastDate > prev.lastDate ||
+                                        summary.messages.length > prev.messages.length ||
+                                        (currLastMsgId && prevLastMsgId && currLastMsgId !== prevLastMsgId)
+                                    );
+                                    const arrivedRecently = (Date.now() - Number(summary.lastDate || 0)) < 3 * 60 * 1000;
                                     const stateChanged = !prev || isBrandNewId || gotNewerReply || summary.unread !== prev.unread || summary.starred !== prev.starred;
                                     if (stateChanged) {
-                                        updatedThreads.push({ summary, isNewOrReply: isBrandNewId || gotNewerReply });
+                                        updatedThreads.push({
+                                            summary,
+                                            isNewOrReply: isBrandNewId || gotNewerReply || (!prev && arrivedRecently)
+                                        });
                                     }
                                 }
                             }
@@ -4548,8 +4638,10 @@
                                     }
                                 }
                                 const lastMsg = summary.messages[summary.messages.length - 1];
+                                const msgUniqueKey = `${acc.email}::${lastMsg?.id || summary.id}`;
                                 const fromOther = (lastMsg?.senderEmail || '').toLowerCase() !== acc.email.toLowerCase();
-                                if (summary.unread && fromOther) {
+                                if (summary.unread && fromOther && !this.notifiedMsgIds.has(msgUniqueKey)) {
+                                    this.notifiedMsgIds.add(msgUniqueKey);
                                     newArrivals.push(summary);
                                 }
                             }
@@ -4589,6 +4681,9 @@
                 const lbl = document.getElementById('lastSyncLabel');
                 if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
                 if (newArrivals.length > 0) {
+                    try {
+                        localStorage.setItem('pm_notified_ids_v1', JSON.stringify([...this.notifiedMsgIds].slice(-500)));
+                    } catch (_) {}
                     this.saveMeta();
                     this.schedulePersistFastCache();
                     this.notifyNewMessages(newArrivals);
@@ -4603,37 +4698,202 @@
                 this.updateDocTitle();
             },
 
-            notifyNewMessages(arr) {
+            getAppIconDataUri() {
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#059669"/><path d="M24 42l40 28 40-28v44c0 6-4 10-10 10H34c-6 0-10-4-10-10V42zm40 18L24 34c2-4 6-6 10-6h60c4 0 8 2 10 6L64 60z" fill="#ffffff"/></svg>`;
+                return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            },
+
+            async initStrongNotificationSystem() {
+                // 1. Inject dynamic Web App Manifest for Android/iOS Home Screen & Strong Push Support
+                try {
+                    if (!document.querySelector('link[rel="manifest"]')) {
+                        const iconUri = this.getAppIconDataUri();
+                        const manifest = {
+                            name: 'PureMail Workspace',
+                            short_name: 'PureMail',
+                            start_url: location.href,
+                            display: 'standalone',
+                            background_color: '#0f172a',
+                            theme_color: '#059669',
+                            icons: [{ src: iconUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+                        };
+                        const mLink = document.createElement('link');
+                        mLink.rel = 'manifest';
+                        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+                        document.head.appendChild(mLink);
+                    }
+                } catch (_) {}
+
+                // 2. Register Service Worker (required by Android Chrome / Mobile browsers for OS notifications)
+                if ('serviceWorker' in navigator) {
+                    try {
+                        const swCode = `
+                            self.addEventListener('install', (e) => self.skipWaiting());
+                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                            self.addEventListener('notificationclick', (e) => {
+                                e.notification.close();
+                                const ck = e.notification.data?.compositeKey || '';
+                                e.waitUntil(
+                                    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+                                        for (const client of clients) {
+                                            if ('focus' in client) {
+                                                client.focus();
+                                                if (ck) client.postMessage({ type: 'OPEN_THREAD', compositeKey: ck });
+                                                return;
+                                            }
+                                        }
+                                        if (self.clients.openWindow) return self.clients.openWindow('./');
+                                    })
+                                );
+                            });
+                        `;
+                        const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+                        this.swReg = await navigator.serviceWorker.register(swUrl).catch(() => null);
+                        if (!this.swReg) {
+                            this.swReg = await navigator.serviceWorker.getRegistration().catch(() => null);
+                        }
+                        navigator.serviceWorker.addEventListener('message', (ev) => {
+                            if (ev.data?.type === 'OPEN_THREAD' && ev.data.compositeKey) {
+                                this.openThread(ev.data.compositeKey);
+                            }
+                        });
+                    } catch (_) {}
+                }
+
+                // 3. Auto-request OS Notification permission on first user interaction if still 'default'
+                if ('Notification' in window && Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
+                    const askOnce = async () => {
+                        window.removeEventListener('pointerdown', askOnce);
+                        if (Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
+                            try {
+                                const p = await Notification.requestPermission();
+                                this.syncNotificationButtonsUI();
+                                if (p === 'granted') this.showTopBanner && document.getElementById('topAlertBanner')?.classList.add('hidden');
+                            } catch (_) {}
+                        }
+                    };
+                    window.addEventListener('pointerdown', askOnce, { once: true, passive: true });
+                }
+
+                this.syncNotificationButtonsUI();
+            },
+
+            startTitleFlash(sender, subject) {
+                this.stopTitleFlash();
+                let toggle = false;
+                const alertTitle = `🔔 ${sender}: ${subject}`;
+                document.title = alertTitle;
+                this.titleFlashTimer = setInterval(() => {
+                    if (document.visibilityState === 'visible') {
+                        this.stopTitleFlash();
+                        return;
+                    }
+                    toggle = !toggle;
+                    if (toggle) {
+                        document.title = alertTitle;
+                    } else {
+                        this.updateDocTitle();
+                    }
+                }, 1400);
+            },
+
+            stopTitleFlash() {
+                if (this.titleFlashTimer) {
+                    clearInterval(this.titleFlashTimer);
+                    this.titleFlashTimer = null;
+                    this.updateDocTitle();
+                }
+            },
+
+            async fireNativeOSNotification(title, body, compositeKey = '', tag = 'puremail-new') {
+                if (this.prefs.desktopAlerts === false || !('Notification' in window)) return false;
+                if (Notification.permission !== 'granted') return false;
+
+                const iconUri = this.getAppIconDataUri();
+                const opts = {
+                    body,
+                    icon: iconUri,
+                    badge: iconUri,
+                    tag,
+                    renotify: true,
+                    requireInteraction: true,
+                    vibrate: [250, 100, 250, 100, 350],
+                    silent: false,
+                    data: { compositeKey }
+                };
+
+                // Prefer ServiceWorkerRegistration.showNotification() — works on BOTH Desktop AND Mobile (Android/iOS PWA)!
+                try {
+                    const reg = this.swReg || await navigator.serviceWorker?.getRegistration?.() || await navigator.serviceWorker?.ready;
+                    if (reg && typeof reg.showNotification === 'function') {
+                        await reg.showNotification(title, opts);
+                        return true;
+                    }
+                } catch (_) {}
+
+                // Fallback standard desktop Notification constructor
+                try {
+                    const n = new Notification(title, {
+                        body,
+                        icon: iconUri,
+                        tag,
+                        renotify: true,
+                        requireInteraction: true
+                    });
+                    n.onclick = () => {
+                        window.focus();
+                        if (compositeKey) this.openThread(compositeKey);
+                        n.close();
+                    };
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            },
+
+            async notifyNewMessages(arr) {
                 if (this.prefs.notifications === false) return;
                 if (this.prefs.sound !== false) playChime();
                 document.getElementById('bellDot')?.classList.remove('hidden');
+
                 const first = arr[0];
                 const lastM = first.messages[first.messages.length - 1];
+                const senderLabel = lastM?.senderName || lastM?.senderEmail || first.accountEmail;
+                const osTitle = arr.length > 1
+                    ? `${arr.length} New Emails — ${senderLabel}`
+                    : `New Mail from ${senderLabel}`;
+                const osBody = `${first.subject}
+${(first.snippet || '').slice(0, 110)}`;
 
+                if (document.visibilityState !== 'visible') {
+                    this.startTitleFlash(senderLabel, first.subject);
+                }
+
+                // High-visibility In-App Floating Banner (visible on Desktop & Mobile even if OS permissions are blocked)
                 const stack = document.getElementById('newMailStack');
                 const card = document.createElement('div');
-                card.className = 'pointer-events-auto p-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700 animate-slide-up space-y-1.5 text-xs';
+                card.className = 'pointer-events-auto p-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl border-2 border-emerald-500 animate-slide-up space-y-1.5 text-xs';
                 card.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-brand-400 flex items-center gap-1"><i class="ph-bold ph-bell-ringing"></i> ${arr.length > 1 ? `${arr.length} New Messages` : 'New Mail'}</span>
-                        <button class="text-slate-400 hover:text-white"><i class="ph-bold ph-x"></i></button>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-emerald-400 flex items-center gap-1.5"><i class="ph-bold ph-bell-ringing text-sm"></i> ${arr.length > 1 ? `${arr.length} New Messages` : 'Incoming Mail'}</span>
+                        <span class="text-[10px] text-slate-400 truncate max-w-[120px]">${esc(first.accountEmail)}</span>
+                        <button type="button" class="close-notif text-slate-400 hover:text-white p-0.5"><i class="ph-bold ph-x"></i></button>
                     </div>
-                    <div class="font-semibold truncate">${esc(lastM?.senderName || first.accountEmail)}</div>
+                    <div class="font-bold text-white truncate">${esc(senderLabel)}</div>
                     <div class="text-slate-200 font-medium truncate">${esc(first.subject)}</div>
-                    <button class="open-btn mt-1 w-full py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 font-semibold">Open Conversation</button>
+                    <div class="text-[11px] text-slate-400 truncate">${esc(first.snippet || '')}</div>
+                    <button type="button" class="open-btn mt-1 w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm">Open Conversation</button>
                 `;
-                card.querySelector('button').onclick = () => card.remove();
+                card.querySelector('.close-notif').onclick = () => card.remove();
                 card.querySelector('.open-btn').onclick = () => {
                     if (first.compositeKey) this.openThread(first.compositeKey);
                     card.remove();
                 };
                 stack.appendChild(card);
-                setTimeout(() => card.remove(), 8000);
+                setTimeout(() => card.remove(), 12000);
 
-                if (this.prefs.desktopAlerts !== false && 'Notification' in window && Notification.permission === 'granted') {
-                    const n = new Notification(lastM?.senderName || 'New Gmail Message', { body: first.subject });
-                    n.onclick = () => { window.focus(); if (first.compositeKey) this.openThread(first.compositeKey); };
-                }
+                // Fire Native Desktop & Mobile OS Notification
+                await this.fireNativeOSNotification(osTitle, osBody, first.compositeKey || '', `pm-${first.id || Date.now()}`);
             },
 
             testNotification() {
@@ -6875,8 +7135,31 @@
             syncNotificationButtonsUI() {
                 const notifOn = this.prefs.notifications !== false;
                 const soundOn = notifOn && this.prefs.sound !== false;
-                const browserPerm = ('Notification' in window) ? Notification.permission : 'denied';
+                const hasNotifApi = ('Notification' in window);
+                const browserPerm = hasNotifApi ? Notification.permission : 'unsupported';
                 const desktopOn = notifOn && this.prefs.desktopAlerts !== false && browserPerm === 'granted';
+
+                const statusBox = document.getElementById('notifPermStatusBox');
+                const statusTxt = document.getElementById('notifPermStatusText');
+                const grantBtn = document.getElementById('notifGrantNowBtn');
+                if (statusBox && statusTxt && grantBtn) {
+                    if (!hasNotifApi) {
+                        statusTxt.textContent = 'OS banner unsupported here (In-app + Sound active)';
+                        grantBtn.classList.add('hidden');
+                    } else if (browserPerm === 'granted' && desktopOn) {
+                        statusTxt.textContent = '✓ Strong Desktop & Mobile OS Alerts Active';
+                        statusTxt.className = 'text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold';
+                        grantBtn.classList.add('hidden');
+                    } else if (browserPerm === 'denied') {
+                        statusTxt.textContent = 'OS Alert blocked in Browser Site Settings';
+                        statusTxt.className = 'text-[11px] text-rose-600 dark:text-rose-400 font-semibold';
+                        grantBtn.classList.add('hidden');
+                    } else {
+                        statusTxt.textContent = 'Tap Grant to allow Desktop & Mobile popups';
+                        statusTxt.className = 'text-[11px] text-amber-700 dark:text-amber-300 font-semibold';
+                        grantBtn.classList.remove('hidden');
+                    }
+                }
 
                 const onCls = 'px-2 py-0.5 rounded-md font-semibold bg-emerald-600 text-white transition-colors';
                 const offActiveCls = 'px-2 py-0.5 rounded-md font-semibold bg-rose-600 text-white transition-colors';
@@ -6945,12 +7228,14 @@
                     if (this.prefs.notifications === false) this.prefs.notifications = true;
                     this.savePrefs();
                     this.syncNotificationButtonsUI();
-                    this.toast('Desktop alerts enabled');
+                    playChime();
+                    await this.fireNativeOSNotification('PureMail Strong Alerts Enabled', 'You will now receive instant desktop & mobile notifications for new emails.');
+                    this.toast('Desktop & mobile OS alerts enabled');
                 } else {
                     this.prefs.desktopAlerts = false;
                     this.savePrefs();
                     this.syncNotificationButtonsUI();
-                    this.toast('Desktop permission blocked by browser settings');
+                    this.toast('Permission blocked — allow Notifications in browser Site Settings');
                 }
             },
 
