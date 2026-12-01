@@ -118,6 +118,32 @@
         html.dark .shadow-brand-600\/30 {
             --tw-shadow-color: rgba(16, 185, 129, 0.25) !important;
         }
+        /* Eliminate black/dark-ink text everywhere in Dark Mode */
+        html.dark .text-black,
+        html.dark .text-slate-950,
+        html.dark .text-slate-900,
+        html.dark .text-slate-800,
+        html.dark .text-gray-950,
+        html.dark .text-gray-900,
+        html.dark .text-gray-800 {
+            color: #f1f5f9 !important;
+        }
+        html.dark .gmail-html-body,
+        html.dark .gmail-html-body *:not(a):not(img):not(svg):not(path) {
+            color: #e2e8f0 !important;
+        }
+        html.dark .gmail-html-body [style*="background"],
+        html.dark .gmail-html-body [bgcolor] {
+            background-color: transparent !important;
+        }
+        html.dark #composeEditor,
+        html.dark #composeEditor *:not(a),
+        html.dark #inlineReplyEditor,
+        html.dark #inlineReplyEditor *:not(a),
+        html.dark #sigEditor,
+        html.dark #sigEditor *:not(a) {
+            color: #f1f5f9 !important;
+        }
         .pane-smooth { transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease; }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
@@ -129,7 +155,7 @@
         }
     </style>
 </head>
-<body class="h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
+<body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
     <!-- 1. FRESH LOGIN START SCREEN -->
     <section id="loginScreen" class="h-full w-full flex flex-col justify-between overflow-y-auto bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 p-6">
@@ -196,7 +222,7 @@
     </section>
 
     <!-- 2. MAIN WORKSPACE SHELL -->
-    <div id="workspaceShell" class="hidden h-full w-full flex-col">
+    <div id="workspaceShell" class="hidden h-full h-[100dvh] w-full flex-col">
         <div id="topAlertBanner" class="hidden px-4 py-2 bg-amber-500 text-slate-950 text-xs font-medium items-center justify-between gap-2 shrink-0">
             <span id="topAlertText"></span>
             <div class="flex items-center gap-2">
@@ -220,18 +246,23 @@
                 <span id="activeScopeChip" class="hidden xl:inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">All Accounts</span>
             </div>
 
-            <!-- Search + Gmail Advanced Filter Popover -->
+            <!-- Search + Adjacent Fast Refresh + Gmail Advanced Filter Popover -->
             <div class="flex-1 max-w-2xl mx-auto relative dropdown-root">
-                <form onsubmit="app.runSearchForm(event)" class="relative flex items-center">
-                    <i class="ph ph-magnifying-glass absolute left-3.5 text-slate-400 text-base pointer-events-none"></i>
-                    <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail or type name/email (from:, to:, has:attachment)... Press /" class="w-full pl-10 pr-20 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
-                    <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-10 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
-                        <i class="ph-bold ph-x text-xs"></i>
+                <div class="flex items-center gap-1.5">
+                    <form onsubmit="app.runSearchForm(event)" class="relative flex-1 flex items-center min-w-0">
+                        <i class="ph ph-magnifying-glass absolute left-3 text-slate-400 text-base pointer-events-none"></i>
+                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail or type name/email (from:, to:, has:attachment)... Press /" class="w-full pl-9 pr-16 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
+                        <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-9 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
+                            <i class="ph-bold ph-x text-xs"></i>
+                        </button>
+                        <button type="button" onclick="document.getElementById('acDropdown')?.classList.add('hidden');app.togglePopover('advSearchPopover')" class="absolute right-1.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
+                            <i class="ph-bold ph-sliders-horizontal text-sm"></i>
+                        </button>
+                    </form>
+                    <button type="button" id="headerRefreshBtn" onclick="app.syncNow(true)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-200 hover:text-brand-600 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors" title="Refresh Mailbox Now (U)">
+                        <i id="syncSpinnerIcon" class="ph-bold ph-arrows-clockwise text-base"></i>
                     </button>
-                    <button type="button" onclick="document.getElementById('acDropdown')?.classList.add('hidden');app.togglePopover('advSearchPopover')" class="absolute right-2 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
-                        <i class="ph-bold ph-sliders-horizontal text-sm"></i>
-                    </button>
-                </form>
+                </div>
 
                 <div id="advSearchPopover" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter' && document.getElementById('acDropdown')?.classList.contains('hidden') && ['INPUT','SELECT'].includes(event.target.tagName)){event.preventDefault();app.applyAdvSearch();}" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[520px] max-w-[94vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
                     <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -299,9 +330,6 @@
 
             <!-- Right Controls -->
             <div class="flex items-center gap-1 sm:gap-1.5 min-w-fit">
-                <button onclick="app.syncNow(true)" class="p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Sync Mailboxes Now (U)">
-                    <i id="syncSpinnerIcon" class="ph ph-arrows-clockwise text-lg"></i>
-                </button>
 
                 <div class="relative dropdown-root">
                     <button onclick="app.togglePopover('bellPopover')" class="relative p-2 rounded-xl text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Auto-Sync &amp; Notifications">
@@ -393,15 +421,23 @@
             </div>
         </header>
 
+        <!-- Compact Mobile Account Switcher Bar (< 640px) -->
+        <div id="mobileAccountBar" class="flex sm:hidden items-center gap-1.5 px-3 py-1.5 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 overflow-x-auto shrink-0">
+            <button id="mobileUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+                <i class="ph-bold ph-tray text-xs"></i><span>Unified</span>
+            </button>
+            <div id="mobileAccountChips" class="flex items-center gap-1.5 overflow-x-auto"></div>
+        </div>
+
         <!-- Dynamic Resizable Split-View Workspace -->
-        <div id="mainWorkspaceRow" class="flex-1 flex overflow-hidden relative">
-            <!-- Far-Left Multi-Account Rail -->
-            <div class="hidden sm:flex w-14 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-3 gap-2.5 z-20">
-                <button id="railUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-sm" title="All Accounts Unified Inbox">
-                    <i class="ph-bold ph-tray text-lg"></i>
+        <div id="mainWorkspaceRow" class="flex-1 flex overflow-hidden relative min-h-0">
+            <!-- Far-Left Multi-Account Rail (Compact Profile Size) -->
+            <div class="hidden sm:flex w-11 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2.5 gap-2 z-20">
+                <button id="railUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm" title="All Accounts Unified Inbox">
+                    <i class="ph-bold ph-tray text-sm"></i>
                 </button>
-                <div class="w-6 h-px bg-slate-300 dark:bg-slate-800"></div>
-                <div id="accountRailAvatars" class="flex flex-col items-center gap-2.5 overflow-y-auto"></div>
+                <div class="w-5 h-px bg-slate-300 dark:bg-slate-800"></div>
+                <div id="accountRailAvatars" class="flex flex-col items-center gap-2 overflow-y-auto"></div>
             </div>
 
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
@@ -656,7 +692,14 @@
                                     <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply (Press R)... Select text or click any picture to insert a link!" class="rich-editor min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
                                     <div id="inlineFwdAtts" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
                                     <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                                        <button onclick="app.popoutInlineReply()" class="text-xs text-slate-500 hover:text-brand-600 flex items-center gap-1"><i class="ph ph-arrows-out-simple"></i> Full editor</button>
+                                        <div class="flex items-center gap-2">
+                                            <label class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer inline-flex items-center gap-1.5 transition-colors" title="Attach Files">
+                                                <i class="ph-bold ph-paperclip text-sm text-brand-600"></i>
+                                                <span>Attach</span>
+                                                <input type="file" multiple onchange="app.attachInlineFiles(event)" class="hidden">
+                                            </label>
+                                            <button type="button" onclick="app.popoutInlineReply()" class="text-xs text-slate-500 hover:text-brand-600 flex items-center gap-1"><i class="ph ph-arrows-out-simple"></i> Full editor</button>
+                                        </div>
                                         <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
                                             <button onclick="app.sendInline()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
                                                 <i class="ph-bold ph-paper-plane-right"></i><span id="inlineSendLabel">Send Reply</span>
@@ -1736,6 +1779,7 @@
             collapsedMsgIds: {},
             selectedKeys: new Set(),
             replyMode: 'reply',
+            inlineAtts: [],
             inlineFwdAtts: [],
             composeAtts: [],
             composeReplyMeta: {},
@@ -1813,25 +1857,42 @@
                 this.startSyncLoop();
 
                 if (this.accounts.length > 0) {
-                    await this.hydrateFastCache();
                     const initialKey = this.getViewCacheKey();
+                    // 0ms synchronous snapshot paint before IndexedDB or network resolves
+                    try {
+                        const quickSnap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
+                        if (Array.isArray(quickSnap[initialKey]) && quickSnap[initialKey].length) {
+                            quickSnap[initialKey].forEach(th => {
+                                if (th?.compositeKey) this.threadCache.set(th.compositeKey, th);
+                            });
+                            this.threads = quickSnap[initialKey];
+                            this.viewMap.set(initialKey, quickSnap[initialKey]);
+                            this.renderAll();
+                        }
+                    } catch (_) {}
+
+                    await this.hydrateFastCache();
                     const cachedKeys = this.folderCache.get(initialKey);
                     if (cachedKeys?.length) {
                         const hydrated = cachedKeys.map(k => this.threadCache.get(k)).filter(Boolean);
-                        this.threads = hydrated;
-                        this.viewMap.set(initialKey, hydrated);
-                        this.renderAll();
+                        if (hydrated.length) {
+                            this.threads = hydrated;
+                            this.viewMap.set(initialKey, hydrated);
+                            this.renderAll();
+                        }
                     }
 
-                    // Complete one-time load for initial Inbox view + parallel photo & contact auto-sync
+                    // Prioritize initial Inbox load first so network & CPU aren't choked on desktop or mobile
                     this.loadCurrentMailbox();
-                    this.fetchUserPhotos();
-                    this.refreshAttachmentIdsIndex();
-                    this.autoSyncAllMailContacts(false);
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
                         this.renderSidebar();
                     });
+                    setTimeout(() => {
+                        this.fetchUserPhotos();
+                        this.refreshAttachmentIdsIndex();
+                        this.autoSyncAllMailContacts(false);
+                    }, 2200);
                 }
             },
 
@@ -4214,9 +4275,22 @@
                 if (this.hoverTimer) { clearTimeout(this.hoverTimer); this.hoverTimer = null; }
             },
 
+            saveQuickSnapshot(viewKey, threadsArr) {
+                try {
+                    const snap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
+                    snap[viewKey] = (threadsArr || []).slice(0, 35).map(t => ({
+                        ...t,
+                        fullLoaded: false,
+                        messages: (t.messages || []).slice(-1).map(m => ({ ...m, bodyHtml: `<p>${esc(m.snippet || '')}</p>` }))
+                    }));
+                    localStorage.setItem('pm_quick_snap_v1', JSON.stringify(snap));
+                } catch (_) {}
+            },
+
             async loadCurrentMailbox(forceReload = false) {
                 if (!this.accounts.length) return;
-                this.renderLimit = 80;
+                const isMobileView = window.innerWidth < 640;
+                this.renderLimit = isMobileView ? 45 : 80;
 
                 if (this.currentFolder === 'snoozed') {
                     this.stopPagination();
@@ -4273,28 +4347,42 @@
                 const collectedMap = new Map();
 
                 let pageNum = 0;
+                let hadFetchError = false;
+                const chunkSize = isMobileView ? 15 : 25;
+                const concurrency = isMobileView ? 6 : 12;
+
                 while (this.loadReqId === reqId) {
                     pageNum++;
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
+                    // Fast initial page (35 items) so first screen paints almost instantaneously, then 100 per page
+                    const pageMax = pageNum === 1 ? 35 : 100;
+
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
-                        try {
-                            if (customF && !this.searchQuery && !customF.gmailLabelIds?.[acc.email]) {
+                        for (let attempt = 0; attempt < 2; attempt++) {
+                            try {
+                                if (customF && !this.searchQuery && !customF.gmailLabelIds?.[acc.email]) {
+                                    pageTokens[acc.email] = null;
+                                    return { email: acc.email, items: [] };
+                                }
+                                const listParams = this.buildThreadListParams(acc.email);
+                                const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
+                                const res = await this.gmailReq(acc.email, `/threads?maxResults=${pageMax}&${listParams}${tokParam}`);
+                                pageTokens[acc.email] = res.nextPageToken || null;
+                                const rawItems = res.threads || [];
+                                if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
+                                rawItems.forEach(it => this.knownIds[acc.email].add(it.id));
+                                return { email: acc.email, items: rawItems };
+                            } catch (_) {
+                                if (attempt === 0) {
+                                    await sleep(500);
+                                    continue;
+                                }
+                                hadFetchError = true;
                                 pageTokens[acc.email] = null;
                                 return { email: acc.email, items: [] };
                             }
-                            const listParams = this.buildThreadListParams(acc.email);
-                            const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
-                            const res = await this.gmailReq(acc.email, `/threads?maxResults=100&${listParams}${tokParam}`);
-                            pageTokens[acc.email] = res.nextPageToken || null;
-                            const rawItems = res.threads || [];
-                            if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
-                            rawItems.forEach(it => this.knownIds[acc.email].add(it.id));
-                            return { email: acc.email, items: rawItems };
-                        } catch (_) {
-                            pageTokens[acc.email] = null;
-                            return { email: acc.email, items: [] };
                         }
                     }));
 
@@ -4304,25 +4392,25 @@
                     pageResponses.forEach(pr => pr.items.forEach((it, idx) => batchItems.push({
                         email: pr.email,
                         id: it.id,
-                        forceFresh: pageNum === 1 && idx < 40
+                        forceFresh: pageNum === 1 && idx < 35
                     })));
 
-                    // Stream in chunks of 25 with high HTTP/2 concurrency (12) so first rows appear almost immediately
-                    for (let offset = 0; offset < batchItems.length; offset += 25) {
+                    for (let offset = 0; offset < batchItems.length; offset += chunkSize) {
                         if (this.loadReqId !== reqId) return;
-                        const slice = batchItems.slice(offset, offset + 25);
-                        const fetched = await batchRun(slice, 12, (item) =>
+                        const slice = batchItems.slice(offset, offset + chunkSize);
+                        const fetched = await batchRun(slice, concurrency, (item) =>
                             this.fetchThreadSummary(item.email, item.id, 'metadata', item.forceFresh).catch(() => null)
                         );
                         fetched.filter(Boolean).forEach(th => collectedMap.set(th.compositeKey, th));
 
-                        if (this.loadReqId === reqId) {
+                        if (this.loadReqId === reqId && collectedMap.size > 0) {
                             const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
                             this.threads = mergedNow;
                             this.viewMap.set(viewKey, mergedNow);
+                            if (pageNum === 1 && offset === 0) this.saveQuickSnapshot(viewKey, mergedNow);
                             statusChip.textContent = `Loading (${mergedNow.length})…`;
                             statusChip.classList.remove('hidden');
-                            pagFooterText.textContent = `Loaded ${mergedNow.length} conversations — fetching complete mailbox…`;
+                            pagFooterText.textContent = `Loaded ${mergedNow.length} conversations…`;
                             pagFooter.classList.remove('hidden');
                             this.renderThreadList();
                         }
@@ -4353,11 +4441,16 @@
                     });
                 }
 
-                const finalSorted = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                let finalSorted = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                if (finalSorted.length === 0 && hadFetchError && this.threads.length > 0) {
+                    finalSorted = this.threads;
+                } else {
+                    this.completedViews.add(viewKey);
+                    this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
+                    if (finalSorted.length > 0) this.saveQuickSnapshot(viewKey, finalSorted);
+                }
                 this.threads = finalSorted;
                 this.viewMap.set(viewKey, finalSorted);
-                this.completedViews.add(viewKey);
-                this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
                 this.isPaginating = false;
 
                 if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery) {
@@ -4397,10 +4490,16 @@
             async syncNow(manualToast = false) {
                 const icon = document.getElementById('syncSpinnerIcon');
                 icon.classList.add('animate-spin');
-                await this.backgroundDeltaCheck(true);
-                await this.loadCurrentMailbox(true);
-                icon.classList.remove('animate-spin');
-                if (manualToast) this.toast('All Gmail accounts synced');
+                try {
+                    await this.loadCurrentMailbox(true);
+                    const otherAccs = this.accounts.filter(a => !this.getTargetAccounts().some(t => t.email === a.email));
+                    await Promise.all(otherAccs.map(a => this.refreshAccurateUnreadCount(a.email)));
+                    const lbl = document.getElementById('lastSyncLabel');
+                    if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                    if (manualToast) this.toast('Mailbox refreshed');
+                } finally {
+                    icon.classList.remove('animate-spin');
+                }
             },
 
             async backgroundDeltaCheck(force = false) {
@@ -4572,24 +4671,44 @@
                 if (chip) chip.textContent = this.accountScope === 'ALL' ? `All Accounts (${this.accounts.length})` : this.accountScope;
 
                 document.getElementById('headerAvatarStack').innerHTML = this.accounts.slice(0, 4).map((a, i) =>
-                    renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-7 h-7', 'rounded-full ring-2 ring-white dark:ring-slate-900')
+                    renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6', 'rounded-full ring-2 ring-white dark:ring-slate-900')
                 ).join('');
 
                 document.getElementById('railUnifiedBtn').className = this.accountScope === 'ALL'
-                    ? 'w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md'
-                    : 'w-10 h-10 rounded-2xl bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
+                    ? 'w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm'
+                    : 'w-8 h-8 rounded-xl bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
 
                 document.getElementById('accountRailAvatars').innerHTML = this.accounts.map((a, i) => `
-                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative ${this.accountScope === a.email ? 'ring-2 ring-brand-600 rounded-2xl scale-105' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
-                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-10 h-10', 'rounded-2xl')}
-                        ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
+                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative ${this.accountScope === a.email ? 'ring-2 ring-brand-600 rounded-xl scale-105' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
+                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-8 h-8', 'rounded-xl')}
+                        ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white text-[8.5px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
                     </button>
                 `).join('');
+
+                const mobUniBtn = document.getElementById('mobileUnifiedBtn');
+                if (mobUniBtn) {
+                    mobUniBtn.className = this.accountScope === 'ALL'
+                        ? 'px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-brand-600 text-white'
+                        : 'px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800';
+                }
+                const mobChips = document.getElementById('mobileAccountChips');
+                if (mobChips) {
+                    mobChips.innerHTML = this.accounts.map((a, i) => {
+                        const active = this.accountScope === a.email;
+                        return `
+                            <button onclick="app.selectAccountScope('${esc(a.email)}')" class="px-2 py-0.5 rounded-lg text-[11px] flex items-center gap-1.5 shrink-0 border ${active ? 'bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+                                ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-4 h-4', 'rounded-full')}
+                                <span class="max-w-[110px] truncate">${esc(a.email.split('@')[0])}</span>
+                                ${a.unread > 0 ? `<span class="px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold">${a.unread}</span>` : ''}
+                            </button>
+                        `;
+                    }).join('');
+                }
 
                 document.getElementById('accountPopoverList').innerHTML = this.accounts.map((a, i) => `
                     <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${this.accountScope === a.email ? 'border-brand-500' : 'border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2">
                         <button onclick="app.selectAccountScope('${esc(a.email)}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
-                            ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-8 h-8', 'rounded-xl')}
+                            ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-7 h-7', 'rounded-lg')}
                             <div class="min-w-0">
                                 <div class="font-semibold truncate">${esc(a.displayName)}</div>
                                 <div class="text-[10px] text-slate-400 truncate">${esc(a.email)}</div>
@@ -5565,11 +5684,10 @@
 
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                const last = t.messages[t.messages.length - 1] || {};
                 const fwdFields = document.getElementById('inlineFwdFields');
                 const ed = document.getElementById('inlineReplyEditor');
                 const sendLbl = document.getElementById('inlineSendLabel');
-                document.getElementById('inlineFromHint').textContent = `Sending as ${t.accountEmail}`;
+                document.getElementById('inlineFromHint').textContent = t.accountEmail;
 
                 if (mode === 'forward') {
                     fwdFields.classList.remove('hidden');
@@ -5585,18 +5703,40 @@
                     if (!ed.innerText.trim() || ed.querySelector('.pm-fwd-history')) {
                         ed.innerHTML = `<p><br></p>${this.getSignatureBlockHtml(t.accountEmail, 'reply')}`;
                     }
-                    document.getElementById('inlineFromHint').textContent = mode === 'replyAll'
-                        ? `Reply All from ${t.accountEmail}`
-                        : `Replying to ${last.senderEmail} from ${t.accountEmail}`;
                 }
             },
 
+            attachInlineFiles(event) {
+                const files = Array.from(event.target.files || []);
+                files.forEach(f => {
+                    const r = new FileReader();
+                    r.onload = () => {
+                        const b64 = String(r.result).split(',')[1] || '';
+                        const kb = Math.max(1, Math.round(f.size / 1024));
+                        this.inlineAtts.push({
+                            name: f.name,
+                            size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`,
+                            mimeType: f.type || 'application/octet-stream',
+                            base64Data: b64
+                        });
+                        this.renderInlineFwdAtts();
+                    };
+                    r.readAsDataURL(f);
+                });
+                event.target.value = '';
+            },
+
             renderInlineFwdAtts() {
-                document.getElementById('inlineFwdAtts').innerHTML = this.inlineFwdAtts.map((a, i) => `
+                const combined = [
+                    ...this.inlineFwdAtts.map((a, i) => ({ a, kind: 'fwd', idx: i })),
+                    ...this.inlineAtts.map((a, i) => ({ a, kind: 'new', idx: i }))
+                ];
+                document.getElementById('inlineFwdAtts').innerHTML = combined.map(({ a, kind, idx }) => `
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs">
                         <i class="ph ph-paperclip text-brand-600"></i>
-                        <span class="truncate max-w-[160px]">${esc(a.name)}</span>
-                        <button type="button" onclick="app.inlineFwdAtts.splice(${i},1);app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        <span class="truncate max-w-[180px]">${esc(a.name)}</span>
+                        <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
+                        <button type="button" onclick="${kind === 'fwd' ? `app.inlineFwdAtts.splice(${idx},1)` : `app.inlineAtts.splice(${idx},1)`};app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
             },
@@ -5649,7 +5789,7 @@
                     return {
                         fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
                         subject: t.subject.toLowerCase().startsWith('fwd:') ? t.subject : `Fwd: ${t.subject}`,
-                        htmlBody, attachments: hydratedAtts, threadId: null
+                        htmlBody, attachments: [...hydratedAtts, ...this.inlineAtts], threadId: null
                     };
                 }
 
@@ -5661,7 +5801,7 @@
                     htmlBody,
                     inReplyTo: last.messageIdHeader || '',
                     references: [last.referencesHeader, last.messageIdHeader].filter(Boolean).join(' '),
-                    attachments: [], threadId: t.id
+                    attachments: [...this.inlineAtts], threadId: t.id
                 };
             },
 
@@ -5671,6 +5811,7 @@
                 document.getElementById('inlineReplyEditor').innerHTML = '';
                 document.getElementById('inlineFwdTo').value = '';
                 this.inlineFwdAtts = [];
+                this.inlineAtts = [];
                 this.renderInlineFwdAtts();
                 this.queueSendWithUndo(payload);
             },
@@ -5680,12 +5821,16 @@
                 if (!t) return;
                 const last = t.messages[t.messages.length - 1] || {};
                 const edHtml = document.getElementById('inlineReplyEditor').innerHTML;
+                const carriedAtts = [...this.inlineFwdAtts, ...this.inlineAtts];
+                this.inlineAtts = [];
+                this.renderInlineFwdAtts();
                 this.openCompose({
                     fromEmail: t.accountEmail,
                     to: this.replyMode === 'forward' ? document.getElementById('inlineFwdTo').value : last.senderEmail,
                     cc: this.replyMode === 'forward' ? document.getElementById('inlineFwdCc').value : (this.replyMode === 'replyAll' ? last.cc : ''),
                     subject: `${this.replyMode === 'forward' ? 'Fwd' : 'Re'}: ${t.subject}`,
                     bodyHtml: edHtml,
+                    attachments: carriedAtts,
                     threadId: this.replyMode === 'forward' ? null : t.id
                 });
             },
