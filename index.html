@@ -3391,22 +3391,51 @@
                 this.renderThreadList();
             },
 
+            getScopedCustomFolders(scope = this.accountScope) {
+                const folders = this.meta.customFolders || [];
+                if (scope === 'ALL') return folders;
+                return folders.filter(cf => Boolean(cf.gmailLabelIds && cf.gmailLabelIds[scope]));
+            },
+
             async syncGmailLabelsWithCustomFolders() {
+                const defaultStarterIds = new Set(['cf_clients', 'cf_finance', 'cf_projects']);
                 for (const acc of this.accounts) {
                     try {
                         const data = await this.gmailReq(acc.email, '/labels');
-                        const userLabels = (data.labels || []).filter(l => l.type === 'user');
+                        const userLabels = (data.labels || []).filter(l => l.type === 'user' && !l.name.startsWith('CATEGORY_'));
+                        const validLabelIds = new Set(userLabels.map(l => l.id));
+
+                        // Prune stale label mappings for this account if deleted in Gmail
+                        for (const cf of this.meta.customFolders) {
+                            if (cf.gmailLabelIds?.[acc.email] && !validLabelIds.has(cf.gmailLabelIds[acc.email])) {
+                                delete cf.gmailLabelIds[acc.email];
+                            }
+                        }
+
+                        // Link existing folders that match by name or labelId for this account
                         for (const cf of this.meta.customFolders) {
                             cf.gmailLabelIds = cf.gmailLabelIds || {};
+                            if (cf.gmailLabelIds[acc.email]) continue;
                             const match = userLabels.find(l => l.name.toLowerCase() === cf.name.toLowerCase());
-                            if (match) cf.gmailLabelIds[acc.email] = match.id;
+                            if (match) {
+                                cf.gmailLabelIds[acc.email] = match.id;
+                            }
                         }
-                        userLabels.slice(0, 15).forEach((gl, idx) => {
-                            if (gl.name.startsWith('CATEGORY_')) return;
-                            const exists = this.meta.customFolders.find(c => c.name.toLowerCase() === gl.name.toLowerCase());
-                            if (!exists) {
+
+                        // Import this account's own Gmail user labels as account-scoped custom folders
+                        userLabels.slice(0, 25).forEach((gl, idx) => {
+                            const alreadyLinkedToAcc = this.meta.customFolders.find(c => c.gmailLabelIds?.[acc.email] === gl.id);
+                            if (alreadyLinkedToAcc) {
+                                alreadyLinkedToAcc.name = gl.name;
+                                return;
+                            }
+                            const sameNameFolder = this.meta.customFolders.find(c => c.name.toLowerCase() === gl.name.toLowerCase());
+                            if (sameNameFolder) {
+                                sameNameFolder.gmailLabelIds = sameNameFolder.gmailLabelIds || {};
+                                sameNameFolder.gmailLabelIds[acc.email] = gl.id;
+                            } else {
                                 this.meta.customFolders.push({
-                                    id: 'cf_' + gl.id.replace(/[^a-z0-9]/gi, ''),
+                                    id: 'cf_' + acc.email.replace(/[^a-z0-9]/gi, '_') + '_' + gl.id.replace(/[^a-z0-9]/gi, ''),
                                     name: gl.name,
                                     color: FOLDER_COLORS[idx % FOLDER_COLORS.length].id,
                                     gmailLabelIds: { [acc.email]: gl.id }
@@ -3415,6 +3444,15 @@
                         });
                     } catch (_) {}
                 }
+
+                // Remove unlinked starter placeholder folders once real account labels exist
+                const hasRealAccountFolders = this.meta.customFolders.some(cf => cf.gmailLabelIds && Object.keys(cf.gmailLabelIds).length > 0);
+                if (hasRealAccountFolders) {
+                    this.meta.customFolders = this.meta.customFolders.filter(cf =>
+                        !defaultStarterIds.has(cf.id) || (cf.gmailLabelIds && Object.keys(cf.gmailLabelIds).length > 0)
+                    );
+                }
+
                 this.saveMeta();
                 this.renderSidebar();
             },
@@ -3570,14 +3608,18 @@
                     return;
                 }
 
-                if (this.meta.customFolders.some(f => f.name.toLowerCase() === name.toLowerCase())) {
-                    this.toast('Folder already exists');
+                const targetAccsForFolder = this.getTargetAccounts();
+                const duplicateInScope = this.getScopedCustomFolders().some(f => f.name.toLowerCase() === name.toLowerCase());
+                if (duplicateInScope) {
+                    this.toast('Folder already exists in this account');
                     return;
                 }
-                const newF = { id: 'cf_' + Date.now(), name, color: this.nfSelectedColor, gmailLabelIds: {} };
-                this.meta.customFolders.push(newF);
+                const existingSameName = this.meta.customFolders.find(f => f.name.toLowerCase() === name.toLowerCase());
+                const folderObj = existingSameName || { id: 'cf_' + Date.now(), name, color: this.nfSelectedColor, gmailLabelIds: {} };
+                folderObj.color = this.nfSelectedColor;
+                if (!existingSameName) this.meta.customFolders.push(folderObj);
                 this.closeModal('newFolderModal');
-                for (const acc of this.accounts) await this.ensureGmailLabelForFolder(newF, acc.email);
+                for (const acc of targetAccsForFolder) await this.ensureGmailLabelForFolder(folderObj, acc.email);
                 this.saveMeta();
                 this.renderAll();
                 this.toast(`Created folder "${name}"`);
@@ -3996,10 +4038,37 @@
                 });
             },
 
-            async fetchThreadSummary(email, threadId, format = 'metadata') {
+            async refreshAccurateUnreadCount(email) {
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return;
+                const inboxViewKey = this.getViewCacheKey(email, 'inbox', 'ALL', '');
+                if (this.completedViews.has(inboxViewKey) && this.viewMap.has(inboxViewKey)) {
+                    const liveThreads = this.viewMap.get(inboxViewKey) || [];
+                    acc.unread = liveThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
+                    this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
+                    return;
+                }
+                try {
+                    const res = await this.gmailReq(email, '/threads?labelIds=INBOX&labelIds=UNREAD&maxResults=500');
+                    acc.unread = (res.threads || []).length;
+                    this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
+                } catch (_) {}
+            },
+
+            reconcileAccountUnreadFromLoadedInbox(email, inboxThreads) {
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc || !Array.isArray(inboxThreads)) return;
+                acc.unread = inboxThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
+            },
+
+            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false) {
                 const ck = `${email}::${threadId}`;
                 const cached = this.threadCache.get(ck);
-                if (cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
+                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
 
                 const qParams = format === 'metadata'
                     ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
@@ -4075,9 +4144,12 @@
                     hasAttachment: allAtts.length > 0 || hasAttIndexed || cached?.hasAttachment || false,
                     lastDate: last.internalDate,
                     timeShort: formatInboxDateTime(last.internalDate),
-                    messages: parsedMsgs,
+                    historyId: raw.historyId || cached?.historyId || '',
+                    messages: (format === 'metadata' && cached?.fullLoaded && cached.messages?.length === parsedMsgs.length)
+                        ? cached.messages.map((cm, idx) => ({ ...cm, snippet: parsedMsgs[idx]?.snippet || cm.snippet }))
+                        : parsedMsgs,
                     attachments: allAtts.length ? allAtts : (cached?.attachments || []),
-                    fullLoaded: format === 'full',
+                    fullLoaded: format === 'full' || Boolean(cached?.fullLoaded && cached.messages?.length === parsedMsgs.length),
                     schemaV: format === 'full' ? 2 : (cached?.schemaV || 1)
                 };
                 this.threadCache.set(ck, threadObj);
@@ -4085,18 +4157,29 @@
                 return threadObj;
             },
 
-            buildActiveQuery(email) {
-                if (this.searchQuery) return this.searchQuery;
+            buildThreadListParams(email) {
+                if (this.searchQuery) {
+                    const spamTrashParam = this.searchIncludeSpamTrash ? '&includeSpamTrash=true' : '';
+                    return `q=${encodeURIComponent(this.searchQuery)}${spamTrashParam}`;
+                }
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
                 if (customF) {
-                    return `label:${customF.name.includes(' ') ? `"${customF.name}"` : customF.name}`;
+                    const gid = customF.gmailLabelIds?.[email];
+                    if (gid) return `labelIds=${encodeURIComponent(gid)}`;
+                    return `q=${encodeURIComponent(`label:${customF.name.includes(' ') ? `"${customF.name}"` : customF.name}`)}`;
+                }
+                if (this.currentFolder === 'allmail') {
+                    return `q=${encodeURIComponent('-in:trash -in:spam')}`;
                 }
                 const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
-                let q = sys?.q || 'in:inbox';
+                const labelParams = [];
+                if (sys?.labelMatch) labelParams.push(`labelIds=${encodeURIComponent(sys.labelMatch)}`);
                 if (this.currentFolder === 'inbox' && this.currentCategory !== 'ALL') {
-                    q += ` category:${this.currentCategory.toLowerCase()}`;
+                    const catMeta = CATEGORIES.find(c => c.id === this.currentCategory);
+                    if (catMeta?.gmailLabel) labelParams.push(`labelIds=${encodeURIComponent(catMeta.gmailLabel)}`);
                 }
-                return q;
+                if (labelParams.length) return labelParams.join('&');
+                return `q=${encodeURIComponent(sys?.q || 'in:inbox')}`;
             },
 
             stopPagination() {
@@ -4177,12 +4260,12 @@
                 const targetAccs = this.getTargetAccounts();
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
 
-                // Non-blocking unread count & historyId update in parallel
-                targetAccs.forEach(acc => {
+                // Non-blocking historyId & accurate unread count sync for all connected accounts
+                this.accounts.forEach(acc => {
                     this.gmailReq(acc.email, '/profile').then(p => { this.lastHistoryId[acc.email] = p.historyId; }).catch(() => {});
-                    this.gmailReq(acc.email, '/labels/INBOX').then(lbl => {
-                        if (lbl) { acc.unread = lbl.threadsUnread || 0; this.updateDocTitle(); this.renderSidebar(); this.renderAccountControls(); }
-                    }).catch(() => {});
+                    if (!targetAccs.some(t => t.email === acc.email)) {
+                        this.refreshAccurateUnreadCount(acc.email);
+                    }
                 });
 
                 const pageTokens = {};
@@ -4197,10 +4280,13 @@
 
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
                         try {
-                            const q = this.buildActiveQuery(acc.email);
+                            if (customF && !this.searchQuery && !customF.gmailLabelIds?.[acc.email]) {
+                                pageTokens[acc.email] = null;
+                                return { email: acc.email, items: [] };
+                            }
+                            const listParams = this.buildThreadListParams(acc.email);
                             const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
-                            const spamTrashParam = (this.searchQuery && this.searchIncludeSpamTrash) ? '&includeSpamTrash=true' : '';
-                            const res = await this.gmailReq(acc.email, `/threads?maxResults=100&q=${encodeURIComponent(q)}${spamTrashParam}${tokParam}`);
+                            const res = await this.gmailReq(acc.email, `/threads?maxResults=100&${listParams}${tokParam}`);
                             pageTokens[acc.email] = res.nextPageToken || null;
                             const rawItems = res.threads || [];
                             if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
@@ -4215,14 +4301,18 @@
                     if (this.loadReqId !== reqId) return;
 
                     const batchItems = [];
-                    pageResponses.forEach(pr => pr.items.forEach(it => batchItems.push({ email: pr.email, id: it.id })));
+                    pageResponses.forEach(pr => pr.items.forEach((it, idx) => batchItems.push({
+                        email: pr.email,
+                        id: it.id,
+                        forceFresh: pageNum === 1 && idx < 40
+                    })));
 
                     // Stream in chunks of 25 with high HTTP/2 concurrency (12) so first rows appear almost immediately
                     for (let offset = 0; offset < batchItems.length; offset += 25) {
                         if (this.loadReqId !== reqId) return;
                         const slice = batchItems.slice(offset, offset + 25);
                         const fetched = await batchRun(slice, 12, (item) =>
-                            this.fetchThreadSummary(item.email, item.id, 'metadata').catch(() => null)
+                            this.fetchThreadSummary(item.email, item.id, 'metadata', item.forceFresh).catch(() => null)
                         );
                         fetched.filter(Boolean).forEach(th => collectedMap.set(th.compositeKey, th));
 
@@ -4270,6 +4360,15 @@
                 this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
                 this.isPaginating = false;
 
+                if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery) {
+                    targetAccs.forEach(acc => {
+                        const accInbox = finalSorted.filter(t => t.accountEmail === acc.email);
+                        this.reconcileAccountUnreadFromLoadedInbox(acc.email, accInbox);
+                    });
+                } else {
+                    targetAccs.forEach(acc => this.refreshAccurateUnreadCount(acc.email));
+                }
+
                 document.getElementById('listLoadingBar').classList.add('hidden');
                 statusChip.classList.add('hidden');
                 pagFooter.classList.add('hidden');
@@ -4306,49 +4405,85 @@
 
             async backgroundDeltaCheck(force = false) {
                 const newArrivals = [];
+                let anyInboxChanged = false;
+
                 for (const acc of this.accounts) {
                     try {
                         const prof = await this.gmailReq(acc.email, '/profile');
-                        if (!force && this.lastHistoryId[acc.email] && this.lastHistoryId[acc.email] === prof.historyId) continue;
+                        const historyChanged = !this.lastHistoryId[acc.email] || this.lastHistoryId[acc.email] !== prof.historyId;
+                        if (!force && !historyChanged) continue;
                         this.lastHistoryId[acc.email] = prof.historyId;
 
-                        const inboxLbl = await this.gmailReq(acc.email, '/labels/INBOX').catch(() => null);
-                        if (inboxLbl) acc.unread = inboxLbl.threadsUnread || 0;
-
-                        const list = await this.gmailReq(acc.email, '/threads?maxResults=15&q=in:inbox');
+                        const list = await this.gmailReq(acc.email, '/threads?labelIds=INBOX&maxResults=25');
                         const items = list.threads || [];
                         if (!this.knownIds[acc.email]) {
                             this.knownIds[acc.email] = new Set(items.map(x => x.id));
-                            continue;
                         }
 
-                        for (const it of items) {
-                            if (!this.knownIds[acc.email].has(it.id)) {
-                                this.knownIds[acc.email].add(it.id);
-                                const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata').catch(() => null);
+                        const updatedThreads = [];
+                        await batchRun(items, 6, async (it) => {
+                            const ck = `${acc.email}::${it.id}`;
+                            const prev = this.threadCache.get(ck);
+                            const isBrandNewId = !this.knownIds[acc.email].has(it.id);
+                            this.knownIds[acc.email].add(it.id);
+
+                            // Re-fetch metadata when thread is new, not cached yet, or its historyId/position changed (e.g. a new reply arrived!)
+                            if (isBrandNewId || !prev || (it.historyId && prev.historyId && it.historyId !== prev.historyId) || force) {
+                                const summary = await this.fetchThreadSummary(acc.email, it.id, 'metadata', true).catch(() => null);
                                 if (summary) {
-                                    for (const rule of this.meta.filterRules) {
-                                        if (this.threadMatchesRule(summary, rule)) {
-                                            await this.applyRuleActionsToThread(summary, rule);
-                                        }
-                                    }
-                                    if (summary.unread) newArrivals.push(summary);
-                                    // Prepend into cached Inbox views so Inbox stays 100% up-to-date without full reload!
-                                    ['ALL', acc.email].forEach(sc => {
-                                        ['ALL', summary.category].forEach(cat => {
-                                            const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
-                                            if (this.viewMap.has(vk)) {
-                                                const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== summary.compositeKey);
-                                                this.viewMap.set(vk, [summary, ...cur]);
-                                            }
-                                        });
-                                    });
-                                    if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
-                                        this.threads = [summary, ...this.threads.filter(x => x.compositeKey !== summary.compositeKey)];
+                                    const gotNewerReply = prev && (summary.lastDate > prev.lastDate || summary.messages.length > prev.messages.length);
+                                    const stateChanged = !prev || isBrandNewId || gotNewerReply || summary.unread !== prev.unread || summary.starred !== prev.starred;
+                                    if (stateChanged) {
+                                        updatedThreads.push({ summary, isNewOrReply: isBrandNewId || gotNewerReply });
                                     }
                                 }
                             }
+                        });
+
+                        for (const { summary, isNewOrReply } of updatedThreads) {
+                            anyInboxChanged = true;
+                            if (isNewOrReply) {
+                                for (const rule of this.meta.filterRules) {
+                                    if (this.threadMatchesRule(summary, rule)) {
+                                        await this.applyRuleActionsToThread(summary, rule);
+                                    }
+                                }
+                                const lastMsg = summary.messages[summary.messages.length - 1];
+                                const fromOther = (lastMsg?.senderEmail || '').toLowerCase() !== acc.email.toLowerCase();
+                                if (summary.unread && fromOther) {
+                                    newArrivals.push(summary);
+                                }
+                            }
+
+                            // Update cached Inbox views and re-sort by lastDate so replied threads rise to the top!
+                            ['ALL', acc.email].forEach(sc => {
+                                ['ALL', summary.category].forEach(cat => {
+                                    const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                                    if (this.viewMap.has(vk)) {
+                                        const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== summary.compositeKey);
+                                        if ((summary.labelIds || []).includes('INBOX') && (cat === 'ALL' || summary.category === cat)) {
+                                            cur.unshift(summary);
+                                        }
+                                        cur.sort((a, b) => b.lastDate - a.lastDate);
+                                        this.viewMap.set(vk, cur);
+                                    }
+                                });
+                            });
+
+                            if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
+                                const filtered = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
+                                if ((summary.labelIds || []).includes('INBOX') && (this.currentCategory === 'ALL' || summary.category === this.currentCategory)) {
+                                    filtered.unshift(summary);
+                                }
+                                this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
+                            }
+
+                            if (this.activeKey === summary.compositeKey && isNewOrReply) {
+                                await this.openThread(summary.compositeKey);
+                            }
                         }
+
+                        await this.refreshAccurateUnreadCount(acc.email);
                     } catch (_) {}
                 }
 
@@ -4358,6 +4493,9 @@
                     this.saveMeta();
                     this.schedulePersistFastCache();
                     this.notifyNewMessages(newArrivals);
+                    this.renderAll();
+                } else if (anyInboxChanged) {
+                    this.schedulePersistFastCache();
                     this.renderAll();
                 } else {
                     this.renderAccountControls();
@@ -4495,16 +4633,22 @@
                     `;
                 }).join('');
 
-                document.getElementById('customFolderList').innerHTML = this.meta.customFolders.map(cf => {
+                const scopedFolders = this.getScopedCustomFolders();
+                document.getElementById('customFolderList').innerHTML = scopedFolders.map(cf => {
                     const active = this.currentFolder === cf.id;
                     const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
                     const count = Object.values(this.meta.threadFolders).filter(arr => (arr || []).includes(cf.id)).length;
                     const menuId = `cfMenu_${cf.id}`;
+                    const linkedAccs = Object.keys(cf.gmailLabelIds || {});
+                    const accTag = (this.accountScope === 'ALL' && this.accounts.length > 1 && linkedAccs.length > 0)
+                        ? `<span class="text-[9px] px-1 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 truncate max-w-[62px]" title="${esc(linkedAccs.join(', '))}">${esc(linkedAccs[0].split('@')[0])}${linkedAccs.length > 1 ? `+${linkedAccs.length - 1}` : ''}</span>`
+                        : '';
                     return `
                         <li class="group relative dropdown-root flex items-center rounded-xl transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                            <button onclick="app.selectFolder('${esc(cf.id)}')" class="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400'}">
+                            <button onclick="app.selectFolder('${esc(cf.id)}')" class="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400'}">
                                 <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0"></span>
                                 <span class="truncate">${esc(cf.name)}</span>
+                                ${accTag}
                                 ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400">${count}</span>` : ''}
                             </button>
                             <button type="button" onclick="event.stopPropagation();app.togglePopover('${esc(menuId)}')" class="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 mr-0.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-opacity" title="Folder options">
@@ -4571,7 +4715,7 @@
                         `;
                     }).join('');
 
-                    const cfIcons = this.meta.customFolders.map(cf => {
+                    const cfIcons = scopedFolders.map(cf => {
                         const active = this.currentFolder === cf.id;
                         const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
                         return `
@@ -4630,7 +4774,7 @@
                     `<option value="in:sent">Sent Mail</option>`,
                     `<option value="in:spam">Spam</option>`,
                     `<option value="in:trash">Trash</option>`,
-                    ...this.meta.customFolders.map(cf => {
+                    ...this.getScopedCustomFolders().map(cf => {
                         const lblVal = cf.name.includes(' ') ? `label:"${esc(cf.name)}"` : `label:${esc(cf.name)}`;
                         return `<option value="${lblVal}">Custom Folder: ${esc(cf.name)}</option>`;
                     })
@@ -4683,7 +4827,7 @@
                     bulkBar.classList.remove('hidden');
                     bulkBar.classList.add('flex');
                     document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
-                    document.getElementById('bulkMoveMenu').innerHTML = this.meta.customFolders.map(f => `
+                    document.getElementById('bulkMoveMenu').innerHTML = this.getScopedCustomFolders().map(f => `
                         <button onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
                             <span>${esc(f.name)}</span>
@@ -5209,7 +5353,7 @@
                 const folderIds = this.meta.threadFolders[t.compositeKey] || [];
                 document.getElementById('readerFolderMenu').innerHTML = `
                     <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Move to Custom Folder</div>
-                    ${this.meta.customFolders.map(f => {
+                    ${this.getScopedCustomFolders(t.accountEmail).map(f => {
                         const has = folderIds.includes(f.id);
                         const col = FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0];
                         return `
@@ -5875,6 +6019,10 @@
                     this.prefs.lastSingleAccount = scope;
                     this.savePrefs();
                 }
+                if (this.meta.customFolders.some(cf => cf.id === this.currentFolder)) {
+                    const stillVisible = this.getScopedCustomFolders(scope).some(cf => cf.id === this.currentFolder);
+                    if (!stillVisible) this.currentFolder = 'inbox';
+                }
                 this.activeKey = null;
                 this.selectedKeys.clear();
                 this.closeAllPopovers();
@@ -6385,7 +6533,26 @@
                     this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'sent', 'ALL', ''));
                     if (payload.threadId) {
                         const ck = `${payload.fromEmail}::${payload.threadId}`;
-                        this.threadCache.delete(ck);
+                        const refreshed = await this.fetchThreadSummary(payload.fromEmail, payload.threadId, 'full', true).catch(() => null);
+                        if (refreshed) {
+                            ['ALL', payload.fromEmail].forEach(sc => {
+                                ['ALL', refreshed.category].forEach(cat => {
+                                    const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                                    if (this.viewMap.has(vk)) {
+                                        const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== ck);
+                                        if ((refreshed.labelIds || []).includes('INBOX')) cur.unshift(refreshed);
+                                        cur.sort((a, b) => b.lastDate - a.lastDate);
+                                        this.viewMap.set(vk, cur);
+                                    }
+                                });
+                            });
+                            if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === payload.fromEmail)) {
+                                const cur = this.threads.filter(x => x.compositeKey !== ck);
+                                if ((refreshed.labelIds || []).includes('INBOX')) cur.unshift(refreshed);
+                                this.threads = cur.sort((a, b) => b.lastDate - a.lastDate);
+                                this.renderThreadList();
+                            }
+                        }
                         if (this.activeKey === ck) await this.openThread(ck);
                     }
                     if (this.currentFolder === 'sent') await this.loadCurrentMailbox(true);
