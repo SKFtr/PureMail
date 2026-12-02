@@ -388,9 +388,12 @@
                 <div class="flex items-center gap-1.5">
                     <form onsubmit="app.runSearchForm(event)" class="relative flex-1 flex items-center min-w-0">
                         <i class="ph ph-magnifying-glass absolute left-3 text-slate-400 text-base pointer-events-none"></i>
-                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search entire mail by exact word, phrase, sender, or attachment... (Press /)" class="w-full pl-9 pr-16 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
-                        <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-9 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
+                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail by exact word, phrase, or sender... (Press /)" class="w-full pl-9 pr-36 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
+                        <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-[5.8rem] p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
                             <i class="ph-bold ph-x text-xs"></i>
+                        </button>
+                        <button type="button" id="searchAttModeBtn" onclick="app.toggleSearchIncludeAttachments()" class="absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" title="Attachment Search OFF (Mail Text Only) — Click to also search inside attachments">
+                            <i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">No Attach</span>
                         </button>
                         <button type="button" onclick="app.openAdvSearchPopover()" class="absolute right-1.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
                             <i class="ph-bold ph-sliders-horizontal text-sm"></i>
@@ -461,9 +464,10 @@
                                 <select id="asAccountScope" onchange="app.renderScopeDropdownInSearch(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400" title="Eliminates fuzzy/synonym noise and verifies exact whole words"><input id="asExactWord" type="checkbox" checked class="rounded text-emerald-600"><span>Exact word match (No irrelevant fuzzy noise)</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Has attachment</span></label>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400" title="Eliminates fuzzy/synonym noise and verifies exact whole words"><input id="asExactWord" type="checkbox" checked class="rounded text-emerald-600"><span>Exact word match</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-brand-700 dark:text-brand-300" title="When checked, words inside attached PDFs, Word/Excel files, and filenames are also matched. Uncheck to search mail text only."><input id="asSearchInAtt" type="checkbox" class="rounded text-brand-600"><span>Search along with attachments (PDF/Office/Filenames)</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Has attachment only</span></label>
                             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asUnread" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Unread only</span></label>
                         </div>
                         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -2418,6 +2422,7 @@
             quickTab: 'all',
             searchQuery: '',
             searchExactMatch: true,
+            searchIncludeAttachments: false, // false = Mail Text Only | true = Mail + Attachments
             searchSortBy: 'relevance',    // 'relevance' | 'date'
             searchScopeMode: 'anywhere',  // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
             searchFallbackUsed: false,
@@ -2448,7 +2453,7 @@
             composeReplyMeta: {},
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
-            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false },
+            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: false },
             syncTimer: null,
             syncWorker: null,
             swReg: null,
@@ -2613,8 +2618,10 @@
                 }
                 document.getElementById('firebaseJsonIn').value = JSON.stringify(this.fbConfig, null, 2);
                 document.getElementById('oauthClientIdIn').value = this.oauthClientId;
+                this.searchIncludeAttachments = Boolean(this.prefs.searchIncludeAttachments);
                 document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
                 this.syncNotificationButtonsUI();
+                this.syncSearchAttModeButtonUI();
             },
 
             savePrefs() {
@@ -3225,16 +3232,18 @@
                     const activeCls = idx === activeIdx ? 'bg-brand-50 dark:bg-brand-500/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800';
                     if (it.kind === 'search_exact') {
                         const cleanWord = it.query.replace(/"/g, '').trim();
+                        const attModeTxt = this.searchIncludeAttachments ? 'Mail + Attachments' : 'Mail Text Only (no attachments)';
                         return `
                             <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2.5 cursor-pointer border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 ${activeCls}">
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <span class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0"><i class="ph-bold ph-magnifying-glass text-sm"></i></span>
                                     <div class="min-w-0">
                                         <div class="font-bold text-slate-900 dark:text-white truncate">Search ${this.accountScope === 'ALL' ? 'Unified Mail' : esc(this.accountScope)} for &ldquo;${esc(it.query)}&rdquo;</div>
-                                        <div class="text-[10.5px] text-slate-400 truncate">Exact word &amp; relevance ranked across ${this.accountScope === 'ALL' ? 'all connected accounts' : 'this mail ID only'} (Inbox, Sent, Archive, Folders &amp; Trash)</div>
+                                        <div class="text-[10.5px] text-slate-400 truncate">Mode: <strong class="text-emerald-600 dark:text-emerald-400">${attModeTxt}</strong> &bull; Ranked across Inbox, Sent, Archive, Folders &amp; Trash</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runSearchWithAttachmentChoice(${!this.searchIncludeAttachments})" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" title="${this.searchIncludeAttachments ? 'Search mail text only (exclude attachments)' : 'Search along with attachments too'}">${this.searchIncludeAttachments ? 'Mail Only' : '+ Attach'}</button>
                                     <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('subject:(${esc(cleanWord).replace(/'/g, '')})')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search only in Subject">subject:</button>
                                     <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('filename:${esc(cleanWord).replace(/'/g, '')}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search attachment filenames">file:</button>
                                 </div>
@@ -4795,7 +4804,8 @@
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
                 if (q) {
                     const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
-                    return `SEARCH::${scope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${q}`;
+                    const attKey = this.searchIncludeAttachments ? 'WITH_ATT' : 'MAIL_ONLY';
+                    return `SEARCH::${scope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
                 }
                 const effCat = folder === 'inbox' ? cat : 'ALL';
                 return `${scope}::${folder}::${effCat}::`;
@@ -5224,7 +5234,7 @@
                         `subject:(${phraseJoined})`,
                         boostTerms.length === 1 ? `from:(${firstW})` : `(from:(${firstW}) ${phraseJoined})`,
                         boostTerms.length === 1 ? `to:(${firstW})` : `(to:(${firstW}) ${phraseJoined})`,
-                        `filename:(${firstW})`
+                        ...(this.searchIncludeAttachments ? [`filename:(${firstW})`] : [])
                     ];
                     const negSuffix = ast.excludedTerms.map(ex => ex.includes(' ') ? `-"${ex}"` : `-${ex}`).join(' ');
                     headerBoostQuery = [locClause, `(${boostClauses.join(' OR ')})`, negSuffix].filter(Boolean).join(' ').trim();
@@ -5277,6 +5287,7 @@
                             const rawText = await res.text();
                             if (respBoundary && rawText.includes(`--${respBoundary}`)) {
                                 const parts = rawText.split(`--${respBoundary}`);
+                                const parsedObjs = [];
                                 for (const part of parts) {
                                     const jStart = part.indexOf('{');
                                     const jEnd = part.lastIndexOf('}');
@@ -5285,28 +5296,29 @@
                                             const obj = JSON.parse(part.slice(jStart, jEnd + 1));
                                             if (obj?.id && obj?.messages) {
                                                 remaining.delete(obj.id);
-                                                this.enrichThreadWithRawSearchPayload(email, obj);
+                                                parsedObjs.push(obj);
                                             }
                                         } catch (_) {}
                                     }
                                 }
+                                await Promise.all(parsedObjs.map(obj => this.enrichThreadWithRawSearchPayload(email, obj)));
                             }
                         }
                     } catch (_) {}
 
                     // Fallback individual fetch for any missed in chunk (capped cleanly)
                     if (remaining.size > 0) {
-                        await batchRun([...remaining].slice(0, 20), 8, async (tid) => {
+                        await batchRun([...remaining].slice(0, 25), 8, async (tid) => {
                             try {
                                 const raw = await this.gmailReq(email, `/threads/${tid}?format=full`);
-                                if (raw?.id) this.enrichThreadWithRawSearchPayload(email, raw);
+                                if (raw?.id) await this.enrichThreadWithRawSearchPayload(email, raw);
                             } catch (_) {}
                         });
                     }
                 });
             },
 
-            enrichThreadWithRawSearchPayload(email, rawThread) {
+            async enrichThreadWithRawSearchPayload(email, rawThread) {
                 const ck = `${email}::${rawThread.id}`;
                 let th = this.threadCache.get(ck);
                 if (!th) {
@@ -5315,6 +5327,28 @@
                 if (!th) return null;
 
                 const rawMsgs = rawThread.messages || [];
+                // Hydrate any oversized text/html or text/plain body parts stored as body.attachmentId (without filename)
+                const largeBodyParts = [];
+                rawMsgs.forEach(rm => {
+                    function findLargeTextBody(p) {
+                        if (!p) return;
+                        const mime = (p.mimeType || '').toLowerCase();
+                        if (!p.filename && (mime === 'text/plain' || mime === 'text/html') && !p.body?.data && p.body?.attachmentId) {
+                            largeBodyParts.push({ msgId: rm.id, part: p });
+                        }
+                        if (p.parts?.length) p.parts.forEach(findLargeTextBody);
+                    }
+                    findLargeTextBody(rm?.payload);
+                });
+                if (largeBodyParts.length > 0) {
+                    await batchRun(largeBodyParts, 6, async ({ msgId, part }) => {
+                        try {
+                            const attRes = await this.gmailReq(email, `/messages/${msgId}/attachments/${part.body.attachmentId}`);
+                            if (attRes?.data) part.body.data = attRes.data;
+                        } catch (_) {}
+                    });
+                }
+
                 let anyDoc = false;
                 const allAttNames = new Set();
 
@@ -5393,6 +5427,7 @@
 
                 // 3. Keyword / Phrase Precision Verification & Multi-Factor Relevance Scoring
                 const contentTerms = [...ast.quotedPhrases, ...ast.plainWords];
+                const allowAttachmentMatches = Boolean(this.searchIncludeAttachments);
                 let score = 0;
                 const matchedMsgIds = new Set();
                 let matchedAttName = '';
@@ -5406,7 +5441,7 @@
 
                         const inSub = countTermMatches(subjectText, term, effExact);
                         const inSender = countTermMatches(senderText, term, effExact) || (!isQuoted && senderText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
-                        const inAtt = countTermMatches(attText, term, false);
+                        const inAtt = allowAttachmentMatches ? countTermMatches(attText, term, false) : 0;
                         const inRecip = countTermMatches(recipText, term, effExact) || (!isQuoted && recipText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
 
                         let inBody = 0;
@@ -5443,8 +5478,8 @@
                             if (inBody > 0) {
                                 score += 220 + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
                             }
-                        } else if ((t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
-                            // Matched text inside an attached PDF / Office document indexed by Gmail
+                        } else if (allowAttachmentMatches && (t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
+                            // Matched text inside an attached PDF / Office document indexed by Gmail (only included when Search Along With Attachments is enabled!)
                             matchedTermsCount++;
                             matchedInsideAttachmentOnly = true;
                             score += 95;
@@ -5606,14 +5641,14 @@
                             this.renderThreadList();
                         }
 
-                        // Step 2b: Hydrate full visible body text for up to 105 unconfirmed candidates per account to verify exact words & extract match excerpts
+                        // Step 2b: Hydrate full visible body text for up to 160 unconfirmed candidates per account to verify exact words & extract match excerpts
                         if (needsBodyIds.length > 0 && this.loadReqId === reqId) {
                             pagFooterText.textContent = `Verifying exact word matches inside message bodies…`;
                             pagFooter.classList.remove('hidden');
-                            await this.fetchThreadsSearchBodiesBatch(acc.email, needsBodyIds.slice(0, 105));
+                            await this.fetchThreadsSearchBodiesBatch(acc.email, needsBodyIds.slice(0, 160));
                             if (this.loadReqId !== reqId) return;
 
-                            for (const tid of needsBodyIds.slice(0, 105)) {
+                            for (const tid of needsBodyIds.slice(0, 160)) {
                                 const th = this.threadCache.get(`${acc.email}::${tid}`);
                                 if (!th) continue;
                                 th._fromGmailSearch = true;
@@ -6618,6 +6653,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Exact whole-word vs partial match">
                                     <button type="button" onclick="app.setSearchPrecision(true)" class="${btnCls(this.searchExactMatch && !this.searchFallbackUsed)}">Exact Word</button>
                                     <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Partial</button>
+                                </div>
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Choose whether search includes words inside attachments &amp; filenames or Mail Text Only">
+                                    <button type="button" onclick="app.setSearchIncludeAttachments(false)" class="${btnCls(!this.searchIncludeAttachments)}">Mail Only</button>
+                                    <button type="button" onclick="app.setSearchIncludeAttachments(true)" class="${btnCls(this.searchIncludeAttachments)} flex items-center gap-1"><i class="ph-bold ph-paperclip text-[10px]"></i><span>+ Attachments</span></button>
                                 </div>
                                 <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Where to search">
                                     <button type="button" onclick="app.setSearchPlace('anywhere')" class="${btnCls(this.searchScopeMode === 'anywhere')}">Entire Mail</button>
@@ -8410,6 +8449,63 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderThreadList();
             },
 
+            syncSearchAttModeButtonUI() {
+                const btn = document.getElementById('searchAttModeBtn');
+                if (btn) {
+                    if (this.searchIncludeAttachments) {
+                        btn.className = 'absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-emerald-600 text-white shadow-2xs';
+                        btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">+ Attach</span>';
+                        btn.title = 'Attachment Search ON (Searching Mail + Inside Attachments) — Click for Mail Text Only';
+                    } else {
+                        btn.className = 'absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+                        btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs opacity-60"></i><span class="hidden sm:inline">Mail Only</span>';
+                        btn.title = 'Attachment Search OFF (Mail Text Only — Excludes words inside attachments) — Click to include attachments';
+                    }
+                }
+                const advAttCb = document.getElementById('asSearchInAtt');
+                if (advAttCb) advAttCb.checked = Boolean(this.searchIncludeAttachments);
+            },
+
+            async toggleSearchIncludeAttachments() {
+                await this.setSearchIncludeAttachments(!this.searchIncludeAttachments);
+            },
+
+            async setSearchIncludeAttachments(includeAtt) {
+                this.searchIncludeAttachments = Boolean(includeAtt);
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
+                const inp = document.getElementById('searchInput');
+                if (!document.getElementById('acDropdown')?.classList.contains('hidden') && inp) {
+                    this.updateAutocompleteForInput(inp);
+                }
+                if (this.searchQuery) {
+                    this.resetListScroll();
+                    await this.loadCurrentMailbox(true);
+                } else {
+                    this.toast(this.searchIncludeAttachments
+                        ? 'Search mode: Mail + Attachments enabled'
+                        : 'Search mode: Mail Text Only (attachments excluded)');
+                }
+            },
+
+            async runSearchWithAttachmentChoice(includeAtt) {
+                this._suppressOutsideCloseUntil = Date.now() + 400;
+                this.searchIncludeAttachments = Boolean(includeAtt);
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                const inp = document.getElementById('searchInput');
+                this.searchQuery = (inp?.value || '').trim();
+                if (!this.searchQuery) return;
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.remove('hidden');
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
             openAdvSearchPopover() {
                 document.getElementById('acDropdown')?.classList.add('hidden');
                 this.renderScopeDropdownInSearch();
@@ -8428,6 +8524,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 const exactEl = document.getElementById('asExactWord');
                 if (exactEl) exactEl.checked = this.searchExactMatch !== false;
+                const searchInAttEl = document.getElementById('asSearchInAtt');
+                if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
                 this.syncAdvChipHighlights();
                 this.togglePopover('advSearchPopover');
             },
@@ -8570,6 +8668,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (scopeEl) scopeEl.value = 'in:anywhere';
                 const exactEl = document.getElementById('asExactWord');
                 if (exactEl) exactEl.checked = true;
+                const searchInAttEl = document.getElementById('asSearchInAtt');
+                if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
                 const attEl = document.getElementById('asAtt');
                 const unreadEl = document.getElementById('asUnread');
                 if (attEl) attEl.checked = false;
@@ -8602,6 +8702,11 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
                 this.searchExactMatch = exactWordChecked;
+                const searchInAttChecked = Boolean(document.getElementById('asSearchInAtt')?.checked) || Boolean(document.getElementById('asFilename')?.value?.trim());
+                this.searchIncludeAttachments = searchInAttChecked;
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
 
                 if (scope === 'in:anywhere') {
                     this.searchScopeMode = 'anywhere';
