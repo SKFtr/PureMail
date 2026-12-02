@@ -68,6 +68,10 @@
             border-top: 1px solid #94a3b8;
             margin: 8px 0;
         }
+        .rich-editor *:not(img) {
+            background-color: transparent !important;
+            background-image: none !important;
+        }
         #composeEditor img, #inlineReplyEditor img, #sigEditor img {
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
             transition: box-shadow 0.15s ease;
@@ -908,25 +912,30 @@
         </div>
     </div>
 
-    <!-- MINIMIZED OPEN MESSAGES DOCK -->
-    <div id="minimizedDock" class="fixed bottom-0 right-4 z-40 flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none max-w-[calc(100vw-2rem)]"></div>
-
     <!-- REAL-TIME EMAIL & GROUP AUTOCOMPLETE DROPDOWN -->
     <div id="acDropdown" onclick="event.stopPropagation()" class="hidden fixed z-[90] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden text-xs max-h-72 overflow-y-auto select-none"></div>
 
     <!-- GMAIL-STYLE CONTACT HOVER POPUP CARD -->
     <div id="contactHoverCard" class="hidden fixed z-[95] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 text-xs select-text animate-slide-up"></div>
 
-    <!-- RICH COMPOSE MODAL -->
-    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-[72] w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
-        <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between cursor-pointer" onclick="app.minimizeComposeToDock()">
-            <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
-            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                <button onclick="app.minimizeComposeToDock()" class="p-1 rounded hover:bg-slate-700" title="Minimize to dock"><i class="ph-bold ph-minus text-xs"></i></button>
-                <button onclick="app.toggleMaximizeCompose()" class="p-1 rounded hover:bg-slate-700" title="Maximize / Restore"><i class="ph-bold ph-arrows-out-simple text-xs"></i></button>
-                <button onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-xs"></i></button>
+    <!-- SIDE-BY-SIDE MINIMIZED DOCK & MULTI-COMPOSE BAR -->
+    <div id="bottomWorkspaceBar" class="fixed bottom-0 inset-x-2 sm:inset-x-5 z-[72] flex flex-col sm:flex-row items-end justify-end gap-2 sm:gap-2.5 pointer-events-none">
+        <!-- MINIMIZED COMPOSE DRAFTS & OPEN MESSAGES DOCK (Sits right beside active Compose) -->
+        <div id="minimizedDock" class="flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none min-w-0 max-w-full empty:hidden"></div>
+
+        <!-- RICH COMPOSE MODAL -->
+        <div id="composeModal" class="hidden pointer-events-auto w-full sm:w-[540px] max-w-full shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
+            <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 cursor-pointer" onclick="app.minimizeComposeToDock()">
+                <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
+                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                    <button type="button" onclick="app.openCompose()" class="px-2 py-0.5 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-[10.5px] font-semibold flex items-center gap-1 mr-0.5 shadow-2xs" title="Minimize this draft &amp; open a new Compose beside it">
+                        <i class="ph-bold ph-plus text-[10px]"></i><span>New</span>
+                    </button>
+                    <button type="button" onclick="app.minimizeComposeToDock()" class="p-1 rounded hover:bg-slate-700" title="Minimize to dock"><i class="ph-bold ph-minus text-xs"></i></button>
+                    <button type="button" onclick="app.toggleMaximizeCompose()" class="p-1 rounded hover:bg-slate-700" title="Maximize / Restore"><i class="ph-bold ph-arrows-out-simple text-xs"></i></button>
+                    <button type="button" onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-xs"></i></button>
+                </div>
             </div>
-        </div>
         <div id="composeBodyWrap" class="flex flex-col max-h-[82vh]">
             <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-1 overflow-x-auto">
@@ -997,6 +1006,7 @@
                 <button type="button" id="compDiscardBtn" onclick="app.discardComposeDraft()" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1 transition-colors" title="Discard Draft"><i class="ph ph-trash text-base"></i><span id="compDiscardLabel" class="hidden sm:inline">Discard</span></button>
             </div>
         </div>
+    </div>
     </div>
 
     <!-- CONTACTS & MAIL GROUPS STUDIO MODAL (Gmail-Style Contacts + Group Labels) -->
@@ -1076,7 +1086,7 @@
     </div>
 
     <!-- FLOATING GMAIL-STYLE IMAGE & LINK ACTION BUBBLE -->
-    <div id="editorMediaBubble" class="hidden fixed z-[70] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
+    <div id="editorMediaBubble" class="hidden fixed z-[78] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
     <div id="linkModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
@@ -1269,7 +1279,7 @@
     </div>
 
     <!-- SIGNATURE & SNIPPETS STUDIO MODAL -->
-    <div id="sigModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
+    <div id="sigModal" class="hidden fixed inset-0 z-[82] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
                 <h3 class="font-bold text-base flex items-center gap-2"><i class="ph-bold ph-signature text-brand-600"></i> Signature &amp; Composer Snippets</h3>
@@ -1356,7 +1366,7 @@
     </div>
 
     <!-- SCHEDULE SEND MODAL -->
-    <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('scheduleModal')">
+    <div id="scheduleModal" class="hidden fixed inset-0 z-[82] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('scheduleModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-3 text-xs" onclick="event.stopPropagation()">
             <h3 class="font-bold text-sm flex items-center gap-2"><i class="ph-bold ph-clock text-brand-600"></i> Schedule Send</h3>
             <button onclick="app.scheduleInHours(4)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-brand-50 text-left font-medium">In 4 hours</button>
@@ -1367,7 +1377,7 @@
     </div>
 
     <!-- CONFIRM MODAL -->
-    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('confirmModal')">
+    <div id="confirmModal" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('confirmModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3 text-xs" onclick="event.stopPropagation()">
             <h3 id="confirmTitle" class="font-bold text-base text-slate-900 dark:text-white">Confirm</h3>
             <p id="confirmDesc" class="text-slate-500 dark:text-slate-400 leading-relaxed"></p>
@@ -1380,7 +1390,7 @@
 
     <div id="printContainer" class="hidden"></div>
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
-    <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
     <script type="module">
         import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js';
@@ -1926,21 +1936,55 @@
             return out;
         }
 
+        function scrubCssDeclarationList(styleStr, { stripTextColor = false, stripBoxDimensions = false } = {}) {
+            if (!styleStr) return '';
+            const blockedExact = new Set([
+                'background', 'background-color', 'background-image', 'background-repeat',
+                'background-position', 'background-size', 'background-attachment',
+                'background-clip', 'background-origin', 'background-blend-mode',
+                'mso-highlight', 'mso-shading', 'mso-pattern', 'mso-background-source',
+                'mso-fill-color', 'box-shadow', 'text-shadow'
+            ]);
+            if (stripTextColor) {
+                blockedExact.add('color');
+                blockedExact.add('-webkit-text-fill-color');
+            }
+            if (stripBoxDimensions) {
+                ['position', 'top', 'right', 'bottom', 'left', 'z-index', 'float', 'clear',
+                 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'overflow', 'overflow-x', 'overflow-y'
+                ].forEach(p => blockedExact.add(p));
+            }
+            return styleStr
+                .split(';')
+                .map(decl => decl.trim())
+                .filter(decl => {
+                    if (!decl) return false;
+                    const colonIdx = decl.indexOf(':');
+                    if (colonIdx === -1) return false;
+                    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+                    if (blockedExact.has(prop)) return false;
+                    if (prop.startsWith('background-') || prop.startsWith('mso-background') || prop.startsWith('mso-shading') || prop.startsWith('mso-highlight')) return false;
+                    if (prop.startsWith('--')) return false;
+                    return true;
+                })
+                .join('; ');
+        }
+
         function inlineClipboardAndLegacyStyles(rawClipboardHtml) {
             try {
-                // Remove StartFragment / EndFragment markers while keeping full <head><style> intact
+                // Remove StartFragment / EndFragment markers while keeping <head><style> for table border detection
                 const cleanedRaw = rawClipboardHtml.replace(/<!--(?:StartFragment|EndFragment)-->/gi, '');
                 const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
                 parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml').forEach(el => el.remove());
 
-                // Collect CSS rules from <style> blocks (Excel wraps <style> in <!-- ... --> comments!)
+                // Collect CSS rules from <style> blocks (for MSO/Excel table borders & alignment)
                 const styleRules = [];
                 parsed.querySelectorAll('style').forEach(st => {
                     const cssText = (st.textContent || '')
                         .replace(/<!--[\s\S]*?(@font-face|@page)/gi, '$1')
                         .replace(/<!--/g, '')
                         .replace(/-->/g, '')
-                        .replace(/\/\*[\s\S]*?\*\//g, '');
+                        .replace(/\/[*][\s\S]*?[*]\//g, '');
                     const withoutAtBlocks = cssText
                         .replace(/@(?:font-face|page)[^{]*\{[^{}]*\}/gi, '')
                         .replace(/@media[^{]+\{([\s\S]*?\})\s*\}/gi, '');
@@ -1958,7 +2002,6 @@
                     st.remove();
                 });
 
-                // Apply matched <style> rules as inline style="" (existing inline styles keep higher precedence)
                 styleRules.forEach(({ sel, decls }) => {
                     try {
                         parsed.querySelectorAll(sel).forEach(el => {
@@ -1968,12 +2011,18 @@
                     } catch (_) {}
                 });
 
-                // Normalize MSO inline styles on all elements
                 parsed.querySelectorAll('[style]').forEach(el => {
                     el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
                 });
 
-                // Convert legacy & semantic table attributes into explicit inline CSS so Compose & Gmail render exact borders
+                // Unwrap <mark> elements into plain <span> so browser default yellow/white highlight background never renders
+                parsed.querySelectorAll('mark').forEach(mk => {
+                    const sp = parsed.createElement('span');
+                    while (mk.firstChild) sp.appendChild(mk.firstChild);
+                    mk.replaceWith(sp);
+                });
+
+                // Convert legacy & semantic table attributes into clean bordered tables WITHOUT any background fill
                 parsed.querySelectorAll('table').forEach(tbl => {
                     const st = tbl.style;
                     if (!st.borderCollapse) st.borderCollapse = 'collapse';
@@ -1982,7 +2031,6 @@
                     const cls = tbl.className || '';
                     const isMsoGrid = /MsoTableGrid|MsoNormalTable/i.test(cls);
 
-                    // Check if any cell already carries explicit inline border styles
                     const anyCellHasInlineBorder = [...tbl.querySelectorAll('th, td')].some(c =>
                         Boolean(c.style.border || c.style.borderTop || c.style.borderBottom || c.style.borderLeft || c.style.borderRight)
                     );
@@ -1999,25 +2047,16 @@
                     }
 
                     const cellPad = tbl.getAttribute('cellpadding');
-                    const bgAttr = tbl.getAttribute('bgcolor');
-                    if (bgAttr && !st.backgroundColor) st.backgroundColor = bgAttr;
-                    const wAttr = tbl.getAttribute('width');
-                    if (wAttr && !st.width) st.width = /^\d+$/.test(wAttr.trim()) ? `${wAttr.trim()}px` : wAttr.trim();
-
                     tbl.querySelectorAll('th, td').forEach(cell => {
                         if (cellPad && !cell.style.padding) {
                             cell.style.padding = `${parseInt(cellPad, 10) || 4}px`;
                         } else if (!cell.style.padding) {
                             cell.style.padding = '6px 10px';
                         }
-                        const cBg = cell.getAttribute('bgcolor');
-                        if (cBg && !cell.style.backgroundColor) cell.style.backgroundColor = cBg;
                         const cAlign = cell.getAttribute('align');
                         if (cAlign && !cell.style.textAlign) cell.style.textAlign = cAlign;
                         const cValign = cell.getAttribute('valign');
                         if (cValign && !cell.style.verticalAlign) cell.style.verticalAlign = cValign;
-                        const cw = cell.getAttribute('width');
-                        if (cw && !cell.style.width) cell.style.width = /^\d+$/.test(cw.trim()) ? `${cw.trim()}px` : cw.trim();
 
                         const cellHasAnyBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
                         if (!cellHasAnyBorder && borderCss) {
@@ -2043,15 +2082,9 @@
                 });
 
                 parsed.querySelectorAll('font').forEach(fn => {
-                    const col = fn.getAttribute('color');
+                    fn.removeAttribute('color');
                     const face = fn.getAttribute('face');
-                    if (col && !fn.style.color) fn.style.color = col;
                     if (face && !fn.style.fontFamily) fn.style.fontFamily = face;
-                });
-
-                parsed.querySelectorAll('[bgcolor]').forEach(el => {
-                    const bg = el.getAttribute('bgcolor');
-                    if (bg && !el.style.backgroundColor) el.style.backgroundColor = bg;
                 });
 
                 parsed.querySelectorAll('[align]').forEach(el => {
@@ -2059,10 +2092,28 @@
                     if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
                 });
 
+                // Strip ALL background styles, bgcolor, website classes (e.g. Tailwind bg-white), and forced web text colors
                 parsed.querySelectorAll('*').forEach(el => {
+                    el.removeAttribute('bgcolor');
+                    el.removeAttribute('background');
+                    el.removeAttribute('class');
+                    el.removeAttribute('id');
                     [...el.attributes].forEach(attr => {
-                        if (attr.name.toLowerCase().startsWith('on')) el.removeAttribute(attr.name);
+                        const an = attr.name.toLowerCase();
+                        if (an.startsWith('on') || an.startsWith('data-')) el.removeAttribute(attr.name);
                     });
+
+                    const isLink = el.tagName === 'A';
+                    const isTableOrImg = ['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'COL', 'COLGROUP', 'IMG'].includes(el.tagName);
+                    const rawStyle = el.getAttribute('style') || '';
+                    if (rawStyle) {
+                        const cleanedStyle = scrubCssDeclarationList(rawStyle, {
+                            stripTextColor: !isLink,
+                            stripBoxDimensions: !isTableOrImg
+                        });
+                        if (cleanedStyle) el.setAttribute('style', cleanedStyle);
+                        else el.removeAttribute('style');
+                    }
                 });
 
                 return parsed.body.innerHTML;
@@ -2076,8 +2127,15 @@
                 const doc = new DOMParser().parseFromString(rawEditorHtml || '<p></p>', 'text/html');
                 doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
 
-                doc.querySelectorAll('[style]').forEach(el => {
-                    el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
+                doc.querySelectorAll('*').forEach(el => {
+                    el.removeAttribute('bgcolor');
+                    el.removeAttribute('background');
+                    const st = el.getAttribute('style');
+                    if (st) {
+                        const cleaned = scrubCssDeclarationList(normalizeMsoAndColorTokens(st), { stripTextColor: false, stripBoxDimensions: false });
+                        if (cleaned) el.setAttribute('style', cleaned);
+                        else el.removeAttribute('style');
+                    }
                 });
 
                 // Guarantee every data table & cell carries explicit inline border/border-collapse/padding for Gmail, Outlook & Apple Mail
@@ -2445,7 +2503,9 @@
             activeKey: null,
             isResizingPane: false,
             minimizedThreads: [],
-            composeMinimized: false,
+            composeSessions: [],
+            activeComposeId: null,
+            minimizedComposes: [],
             composeMaximized: false,
             hiddenMsgIds: {},
             collapsedMsgIds: {},
@@ -2513,6 +2573,9 @@
                 this.loadStorage();
                 this.bindKeysAndOutsideClicks();
                 this.bindRichEditors();
+                ['compTo', 'compCc', 'compBcc', 'compSubject', 'compFrom'].forEach(fid => {
+                    document.getElementById(fid)?.addEventListener('input', () => this.syncActiveComposeSessionFromDOM());
+                });
                 this.bindPaneResizer();
                 this.bindEmailAutocompleteInputs();
                 this.renderColorPicker();
@@ -3656,15 +3719,41 @@
                     ed.addEventListener('mouseup', trackSel);
                     ed.addEventListener('focus', () => { this.activeEditorId = editorId; });
                     ed.addEventListener('scroll', () => this.hideMediaBubble());
-                    ed.addEventListener('paste', (e) => {
+                    ed.addEventListener('input', () => {
+                        if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                    });
+                    ed.addEventListener('paste', async (e) => {
                         const cb = e.clipboardData || window.clipboardData;
                         if (!cb) return;
                         const clipHtml = cb.getData('text/html');
+                        const clipPlain = cb.getData('text/plain');
+
                         if (clipHtml && clipHtml.trim()) {
                             e.preventDefault();
-                            const inlinedHtml = inlineClipboardAndLegacyStyles(clipHtml);
-                            document.execCommand('insertHTML', false, inlinedHtml);
+                            const cleanNoBgHtml = inlineClipboardAndLegacyStyles(clipHtml);
+                            document.execCommand('insertHTML', false, cleanNoBgHtml);
                             this.saveEditorSelection(editorId);
+                            if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                            return;
+                        }
+
+                        if (clipPlain) {
+                            e.preventDefault();
+                            const plainHtml = esc(clipPlain).replace(/\r?\n/g, '<br>');
+                            document.execCommand('insertHTML', false, plainHtml);
+                            this.saveEditorSelection(editorId);
+                            if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                            return;
+                        }
+
+                        const imgFile = Array.from(cb.files || []).find(f => f.type?.startsWith('image/'));
+                        if (imgFile) {
+                            e.preventDefault();
+                            try {
+                                const dataUrl = await compressImg(imgFile, 540);
+                                this.insertImageElementAtCursor(editorId, dataUrl);
+                                if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                            } catch (_) {}
                         }
                     });
                     ed.addEventListener('click', (e) => {
@@ -4096,6 +4185,13 @@
                 this.completedViews.clear();
                 this.viewMap.clear();
                 this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
+                const removedSessionIds = new Set(this.composeSessions.filter(s => s.fromEmail === email).map(s => s.id));
+                this.composeSessions = this.composeSessions.filter(s => s.fromEmail !== email);
+                this.minimizedComposes = this.minimizedComposes.filter(id => !removedSessionIds.has(id));
+                if (this.activeComposeId && removedSessionIds.has(this.activeComposeId)) {
+                    this.activeComposeId = null;
+                    document.getElementById('composeModal')?.classList.add('hidden');
+                }
                 if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
                 if (this.accountScope === email) {
                     this.accountScope = this.accounts[0]?.email || '';
@@ -7060,28 +7156,124 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderMinimizedDock();
             },
 
+            syncActiveComposeSessionFromDOM() {
+                if (!this.activeComposeId) return null;
+                const modal = document.getElementById('composeModal');
+                if (!modal || modal.classList.contains('hidden')) return null;
+                const sess = this.composeSessions.find(s => s.id === this.activeComposeId);
+                if (!sess) return null;
+                sess.fromEmail = document.getElementById('compFrom')?.value || sess.fromEmail || this.accounts[0]?.email || '';
+                sess.to = document.getElementById('compTo')?.value || '';
+                sess.cc = document.getElementById('compCc')?.value || '';
+                sess.bcc = document.getElementById('compBcc')?.value || '';
+                sess.subject = document.getElementById('compSubject')?.value || '';
+                sess.bodyHtml = document.getElementById('composeEditor')?.innerHTML || '<p><br></p>';
+                sess.attachments = [...this.composeAtts];
+                sess.replyMeta = { ...this.composeReplyMeta };
+                return sess;
+            },
+
+            loadComposeSessionIntoDOM(sess, focusBody = false) {
+                if (!sess) return;
+                delete this.savedRanges['composeEditor'];
+                this.clearSelectedImage();
+                this.hideMediaBubble();
+
+                const modal = document.getElementById('composeModal');
+                modal.classList.remove('hidden');
+                document.getElementById('composeBodyWrap').classList.remove('hidden');
+
+                const fromSel = document.getElementById('compFrom');
+                const defaultFrom = sess.fromEmail || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email);
+                fromSel.innerHTML = this.accounts.map(a => `<option value="${esc(a.email)}" ${a.email === defaultFrom ? 'selected' : ''}>${esc(a.displayName)} &lt;${esc(a.email)}&gt;</option>`).join('');
+
+                document.getElementById('compTo').value = sess.to || '';
+                document.getElementById('compCc').value = sess.cc || '';
+                document.getElementById('compBcc').value = sess.bcc || '';
+                document.getElementById('compCcWrap')?.classList.toggle('hidden', !(sess.cc || sess.bcc));
+                document.getElementById('compSubject').value = sess.subject || '';
+                this.composeAtts = sess.attachments ? [...sess.attachments] : [];
+                this.composeReplyMeta = { ...(sess.replyMeta || {}) };
+                this.updateComposeTitle();
+
+                const ed = document.getElementById('composeEditor');
+                ed.innerHTML = sess.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(fromSel.value, 'new')}`;
+                this.renderCompAtts();
+                this.syncComposeModalLayout();
+                this.renderMinimizedDock();
+                setTimeout(() => {
+                    const targetFocus = focusBody ? ed : document.getElementById('compTo');
+                    targetFocus?.focus();
+                }, 40);
+            },
+
+            syncComposeModalLayout() {
+                const modal = document.getElementById('composeModal');
+                if (!modal) return;
+                const isHidden = modal.classList.contains('hidden');
+                const hasSidePills = (this.minimizedComposes.length + this.minimizedThreads.length) > 0;
+                if (this.composeMaximized) {
+                    modal.className = `${isHidden ? 'hidden ' : ''}pointer-events-auto fixed inset-3 sm:inset-8 z-[75] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200`;
+                    document.getElementById('composeBodyWrap').className = 'flex-1 flex flex-col overflow-hidden';
+                } else {
+                    const widthCls = hasSidePills
+                        ? 'w-full sm:w-[min(540px,calc(100vw-16.5rem))]'
+                        : 'w-full sm:w-[560px]';
+                    modal.className = `${isHidden ? 'hidden ' : ''}pointer-events-auto ${widthCls} max-w-full shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200`;
+                    document.getElementById('composeBodyWrap').className = 'flex flex-col max-h-[82vh]';
+                }
+            },
+
             minimizeComposeToDock() {
-                this.composeMinimized = true;
-                document.getElementById('composeModal').classList.add('hidden');
+                const modal = document.getElementById('composeModal');
+                if (!this.activeComposeId || !modal || modal.classList.contains('hidden')) return;
+                this.syncActiveComposeSessionFromDOM();
+                if (!this.minimizedComposes.includes(this.activeComposeId)) {
+                    this.minimizedComposes.push(this.activeComposeId);
+                }
+                this.activeComposeId = null;
+                this.composeMaximized = false;
+                this.clearSelectedImage();
+                this.hideMediaBubble();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                modal.classList.add('hidden');
+                this.syncComposeModalLayout();
                 this.renderMinimizedDock();
             },
 
-            restoreComposeFromDock() {
-                this.composeMinimized = false;
-                document.getElementById('composeModal').classList.remove('hidden');
+            restoreComposeSession(sessionId) {
+                const targetSess = this.composeSessions.find(s => s.id === sessionId);
+                if (!targetSess) return;
+                const modal = document.getElementById('composeModal');
+                const isCurrentlyOpen = this.activeComposeId && modal && !modal.classList.contains('hidden');
+
+                // If another compose is open right now, auto-minimize it so both stay preserved side-by-side!
+                if (isCurrentlyOpen && this.activeComposeId !== sessionId) {
+                    this.syncActiveComposeSessionFromDOM();
+                    if (!this.minimizedComposes.includes(this.activeComposeId)) {
+                        this.minimizedComposes.push(this.activeComposeId);
+                    }
+                }
+
+                this.minimizedComposes = this.minimizedComposes.filter(id => id !== sessionId);
+                this.activeComposeId = sessionId;
+                this.loadComposeSessionIntoDOM(targetSess, Boolean(targetSess.to));
+            },
+
+            closeMinimizedCompose(sessionId) {
+                this.composeSessions = this.composeSessions.filter(s => s.id !== sessionId);
+                this.minimizedComposes = this.minimizedComposes.filter(id => id !== sessionId);
+                this.syncComposeModalLayout();
                 this.renderMinimizedDock();
+            },
+
+            setMaximizeCompose(flag) {
+                this.composeMaximized = Boolean(flag);
+                this.syncComposeModalLayout();
             },
 
             toggleMaximizeCompose() {
-                const modal = document.getElementById('composeModal');
-                this.composeMaximized = !this.composeMaximized;
-                if (this.composeMaximized) {
-                    modal.className = 'fixed inset-4 sm:inset-8 z-[72] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
-                    document.getElementById('composeBodyWrap').className = 'flex-1 flex flex-col overflow-hidden';
-                } else {
-                    modal.className = 'fixed bottom-0 right-4 sm:right-6 z-[72] w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
-                    document.getElementById('composeBodyWrap').className = 'flex flex-col max-h-[82vh]';
-                }
+                this.setMaximizeCompose(!this.composeMaximized);
             },
 
             updateComposeTitle() {
@@ -7093,6 +7285,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (saveLbl) saveLbl.textContent = isEditingExistingDraft ? 'Update Draft' : 'Save Draft';
                 const discLbl = document.getElementById('compDiscardLabel');
                 if (discLbl) discLbl.textContent = isEditingExistingDraft ? 'Discard Draft' : 'Discard';
+                this.syncActiveComposeSessionFromDOM();
             },
 
             renderMinimizedDock() {
@@ -7100,34 +7293,44 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!dock) return;
                 const pills = [];
 
-                if (this.composeMinimized) {
-                    const sub = document.getElementById('compSubject')?.value?.trim() || 'Draft Message';
+                this.minimizedComposes.forEach((cid, idx) => {
+                    const sess = this.composeSessions.find(s => s.id === cid);
+                    if (!sess) return;
+                    const sub = (sess.subject || '').trim() || `New Message${this.minimizedComposes.length > 1 ? ` (${idx + 1})` : ''}`;
+                    const toHint = (sess.to || '').replace(/"/g, '').split(',')[0].trim();
                     pills.push(`
-                        <div class="pointer-events-auto w-56 rounded-t-xl bg-slate-900 text-white shadow-xl border border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                            <button onclick="app.restoreComposeFromDock()" class="flex items-center gap-1.5 truncate flex-1 text-left font-semibold">
-                                <i class="ph-bold ph-pencil-simple text-brand-400 shrink-0"></i>
-                                <span class="truncate">${esc(sub)}</span>
+                        <div class="pointer-events-auto w-56 sm:w-60 rounded-t-xl bg-slate-900 dark:bg-neutral-900 text-white shadow-2xl border border-slate-700 dark:border-emerald-500/45 px-3 py-2 flex items-center justify-between gap-1.5 text-xs transition-transform hover:-translate-y-0.5">
+                            <button type="button" onclick="app.restoreComposeSession('${esc(cid)}')" class="flex flex-col min-w-0 flex-1 text-left" title="Click to expand: ${esc(sub)}${toHint ? ` (To: ${toHint})` : ''}">
+                                <span class="flex items-center gap-1.5 font-semibold truncate w-full">
+                                    <i class="ph-bold ph-pencil-simple text-emerald-400 shrink-0"></i>
+                                    <span class="truncate">${esc(sub)}</span>
+                                </span>
+                                ${toHint ? `<span class="text-[10px] text-slate-400 truncate pl-4">To: ${esc(toHint)}</span>` : ''}
                             </button>
-                            <button onclick="app.composeMinimized=false;app.closeCompose();app.renderMinimizedDock()" class="p-0.5 rounded hover:bg-rose-600 shrink-0" title="Close draft"><i class="ph-bold ph-x"></i></button>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" onclick="app.restoreComposeSession('${esc(cid)}')" class="p-1 rounded hover:bg-slate-700 text-slate-300 hover:text-white" title="Expand compose"><i class="ph-bold ph-arrows-out-simple text-[11px]"></i></button>
+                                <button type="button" onclick="app.closeMinimizedCompose('${esc(cid)}')" class="p-1 rounded hover:bg-rose-600 text-slate-300 hover:text-white" title="Close draft"><i class="ph-bold ph-x text-[11px]"></i></button>
+                            </div>
                         </div>
                     `);
-                }
+                });
 
                 this.minimizedThreads.forEach(ck => {
                     const t = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
                     if (!t) return;
                     pills.push(`
-                        <div class="pointer-events-auto w-60 rounded-t-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xl border border-slate-300 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                            <button onclick="app.restoreMinimizedThread('${esc(ck)}')" class="flex items-center gap-1.5 truncate flex-1 text-left font-semibold" title="${esc(t.subject)}">
+                        <div class="pointer-events-auto w-56 sm:w-60 rounded-t-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xl border border-slate-300 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                            <button type="button" onclick="app.restoreMinimizedThread('${esc(ck)}')" class="flex items-center gap-1.5 truncate flex-1 text-left font-semibold" title="${esc(t.subject)}">
                                 <i class="ph-bold ph-envelope-open text-brand-600 dark:text-brand-400 shrink-0"></i>
                                 <span class="truncate">${esc(t.subject)}</span>
                             </button>
-                            <button onclick="app.removeMinimizedThread('${esc(ck)}')" class="p-0.5 rounded text-slate-400 hover:bg-rose-600 hover:text-white shrink-0" title="Close message"><i class="ph-bold ph-x"></i></button>
+                            <button type="button" onclick="app.removeMinimizedThread('${esc(ck)}')" class="p-0.5 rounded text-slate-400 hover:bg-rose-600 hover:text-white shrink-0" title="Close message"><i class="ph-bold ph-x"></i></button>
                         </div>
                     `);
                 });
 
                 dock.innerHTML = pills.join('');
+                this.syncComposeModalLayout();
             },
 
             toggleCollapseMsgCard(ck, msgId) {
@@ -8988,39 +9191,65 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             openCompose(prefill = {}) {
-                this.composeMinimized = false;
                 const modal = document.getElementById('composeModal');
-                modal.classList.remove('hidden');
-                document.getElementById('composeBodyWrap').classList.remove('hidden');
+                const isCurrentlyOpen = Boolean(this.activeComposeId && modal && !modal.classList.contains('hidden'));
 
-                const fromSel = document.getElementById('compFrom');
-                const defaultFrom = prefill.fromEmail || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email);
-                fromSel.innerHTML = this.accounts.map(a => `<option value="${esc(a.email)}" ${a.email === defaultFrom ? 'selected' : ''}>${esc(a.displayName)} &lt;${esc(a.email)}&gt;</option>`).join('');
+                // 1. If a compose window is already open, save & auto-minimize it so it stays right beside the new compose!
+                if (isCurrentlyOpen) {
+                    this.syncActiveComposeSessionFromDOM();
+                    // If clicking Edit Draft on the exact same draft already open, just focus it
+                    if ((prefill.draftId && this.composeReplyMeta?.draftId === prefill.draftId) ||
+                        (prefill.compositeKey && this.composeReplyMeta?.compositeKey === prefill.compositeKey)) {
+                        document.getElementById('composeEditor')?.focus();
+                        return;
+                    }
+                    if (!this.minimizedComposes.includes(this.activeComposeId)) {
+                        this.minimizedComposes.push(this.activeComposeId);
+                    }
+                    // Un-maximize so both the minimized previous compose and new compose appear side-by-side at the bottom
+                    if (this.composeMaximized) {
+                        this.composeMaximized = false;
+                    }
+                }
 
-                document.getElementById('compTo').value = prefill.to || '';
-                document.getElementById('compCc').value = prefill.cc || '';
-                document.getElementById('compBcc').value = prefill.bcc || '';
-                document.getElementById('compCcWrap')?.classList.toggle('hidden', !(prefill.cc || prefill.bcc));
-                document.getElementById('compSubject').value = prefill.subject || '';
-                this.composeAtts = prefill.attachments ? [...prefill.attachments] : [];
-                this.composeReplyMeta = {
-                    threadId: prefill.threadId || null,
-                    draftId: prefill.draftId || null,
-                    draftMessageId: prefill.draftMessageId || null,
-                    compositeKey: prefill.compositeKey || null,
-                    inReplyTo: prefill.inReplyTo || '',
-                    references: prefill.references || ''
+                // 2. If opening a specific Gmail draft that is already minimized in the dock, restore that session instead of duplicating
+                if (prefill.draftId || prefill.compositeKey) {
+                    const existingSess = this.composeSessions.find(s =>
+                        (prefill.draftId && s.replyMeta?.draftId === prefill.draftId) ||
+                        (prefill.compositeKey && s.replyMeta?.compositeKey === prefill.compositeKey)
+                    );
+                    if (existingSess) {
+                        this.minimizedComposes = this.minimizedComposes.filter(id => id !== existingSess.id);
+                        this.activeComposeId = existingSess.id;
+                        this.loadComposeSessionIntoDOM(existingSess, Boolean(prefill.focusBody));
+                        return;
+                    }
+                }
+
+                // 3. Create a brand-new compose session and open it beside any minimized compose(s)
+                const defaultFrom = prefill.fromEmail || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email) || '';
+                const newId = 'cmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const newSession = {
+                    id: newId,
+                    fromEmail: defaultFrom,
+                    to: prefill.to || '',
+                    cc: prefill.cc || '',
+                    bcc: prefill.bcc || '',
+                    subject: prefill.subject || '',
+                    bodyHtml: prefill.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(defaultFrom, 'new')}`,
+                    attachments: prefill.attachments ? [...prefill.attachments] : [],
+                    replyMeta: {
+                        threadId: prefill.threadId || null,
+                        draftId: prefill.draftId || null,
+                        draftMessageId: prefill.draftMessageId || null,
+                        compositeKey: prefill.compositeKey || null,
+                        inReplyTo: prefill.inReplyTo || '',
+                        references: prefill.references || ''
+                    }
                 };
-                this.updateComposeTitle();
-
-                const ed = document.getElementById('composeEditor');
-                ed.innerHTML = prefill.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(fromSel.value, 'new')}`;
-                this.renderCompAtts();
-                this.renderMinimizedDock();
-                setTimeout(() => {
-                    const targetFocus = prefill.focusBody ? ed : document.getElementById('compTo');
-                    targetFocus?.focus();
-                }, 40);
+                this.composeSessions.push(newSession);
+                this.activeComposeId = newId;
+                this.loadComposeSessionIntoDOM(newSession, Boolean(prefill.focusBody));
             },
 
             refreshComposeSignature() {
@@ -9075,14 +9304,22 @@ ${(first.snippet || '').slice(0, 110)}`;
                         <button type="button" onclick="app.composeAtts.splice(${i},1);app.renderCompAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
+                this.syncActiveComposeSessionFromDOM();
             },
 
             closeCompose() {
-                this.composeMinimized = false;
+                if (this.activeComposeId) {
+                    const closingId = this.activeComposeId;
+                    this.composeSessions = this.composeSessions.filter(s => s.id !== closingId);
+                    this.minimizedComposes = this.minimizedComposes.filter(id => id !== closingId);
+                    this.activeComposeId = null;
+                }
+                this.composeMaximized = false;
                 this.clearSelectedImage();
                 this.hideMediaBubble();
                 document.getElementById('acDropdown')?.classList.add('hidden');
                 document.getElementById('composeModal').classList.add('hidden');
+                this.syncComposeModalLayout();
                 this.renderMinimizedDock();
             },
 
@@ -9289,6 +9526,11 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                         if (this.composeReplyMeta?.compositeKey === compositeKey) {
                             this.closeCompose();
+                        }
+                        const dockedMatching = this.composeSessions.filter(s => s.replyMeta?.compositeKey === compositeKey).map(s => s.id);
+                        if (dockedMatching.length) {
+                            this.composeSessions = this.composeSessions.filter(s => !dockedMatching.includes(s.id));
+                            this.minimizedComposes = this.minimizedComposes.filter(id => !dockedMatching.includes(id));
                         }
 
                         this.invalidateDraftCaches(t.accountEmail);
