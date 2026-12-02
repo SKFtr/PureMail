@@ -44,20 +44,28 @@
         .gmail-html-body img {
             display: inline-block; max-width: 100%; height: auto;
         }
-        .rich-editor table[border]:not([border="0"]),
-        .gmail-html-body table[border]:not([border="0"]) {
+        .rich-editor table,
+        .gmail-html-body table {
             border-collapse: collapse;
-            border: 1px solid #cbd5e1;
         }
-        .rich-editor table[border]:not([border="0"]) th,
-        .rich-editor table[border]:not([border="0"]) td,
+        .rich-editor table:not([border="0"]):not([role="presentation"]),
+        .gmail-html-body table[border]:not([border="0"]) {
+            border: 1px solid #94a3b8;
+        }
+        .rich-editor table:not([border="0"]):not([role="presentation"]) th,
+        .rich-editor table:not([border="0"]):not([role="presentation"]) td,
         .gmail-html-body table[border]:not([border="0"]) th,
         .gmail-html-body table[border]:not([border="0"]) td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #94a3b8;
+        }
+        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]),
+        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) th,
+        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) td {
+            border-color: #64748b;
         }
         .rich-editor hr, .gmail-html-body hr {
             border: 0;
-            border-top: 1px solid #cbd5e1;
+            border-top: 1px solid #94a3b8;
             margin: 8px 0;
         }
         #composeEditor img, #inlineReplyEditor img, #sigEditor img {
@@ -1772,24 +1780,48 @@
             return '<p class="italic text-slate-400">(No content)</p>';
         }
 
+        function normalizeMsoAndColorTokens(cssStr) {
+            if (!cssStr) return '';
+            let out = cssStr
+                .replace(/windowtext/gi, '#334155')
+                .replace(/mso-border-alt:\s*([^;]+)/gi, (_, val) => {
+                    const cleanVal = val.replace(/windowtext/gi, '#334155').trim();
+                    return `border: ${cleanVal}`;
+                })
+                .replace(/mso-border-(top|right|bottom|left)-alt:\s*([^;]+)/gi, (_, side, val) => {
+                    const cleanVal = val.replace(/windowtext/gi, '#334155').trim();
+                    return `border-${side.toLowerCase()}: ${cleanVal}`;
+                });
+            // Convert .5pt / 0.5pt thin hairlines to 1px so browsers & Gmail never round them down to 0px
+            out = out.replace(/\b0?\.5pt\b/gi, '1px');
+            return out;
+        }
+
         function inlineClipboardAndLegacyStyles(rawClipboardHtml) {
             try {
-                const parsed = new DOMParser().parseFromString(rawClipboardHtml, 'text/html');
-                parsed.querySelectorAll('script,meta,link,base,title,object,embed').forEach(el => el.remove());
+                // Remove StartFragment / EndFragment markers while keeping full <head><style> intact
+                const cleanedRaw = rawClipboardHtml.replace(/<!--(?:StartFragment|EndFragment)-->/gi, '');
+                const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
+                parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml').forEach(el => el.remove());
 
-                // Collect CSS rules from <style> blocks (Excel, Sheets, Word, Notion, Webpages)
+                // Collect CSS rules from <style> blocks (Excel wraps <style> in <!-- ... --> comments!)
                 const styleRules = [];
                 parsed.querySelectorAll('style').forEach(st => {
-                    const cssText = st.textContent || '';
-                    // Strip @rules blocks cleanly
-                    const cleaned = cssText.replace(/@[^{]+\{([\s\S]*?\})\s*\}/g, '');
+                    const cssText = (st.textContent || '')
+                        .replace(/<!--[\s\S]*?(@font-face|@page)/gi, '$1')
+                        .replace(/<!--/g, '')
+                        .replace(/-->/g, '')
+                        .replace(/\/\*[\s\S]*?\*\//g, '');
+                    const withoutAtBlocks = cssText
+                        .replace(/@(?:font-face|page)[^{]*\{[^{}]*\}/gi, '')
+                        .replace(/@media[^{]+\{([\s\S]*?\})\s*\}/gi, '');
                     const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
                     let m;
-                    while ((m = ruleRe.exec(cleaned)) !== null) {
+                    while ((m = ruleRe.exec(withoutAtBlocks)) !== null) {
                         const selectors = m[1].split(',').map(s => s.trim()).filter(Boolean);
-                        const decls = m[2].trim();
+                        const decls = normalizeMsoAndColorTokens(m[2].trim());
                         selectors.forEach(sel => {
-                            if (!sel.includes(':hover') && !sel.includes('::')) {
+                            if (!sel.includes(':hover') && !sel.includes('::') && !sel.startsWith('@')) {
                                 styleRules.push({ sel, decls });
                             }
                         });
@@ -1797,27 +1829,45 @@
                     st.remove();
                 });
 
-                // Apply matched <style> rules as inline style="" (preserving existing inline styles with higher precedence)
+                // Apply matched <style> rules as inline style="" (existing inline styles keep higher precedence)
                 styleRules.forEach(({ sel, decls }) => {
                     try {
                         parsed.querySelectorAll(sel).forEach(el => {
-                            const existing = el.getAttribute('style') || '';
+                            const existing = normalizeMsoAndColorTokens(el.getAttribute('style') || '');
                             el.setAttribute('style', `${decls}; ${existing}`.trim());
                         });
                     } catch (_) {}
                 });
 
-                // Convert legacy HTML table/block attributes into explicit inline CSS so editors & Gmail never drop borders/lines
+                // Normalize MSO inline styles on all elements
+                parsed.querySelectorAll('[style]').forEach(el => {
+                    el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
+                });
+
+                // Convert legacy & semantic table attributes into explicit inline CSS so Compose & Gmail render exact borders
                 parsed.querySelectorAll('table').forEach(tbl => {
                     const st = tbl.style;
                     if (!st.borderCollapse) st.borderCollapse = 'collapse';
                     const bAttr = tbl.getAttribute('border');
-                    const rulesAttr = (tbl.getAttribute('rules') || '').toLowerCase();
-                    const hasBorder = (bAttr && bAttr !== '0') || rulesAttr === 'all' || rulesAttr === 'rows' || rulesAttr === 'cols';
+                    const isExplicitBorderless = bAttr === '0' || (tbl.getAttribute('role') || '').toLowerCase() === 'presentation' || st.border === 'none' || st.border === '0px';
+                    const cls = tbl.className || '';
+                    const isMsoGrid = /MsoTableGrid|MsoNormalTable/i.test(cls);
+
+                    // Check if any cell already carries explicit inline border styles
+                    const anyCellHasInlineBorder = [...tbl.querySelectorAll('th, td')].some(c =>
+                        Boolean(c.style.border || c.style.borderTop || c.style.borderBottom || c.style.borderLeft || c.style.borderRight)
+                    );
+
                     const borderCss = (st.border && st.border !== 'none' && !st.border.startsWith('0px'))
                         ? st.border
-                        : (hasBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1` : '');
-                    if (borderCss && !st.border) st.border = borderCss;
+                        : (!isExplicitBorderless && (!anyCellHasInlineBorder || isMsoGrid || (bAttr && bAttr !== '0'))
+                            ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #94a3b8`
+                            : '');
+
+                    if (borderCss && !st.border && !anyCellHasInlineBorder) {
+                        st.border = borderCss;
+                        tbl.setAttribute('border', '1');
+                    }
 
                     const cellPad = tbl.getAttribute('cellpadding');
                     const bgAttr = tbl.getAttribute('bgcolor');
@@ -1850,9 +1900,24 @@
                 parsed.querySelectorAll('hr').forEach(hr => {
                     if (!hr.style.border && !hr.style.borderTop) {
                         hr.style.border = 'none';
-                        hr.style.borderTop = '1px solid #cbd5e1';
+                        hr.style.borderTop = '1px solid #94a3b8';
                         hr.style.margin = '10px 0';
                     }
+                });
+
+                parsed.querySelectorAll('blockquote').forEach(bq => {
+                    if (!bq.style.borderLeft) {
+                        bq.style.borderLeft = '3px solid #94a3b8';
+                        bq.style.paddingLeft = '12px';
+                        bq.style.marginLeft = '0';
+                    }
+                });
+
+                parsed.querySelectorAll('font').forEach(fn => {
+                    const col = fn.getAttribute('color');
+                    const face = fn.getAttribute('face');
+                    if (col && !fn.style.color) fn.style.color = col;
+                    if (face && !fn.style.fontFamily) fn.style.fontFamily = face;
                 });
 
                 parsed.querySelectorAll('[bgcolor]').forEach(el => {
@@ -1865,7 +1930,6 @@
                     if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
                 });
 
-                // Strip MSO/class noise while preserving all inline style="" attributes
                 parsed.querySelectorAll('*').forEach(el => {
                     [...el.attributes].forEach(attr => {
                         if (attr.name.toLowerCase().startsWith('on')) el.removeAttribute(attr.name);
@@ -1883,13 +1947,28 @@
                 const doc = new DOMParser().parseFromString(rawEditorHtml || '<p></p>', 'text/html');
                 doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
 
-                // Ensure every table & cell has explicit inline border/border-collapse/padding for Gmail/Outlook/Apple Mail
+                doc.querySelectorAll('[style]').forEach(el => {
+                    el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
+                });
+
+                // Guarantee every data table & cell carries explicit inline border/border-collapse/padding for Gmail, Outlook & Apple Mail
                 doc.querySelectorAll('table').forEach(tbl => {
                     if (!tbl.style.borderCollapse) tbl.style.borderCollapse = 'collapse';
                     const bAttr = tbl.getAttribute('border');
-                    const hasBorder = (bAttr && bAttr !== '0') || (tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'));
-                    const fallbackBorder = hasBorder ? (tbl.style.border || `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1`) : '';
-                    if (fallbackBorder && !tbl.style.border) tbl.style.border = fallbackBorder;
+                    const isExplicitBorderless = bAttr === '0' || (tbl.getAttribute('role') || '').toLowerCase() === 'presentation' || tbl.style.border === 'none' || tbl.style.border === '0px';
+                    const anyCellHasInlineBorder = [...tbl.querySelectorAll('th, td')].some(c =>
+                        Boolean(c.style.border || c.style.borderTop || c.style.borderBottom || c.style.borderLeft || c.style.borderRight)
+                    );
+                    const fallbackBorder = !isExplicitBorderless
+                        ? ((tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'))
+                            ? tbl.style.border
+                            : (!anyCellHasInlineBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #94a3b8` : ''))
+                        : '';
+
+                    if (fallbackBorder && !tbl.style.border && !anyCellHasInlineBorder) {
+                        tbl.style.border = fallbackBorder;
+                        tbl.setAttribute('border', '1');
+                    }
 
                     tbl.querySelectorAll('th, td').forEach(cell => {
                         const hasCellBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
@@ -1903,7 +1982,8 @@
                 doc.querySelectorAll('hr').forEach(hr => {
                     if (!hr.style.border && !hr.style.borderTop) {
                         hr.style.border = 'none';
-                        hr.style.borderTop = '1px solid #cbd5e1';
+                        hr.style.borderTop = '1px solid #94a3b8';
+                        if (!hr.style.margin) hr.style.margin = '10px 0';
                     }
                 });
 
@@ -6238,10 +6318,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             ${standaloneImgAtts.map(({ att, aIdx }) => `
                                 <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800/60">
-                                    <img src="${att.previewUrl}" alt="${esc(att.name)}" class="w-full max-h-80 object-contain bg-white dark:bg-slate-950">
+                                    <img onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to open in separate viewer" src="${att.previewUrl}" alt="${esc(att.name)}" class="w-full max-h-80 object-contain bg-white dark:bg-slate-950 cursor-pointer">
                                     <div class="px-3 py-1.5 flex items-center justify-between gap-2 text-xs border-t border-slate-200/70 dark:border-slate-700">
                                         <span class="truncate font-medium text-slate-700 dark:text-slate-200">${esc(att.name)} <span class="text-[10px] text-slate-400">(${esc(att.size)})</span></span>
-                                        <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline shrink-0">Download</button>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Show</button>
+                                            <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline">Download</button>
+                                        </div>
                                     </div>
                                 </div>
                             `).join('')}
@@ -6249,16 +6332,31 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ` : '';
 
                     const attsHtml = (m.attachments?.length) ? `
-                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
-                            ${m.attachments.map((att, aIdx) => `
-                                <button onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-brand-50 border border-slate-200 dark:border-slate-700 text-xs text-left">
-                                    <i class="ph-bold ph-file-arrow-down text-brand-600 text-base"></i>
-                                    <div>
-                                        <div class="font-medium text-slate-800 dark:text-slate-100">${esc(att.name)}</div>
-                                        <div class="text-[10px] text-slate-400">${esc(att.size)}</div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2.5">
+                            ${m.attachments.map((att, aIdx) => {
+                                const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                                return `
+                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to preview ${esc(att.name)} in separate viewer (does not auto-download)" class="group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs cursor-pointer transition-colors max-w-full">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-8 h-8 rounded-lg ${fIcon.bg} flex items-center justify-center shrink-0">
+                                            <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-base"></i>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[180px] sm:max-w-[230px]">${esc(att.name)}</div>
+                                            <div class="text-[10px] text-slate-400">${esc(att.size)} &bull; ${esc(fIcon.label)}</div>
+                                        </div>
                                     </div>
-                                </button>
-                            `).join('')}
+                                    <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                        <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] flex items-center gap-1 shadow-2xs" title="Show in separate viewer window / open in PC viewer">
+                                            <i class="ph-bold ph-eye text-xs"></i><span>Show</span>
+                                        </button>
+                                        <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-brand-600 hover:text-white text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 font-semibold text-[11px] flex items-center gap-1 transition-colors" title="Download ${esc(att.name)} to PC">
+                                            <i class="ph-bold ph-download-simple text-xs"></i><span>Download</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            }).join('')}
                         </div>
                     ` : '';
 
@@ -6410,11 +6508,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ...this.inlineAtts.map((a, i) => ({ a, kind: 'new', idx: i }))
                 ];
                 document.getElementById('inlineFwdAtts').innerHTML = combined.map(({ a, kind, idx }) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                         <i class="ph ph-paperclip text-brand-600"></i>
-                        <span class="truncate max-w-[180px]">${esc(a.name)}</span>
+                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="truncate max-w-[170px] font-medium hover:underline text-left" title="Click to preview attachment">${esc(a.name)}</button>
                         <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
-                        <button type="button" onclick="${kind === 'fwd' ? `app.inlineFwdAtts.splice(${idx},1)` : `app.inlineAtts.splice(${idx},1)`};app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold" title="Show in separate window">Show</button>
+                        <button type="button" onclick="${kind === 'fwd' ? `app.inlineFwdAtts.splice(${idx},1)` : `app.inlineAtts.splice(${idx},1)`};app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
             },
@@ -6427,6 +6526,358 @@ ${(first.snippet || '').slice(0, 110)}`;
                     return { ...att, base64Data: d.data || '' };
                 }
                 return att;
+            },
+
+            getAttachmentIconMeta(filename = '', mimeType = '') {
+                const ext = (String(filename || '').split('.').pop() || '').toLowerCase();
+                const m = String(mimeType || '').toLowerCase();
+                if (ext === 'pdf' || m === 'application/pdf') return { icon: 'ph-file-pdf', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-500/15', label: 'PDF' };
+                if (['doc', 'docx', 'rtf', 'odt'].includes(ext) || m.includes('word')) return { icon: 'ph-file-doc', color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-500/15', label: 'Word' };
+                if (['xls', 'xlsx', 'csv', 'tsv', 'ods'].includes(ext) || m.includes('spreadsheet') || m.includes('excel') || m.includes('csv')) return { icon: 'ph-file-xls', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/15', label: 'Spreadsheet' };
+                if (['ppt', 'pptx', 'odp'].includes(ext) || m.includes('presentation')) return { icon: 'ph-file-ppt', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-500/15', label: 'Slides' };
+                if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'].includes(ext) || m.startsWith('image/')) return { icon: 'ph-file-image', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-500/15', label: 'Image' };
+                if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext) || m.includes('zip') || m.includes('compressed')) return { icon: 'ph-file-zip', color: 'text-amber-700 dark:text-amber-300', bg: 'bg-amber-50 dark:bg-amber-500/15', label: 'Archive' };
+                if (['mp4', 'webm', 'mov', 'avi', 'mkv'].includes(ext) || m.startsWith('video/')) return { icon: 'ph-file-video', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-500/15', label: 'Video' };
+                if (['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext) || m.startsWith('audio/')) return { icon: 'ph-file-audio', color: 'text-pink-600 dark:text-pink-400', bg: 'bg-pink-50 dark:bg-pink-500/15', label: 'Audio' };
+                if (['json', 'xml', 'html', 'htm', 'js', 'ts', 'py', 'sql', 'css', 'yaml', 'yml', 'sh'].includes(ext)) return { icon: 'ph-file-code', color: 'text-slate-700 dark:text-slate-200', bg: 'bg-slate-200/70 dark:bg-slate-700', label: ext.toUpperCase() };
+                return { icon: 'ph-file-text', color: 'text-brand-600 dark:text-emerald-400', bg: 'bg-brand-50 dark:bg-emerald-500/15', label: (ext && ext.length <= 5) ? ext.toUpperCase() : 'Document' };
+            },
+
+            inferViewableMime(att) {
+                const rawMime = String(att.mimeType || '').toLowerCase().trim();
+                const ext = (String(att.name || '').split('.').pop() || '').toLowerCase();
+                const map = {
+                    pdf: 'application/pdf',
+                    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    doc: 'application/msword',
+                    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    xls: 'application/vnd.ms-excel',
+                    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    ppt: 'application/vnd.ms-powerpoint',
+                    png: 'image/png',
+                    jpg: 'image/jpeg',
+                    jpeg: 'image/jpeg',
+                    gif: 'image/gif',
+                    webp: 'image/webp',
+                    svg: 'image/svg+xml',
+                    bmp: 'image/bmp',
+                    avif: 'image/avif',
+                    ico: 'image/x-icon',
+                    txt: 'text/plain;charset=utf-8',
+                    log: 'text/plain;charset=utf-8',
+                    md: 'text/plain;charset=utf-8',
+                    csv: 'text/csv;charset=utf-8',
+                    tsv: 'text/tab-separated-values;charset=utf-8',
+                    json: 'application/json;charset=utf-8',
+                    xml: 'text/xml;charset=utf-8',
+                    html: 'text/html;charset=utf-8',
+                    htm: 'text/html;charset=utf-8',
+                    js: 'text/plain;charset=utf-8',
+                    py: 'text/plain;charset=utf-8',
+                    sql: 'text/plain;charset=utf-8',
+                    mp4: 'video/mp4',
+                    webm: 'video/webm',
+                    mp3: 'audio/mpeg',
+                    wav: 'audio/wav',
+                    ogg: 'audio/ogg'
+                };
+                if (rawMime && rawMime !== 'application/octet-stream') return rawMime;
+                return map[ext] || rawMime || 'application/octet-stream';
+            },
+
+            async previewDraftAttachment(sourceKind, idx) {
+                let att = null;
+                let accountEmail = this.accounts[0]?.email || '';
+                if (sourceKind === 'compose') {
+                    att = this.composeAtts[idx];
+                    accountEmail = document.getElementById('compFrom')?.value || accountEmail;
+                } else if (sourceKind === 'fwd') {
+                    att = this.inlineFwdAtts[idx];
+                    accountEmail = this.getActiveThreadAccountEmail() || accountEmail;
+                } else {
+                    att = this.inlineAtts[idx];
+                    accountEmail = this.getActiveThreadAccountEmail() || accountEmail;
+                }
+                if (!att) return;
+                await this.openDocumentViewerForAtt(accountEmail, att);
+            },
+
+            async viewAttachment(compositeKey, msgId, attIdx) {
+                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                const msg = t?.messages.find(m => m.id === msgId);
+                const att = msg?.attachments?.[attIdx];
+                if (!t || !att) return;
+                await this.openDocumentViewerForAtt(t.accountEmail, att);
+            },
+
+            async openDocumentViewerForAtt(accountEmail, att) {
+                // Open separate popup window synchronously on click so popup blockers never block it
+                const viewerWin = window.open('', '_blank', 'width=1080,height=780,menubar=yes,toolbar=yes,location=no,resizable=yes,scrollbars=yes');
+                if (!viewerWin) {
+                    this.toast('Please allow popups for PureMail to view documents in a separate window');
+                    return;
+                }
+
+                viewerWin.document.open();
+                viewerWin.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Loading ${esc(att.name)}…</title><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0f172a;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px;}.spin{width:30px;height:30px;border:3px solid #334155;border-top-color:#10b981;border-radius:50%;animation:sp .75s linear infinite;}@keyframes sp{to{transform:rotate(360deg);}}</style></head><body><div class="spin"></div><div>Loading <strong>${esc(att.name)}</strong> ${att.size ? `(${esc(att.size)})` : ''}…</div></body></html>`);
+                viewerWin.document.close();
+
+                try {
+                    const fullAtt = await this.hydrateAttachmentBase64(accountEmail, att);
+                    const cleanB64 = (fullAtt.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+                    const bin = atob(cleanB64);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+                    const mime = this.inferViewableMime(att);
+                    const ext = (String(att.name || '').split('.').pop() || '').toLowerCase();
+                    const fileBlob = new Blob([bytes], { type: mime });
+                    const blobUrl = URL.createObjectURL(fileBlob);
+
+                    const isPdf = ext === 'pdf' || mime === 'application/pdf';
+                    const isDocx = ext === 'docx' || mime.includes('officedocument.wordprocessingml');
+                    const isSheet = ['xlsx', 'xls', 'csv', 'tsv', 'ods'].includes(ext) || mime.includes('spreadsheet') || mime.includes('excel') || mime.startsWith('text/csv');
+                    const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'].includes(ext);
+                    const isAudio = mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext);
+                    const isVideo = mime.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext);
+                    const isTextLike = !isSheet && (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml') || ['txt', 'log', 'md', 'json', 'xml', 'html', 'htm', 'js', 'ts', 'py', 'sql', 'css', 'yaml', 'yml', 'eml'].includes(ext));
+
+                    let textDecoded = '';
+                    if (isTextLike) {
+                        try {
+                            textDecoded = new TextDecoder('utf-8').decode(bytes);
+                            if (ext === 'json' || mime.includes('json')) {
+                                textDecoded = JSON.stringify(JSON.parse(textDecoded), null, 2);
+                            }
+                        } catch (_) {}
+                    }
+
+                    // Pass binary payload safely into the separate viewer window for live DOCX / XLSX rendering & Default PC App handoff
+                    viewerWin.__pmAttData = {
+                        name: att.name || 'document',
+                        size: att.size || '',
+                        mime,
+                        ext,
+                        bytes,
+                        blobUrl,
+                        textDecoded
+                    };
+
+                    const safeTitle = esc(att.name || 'Document');
+                    const safeMeta = esc([att.size, ext ? ext.toUpperCase() : mime].filter(Boolean).join(' • '));
+
+                    viewerWin.document.open();
+                    viewerWin.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>${safeTitle} — PureMail Viewer</title>
+    ${isDocx ? '<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"><\/script>' : ''}
+    ${isSheet ? '<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>' : ''}
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: Inter, system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #1e293b; border-bottom: 1px solid #334155; flex-shrink: 0; flex-wrap: wrap; }
+        .file-info { min-width: 0; flex: 1; }
+        .file-title { font-weight: 700; font-size: 14px; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-meta { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+        .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn { border: 1px solid #475569; background: #334155; color: #f8fafc; padding: 7px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s; }
+        .btn:hover { background: #475569; }
+        .btn-emerald { background: #059669; border-color: #059669; color: #ffffff; }
+        .btn-emerald:hover { background: #047857; }
+        .btn-indigo { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+        .btn-indigo:hover { background: #4338ca; }
+        .stage { flex: 1; overflow: auto; position: relative; display: flex; flex-direction: column; }
+        .paper-wrap { flex: 1; overflow: auto; padding: 28px 20px; background: #0f172a; }
+        .paper { max-width: 900px; margin: 0 auto; background: #ffffff; color: #0f172a; border-radius: 12px; padding: 36px 44px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); line-height: 1.65; font-size: 14px; overflow-x: auto; }
+        .paper table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+        .paper th, .paper td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
+        .paper th { background: #f1f5f9; font-weight: 700; }
+        .paper img { max-width: 100%; height: auto; }
+        .sheet-tabs { display: flex; gap: 6px; padding: 8px 16px; background: #1e293b; border-bottom: 1px solid #334155; overflow-x: auto; flex-shrink: 0; }
+        .sheet-tab { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; white-space: nowrap; }
+        .sheet-tab.active { background: #059669; border-color: #059669; color: #fff; }
+        .sheet-grid-wrap { flex: 1; overflow: auto; background: #ffffff; color: #0f172a; padding: 0; }
+        .sheet-grid-wrap table { border-collapse: collapse; min-width: 100%; font-size: 12.5px; }
+        .sheet-grid-wrap td, .sheet-grid-wrap th { border: 1px solid #cbd5e1; padding: 6px 10px; white-space: pre-wrap; }
+        .sheet-grid-wrap tr:first-child td, .sheet-grid-wrap th { background: #f8fafc; font-weight: 700; position: sticky; top: 0; z-index: 2; }
+        pre.code-box { margin: 0; padding: 24px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.55; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
+        .img-stage { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(circle, #1e293b 0%, #0f172a 100%); }
+        .img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s ease; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+        .fallback-box { margin: auto; max-width: 480px; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 30px; text-align: center; }
+        @media print {
+            .topbar, .sheet-tabs { display: none !important; }
+            body, .stage, .paper-wrap { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
+            .paper { box-shadow: none !important; padding: 0 !important; max-width: 100% !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="file-info">
+            <div class="file-title">${safeTitle}</div>
+            <div class="file-meta">${safeMeta}</div>
+        </div>
+        <div class="actions">
+            ${isImage ? `
+                <button class="btn" onclick="zoomImg(-0.25)">−</button>
+                <button class="btn" onclick="resetImg()">100%</button>
+                <button class="btn" onclick="zoomImg(0.25)">+</button>
+                <button class="btn" onclick="rotateImg()">↻ Rotate</button>
+            ` : ''}
+            ${(ext === 'html' || ext === 'htm') ? `<button class="btn" id="toggleHtmlBtn" onclick="toggleHtmlRender()">Render HTML</button>` : ''}
+            <button class="btn" onclick="window.print()">Print</button>
+            <button class="btn btn-emerald" onclick="openInDefaultPcViewer()" title="Save & open with your PC's default desktop app (Word, Excel, Acrobat, Photos, etc.)">Open in Default PC Viewer</button>
+            <a class="btn btn-indigo" href="${blobUrl}" download="${safeTitle}">Download</a>
+        </div>
+    </div>
+    <div id="stage" class="stage"></div>
+
+    <script>
+        const data = window.__pmAttData;
+        const stage = document.getElementById('stage');
+        let zoom = 1, rot = 0, showingRenderedHtml = false;
+
+        function escHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s ?? '';
+            return d.innerHTML;
+        }
+
+        function zoomImg(delta) {
+            zoom = Math.max(0.2, Math.min(5, zoom + delta));
+            applyImgTransform();
+        }
+        function resetImg() { zoom = 1; rot = 0; applyImgTransform(); }
+        function rotateImg() { rot = (rot + 90) % 360; applyImgTransform(); }
+        function applyImgTransform() {
+            const el = document.getElementById('previewImgEl');
+            if (el) {
+                el.style.maxWidth = zoom === 1 ? '100%' : 'none';
+                el.style.maxHeight = zoom === 1 ? '100%' : 'none';
+                el.style.transform = 'scale(' + zoom + ') rotate(' + rot + 'deg)';
+            }
+        }
+
+        async function openInDefaultPcViewer() {
+            // If File System Access API is supported (Chrome / Edge on Windows & macOS), let user pick/confirm native file location
+            if (window.showSaveFilePicker) {
+                try {
+                    const extClean = data.ext ? '.' + data.ext : '';
+                    const opts = { suggestedName: data.name };
+                    if (extClean && /^\.[a-z0-9]{1,8}$/i.test(extClean)) {
+                        opts.types = [{
+                            description: (data.ext.toUpperCase() + ' File'),
+                            accept: { [data.mime.split(';')[0] || 'application/octet-stream']: [extClean] }
+                        }];
+                    }
+                    const handle = await window.showSaveFilePicker(opts);
+                    const writable = await handle.createWritable();
+                    await writable.write(new Blob([data.bytes], { type: data.mime }));
+                    await writable.close();
+                    alert('Saved "' + handle.name + '". Double-click the saved file or open it from your taskbar/folder to view in your default PC app.');
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+            // Fallback: trigger clean named file download which browsers allow clicking once to open in system viewer
+            const a = document.createElement('a');
+            a.href = data.blobUrl;
+            a.download = data.name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        function toggleHtmlRender() {
+            showingRenderedHtml = !showingRenderedHtml;
+            const btn = document.getElementById('toggleHtmlBtn');
+            if (btn) btn.textContent = showingRenderedHtml ? 'View Source' : 'Render HTML';
+            if (showingRenderedHtml) {
+                stage.innerHTML = '<iframe sandbox="" style="border:0;width:100%;height:100%;background:#fff;" srcdoc="' + data.textDecoded.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"></iframe>';
+            } else {
+                stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
+            }
+        }
+
+        async function renderContent() {
+            if (${isPdf ? 'true' : 'false'}) {
+                stage.innerHTML = '<embed src="' + data.blobUrl + '" type="application/pdf" style="width:100%;height:100%;border:0;" />';
+                return;
+            }
+            if (${isImage ? 'true' : 'false'}) {
+                stage.innerHTML = '<div class="img-stage"><img id="previewImgEl" src="' + data.blobUrl + '" alt="' + escHtml(data.name) + '"></div>';
+                return;
+            }
+            if (${isVideo ? 'true' : 'false'}) {
+                stage.innerHTML = '<div class="img-stage"><video controls autoplay style="max-width:100%;max-height:100%;border-radius:12px;"><source src="' + data.blobUrl + '" type="' + data.mime + '"></video></div>';
+                return;
+            }
+            if (${isAudio ? 'true' : 'false'}) {
+                stage.innerHTML = '<div class="img-stage"><audio controls autoplay src="' + data.blobUrl + '" style="width:420px;max-width:90vw;"></audio></div>';
+                return;
+            }
+            if (${isDocx ? 'true' : 'false'} && window.mammoth) {
+                stage.innerHTML = '<div class="paper-wrap"><div class="paper" id="docxPaper">Rendering Word document…</div></div>';
+                try {
+                    const res = await window.mammoth.convertToHtml({ arrayBuffer: data.bytes.buffer });
+                    document.getElementById('docxPaper').innerHTML = res.value || '<p><em>(Empty Word document)</em></p>';
+                    return;
+                } catch (e) {}
+            }
+            if (${isSheet ? 'true' : 'false'} && window.XLSX) {
+                try {
+                    const wb = window.XLSX.read(data.bytes, { type: 'array' });
+                    const tabsBar = document.createElement('div');
+                    tabsBar.className = 'sheet-tabs';
+                    const gridWrap = document.createElement('div');
+                    gridWrap.className = 'sheet-grid-wrap';
+                    stage.innerHTML = '';
+                    stage.appendChild(tabsBar);
+                    stage.appendChild(gridWrap);
+
+                    function showSheet(idx) {
+                        [...tabsBar.children].forEach((b, i) => b.classList.toggle('active', i === idx));
+                        const ws = wb.Sheets[wb.SheetNames[idx]];
+                        gridWrap.innerHTML = window.XLSX.utils.sheet_to_html(ws, { editable: false });
+                    }
+                    wb.SheetNames.forEach((sName, idx) => {
+                        const b = document.createElement('button');
+                        b.className = 'sheet-tab' + (idx === 0 ? ' active' : '');
+                        b.textContent = sName;
+                        b.onclick = () => showSheet(idx);
+                        tabsBar.appendChild(b);
+                    });
+                    showSheet(0);
+                    return;
+                } catch (e) {}
+            }
+            if (${isTextLike ? 'true' : 'false'}) {
+                stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
+                return;
+            }
+
+            // Fallback for binary/system formats (.pptx, .doc, .zip, CAD, etc.)
+            stage.innerHTML = '<div class="fallback-box">' +
+                '<h2 style="margin:0 0 10px;font-size:18px;">Open in Default PC Viewer</h2>' +
+                '<p style="margin:0 0 20px;font-size:13px;color:#94a3b8;line-height:1.55;"><strong>' + escHtml(data.name) + '</strong> (' + escHtml(data.size) + ') uses a desktop binary format. Click below to open it with your default PC application or download a copy.</p>' +
+                '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' +
+                    '<button class="btn btn-emerald" onclick="openInDefaultPcViewer()">Open in Default PC Viewer</button>' +
+                    '<a class="btn btn-indigo" href="' + data.blobUrl + '" download="' + escHtml(data.name) + '">Download File</a>' +
+                '</div>' +
+            '</div>';
+        }
+        renderContent();
+    <\/script>
+</body>
+</html>`);
+                    viewerWin.document.close();
+                } catch (err) {
+                    try { viewerWin.close(); } catch (_) {}
+                    this.toast(`Preview failed: ${err.message}`);
+                }
             },
 
             async downloadAttachment(compositeKey, msgId, attIdx) {
@@ -7244,10 +7695,12 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             renderCompAtts() {
                 document.getElementById('compAttList').innerHTML = this.composeAtts.map((a, i) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                         <i class="ph ph-paperclip text-brand-600"></i>
-                        <span class="truncate max-w-[150px]">${esc(a.name)}</span>
-                        <button type="button" onclick="app.composeAtts.splice(${i},1);app.renderCompAtts()" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="truncate max-w-[150px] font-medium hover:underline text-left" title="Click to preview attachment">${esc(a.name)}</button>
+                        <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
+                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold" title="Show in separate window">Show</button>
+                        <button type="button" onclick="app.composeAtts.splice(${i},1);app.renderCompAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
             },
