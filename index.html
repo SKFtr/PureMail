@@ -44,6 +44,22 @@
         .gmail-html-body img {
             display: inline-block; max-width: 100%; height: auto;
         }
+        .rich-editor table[border]:not([border="0"]),
+        .gmail-html-body table[border]:not([border="0"]) {
+            border-collapse: collapse;
+            border: 1px solid #cbd5e1;
+        }
+        .rich-editor table[border]:not([border="0"]) th,
+        .rich-editor table[border]:not([border="0"]) td,
+        .gmail-html-body table[border]:not([border="0"]) th,
+        .gmail-html-body table[border]:not([border="0"]) td {
+            border: 1px solid #cbd5e1;
+        }
+        .rich-editor hr, .gmail-html-body hr {
+            border: 0;
+            border-top: 1px solid #cbd5e1;
+            margin: 8px 0;
+        }
         #composeEditor img, #inlineReplyEditor img, #sigEditor img {
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
             transition: box-shadow 0.15s ease;
@@ -1756,6 +1772,147 @@
             return '<p class="italic text-slate-400">(No content)</p>';
         }
 
+        function inlineClipboardAndLegacyStyles(rawClipboardHtml) {
+            try {
+                const parsed = new DOMParser().parseFromString(rawClipboardHtml, 'text/html');
+                parsed.querySelectorAll('script,meta,link,base,title,object,embed').forEach(el => el.remove());
+
+                // Collect CSS rules from <style> blocks (Excel, Sheets, Word, Notion, Webpages)
+                const styleRules = [];
+                parsed.querySelectorAll('style').forEach(st => {
+                    const cssText = st.textContent || '';
+                    // Strip @rules blocks cleanly
+                    const cleaned = cssText.replace(/@[^{]+\{([\s\S]*?\})\s*\}/g, '');
+                    const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
+                    let m;
+                    while ((m = ruleRe.exec(cleaned)) !== null) {
+                        const selectors = m[1].split(',').map(s => s.trim()).filter(Boolean);
+                        const decls = m[2].trim();
+                        selectors.forEach(sel => {
+                            if (!sel.includes(':hover') && !sel.includes('::')) {
+                                styleRules.push({ sel, decls });
+                            }
+                        });
+                    }
+                    st.remove();
+                });
+
+                // Apply matched <style> rules as inline style="" (preserving existing inline styles with higher precedence)
+                styleRules.forEach(({ sel, decls }) => {
+                    try {
+                        parsed.querySelectorAll(sel).forEach(el => {
+                            const existing = el.getAttribute('style') || '';
+                            el.setAttribute('style', `${decls}; ${existing}`.trim());
+                        });
+                    } catch (_) {}
+                });
+
+                // Convert legacy HTML table/block attributes into explicit inline CSS so editors & Gmail never drop borders/lines
+                parsed.querySelectorAll('table').forEach(tbl => {
+                    const st = tbl.style;
+                    if (!st.borderCollapse) st.borderCollapse = 'collapse';
+                    const bAttr = tbl.getAttribute('border');
+                    const rulesAttr = (tbl.getAttribute('rules') || '').toLowerCase();
+                    const hasBorder = (bAttr && bAttr !== '0') || rulesAttr === 'all' || rulesAttr === 'rows' || rulesAttr === 'cols';
+                    const borderCss = (st.border && st.border !== 'none' && !st.border.startsWith('0px'))
+                        ? st.border
+                        : (hasBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1` : '');
+                    if (borderCss && !st.border) st.border = borderCss;
+
+                    const cellPad = tbl.getAttribute('cellpadding');
+                    const bgAttr = tbl.getAttribute('bgcolor');
+                    if (bgAttr && !st.backgroundColor) st.backgroundColor = bgAttr;
+                    const wAttr = tbl.getAttribute('width');
+                    if (wAttr && !st.width) st.width = /^\d+$/.test(wAttr.trim()) ? `${wAttr.trim()}px` : wAttr.trim();
+
+                    tbl.querySelectorAll('th, td').forEach(cell => {
+                        if (cellPad && !cell.style.padding) {
+                            cell.style.padding = `${parseInt(cellPad, 10) || 4}px`;
+                        } else if (!cell.style.padding) {
+                            cell.style.padding = '6px 10px';
+                        }
+                        const cBg = cell.getAttribute('bgcolor');
+                        if (cBg && !cell.style.backgroundColor) cell.style.backgroundColor = cBg;
+                        const cAlign = cell.getAttribute('align');
+                        if (cAlign && !cell.style.textAlign) cell.style.textAlign = cAlign;
+                        const cValign = cell.getAttribute('valign');
+                        if (cValign && !cell.style.verticalAlign) cell.style.verticalAlign = cValign;
+                        const cw = cell.getAttribute('width');
+                        if (cw && !cell.style.width) cell.style.width = /^\d+$/.test(cw.trim()) ? `${cw.trim()}px` : cw.trim();
+
+                        const cellHasAnyBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
+                        if (!cellHasAnyBorder && borderCss) {
+                            cell.style.border = borderCss;
+                        }
+                    });
+                });
+
+                parsed.querySelectorAll('hr').forEach(hr => {
+                    if (!hr.style.border && !hr.style.borderTop) {
+                        hr.style.border = 'none';
+                        hr.style.borderTop = '1px solid #cbd5e1';
+                        hr.style.margin = '10px 0';
+                    }
+                });
+
+                parsed.querySelectorAll('[bgcolor]').forEach(el => {
+                    const bg = el.getAttribute('bgcolor');
+                    if (bg && !el.style.backgroundColor) el.style.backgroundColor = bg;
+                });
+
+                parsed.querySelectorAll('[align]').forEach(el => {
+                    const al = el.getAttribute('align');
+                    if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
+                });
+
+                // Strip MSO/class noise while preserving all inline style="" attributes
+                parsed.querySelectorAll('*').forEach(el => {
+                    [...el.attributes].forEach(attr => {
+                        if (attr.name.toLowerCase().startsWith('on')) el.removeAttribute(attr.name);
+                    });
+                });
+
+                return parsed.body.innerHTML;
+            } catch (_) {
+                return rawClipboardHtml;
+            }
+        }
+
+        function prepareEmailHtmlForSend(rawEditorHtml) {
+            try {
+                const doc = new DOMParser().parseFromString(rawEditorHtml || '<p></p>', 'text/html');
+                doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+
+                // Ensure every table & cell has explicit inline border/border-collapse/padding for Gmail/Outlook/Apple Mail
+                doc.querySelectorAll('table').forEach(tbl => {
+                    if (!tbl.style.borderCollapse) tbl.style.borderCollapse = 'collapse';
+                    const bAttr = tbl.getAttribute('border');
+                    const hasBorder = (bAttr && bAttr !== '0') || (tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'));
+                    const fallbackBorder = hasBorder ? (tbl.style.border || `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1`) : '';
+                    if (fallbackBorder && !tbl.style.border) tbl.style.border = fallbackBorder;
+
+                    tbl.querySelectorAll('th, td').forEach(cell => {
+                        const hasCellBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
+                        if (!hasCellBorder && fallbackBorder) {
+                            cell.style.border = fallbackBorder;
+                        }
+                        if (!cell.style.padding) cell.style.padding = '6px 10px';
+                    });
+                });
+
+                doc.querySelectorAll('hr').forEach(hr => {
+                    if (!hr.style.border && !hr.style.borderTop) {
+                        hr.style.border = 'none';
+                        hr.style.borderTop = '1px solid #cbd5e1';
+                    }
+                });
+
+                return doc.body.innerHTML;
+            } catch (_) {
+                return (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+            }
+        }
+
         function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, inReplyTo, references, attachments }) {
             const hdrs = [
                 `From: ${fromName ? `"${fromName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail}`,
@@ -1768,7 +1925,7 @@
             if (references) hdrs.push(`References: ${references}`);
             hdrs.push('MIME-Version: 1.0');
 
-            const cleanHtml = (htmlBody || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+            const cleanHtml = prepareEmailHtmlForSend(htmlBody);
             if (attachments?.length) {
                 const bnd = `pm_${Date.now().toString(36)}`;
                 hdrs.push(`Content-Type: multipart/mixed; boundary="${bnd}"`);
@@ -2969,6 +3126,17 @@
                     ed.addEventListener('mouseup', trackSel);
                     ed.addEventListener('focus', () => { this.activeEditorId = editorId; });
                     ed.addEventListener('scroll', () => this.hideMediaBubble());
+                    ed.addEventListener('paste', (e) => {
+                        const cb = e.clipboardData || window.clipboardData;
+                        if (!cb) return;
+                        const clipHtml = cb.getData('text/html');
+                        if (clipHtml && clipHtml.trim()) {
+                            e.preventDefault();
+                            const inlinedHtml = inlineClipboardAndLegacyStyles(clipHtml);
+                            document.execCommand('insertHTML', false, inlinedHtml);
+                            this.saveEditorSelection(editorId);
+                        }
+                    });
                     ed.addEventListener('click', (e) => {
                         this.activeEditorId = editorId;
                         const img = e.target.closest('img');
