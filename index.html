@@ -68,6 +68,37 @@
             border-top: 1px solid #94a3b8;
             margin: 8px 0;
         }
+        .rich-editor {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .rich-editor ul,
+        .gmail-html-body ul {
+            list-style-type: disc !important;
+            list-style-position: outside;
+            padding-left: 1.5rem !important;
+            margin: 0.35rem 0;
+        }
+        .rich-editor ul ul,
+        .gmail-html-body ul ul {
+            list-style-type: circle !important;
+        }
+        .rich-editor ul ul ul,
+        .gmail-html-body ul ul ul {
+            list-style-type: square !important;
+        }
+        .rich-editor ol,
+        .gmail-html-body ol {
+            list-style-type: decimal !important;
+            list-style-position: outside;
+            padding-left: 1.5rem !important;
+            margin: 0.35rem 0;
+        }
+        .rich-editor li,
+        .gmail-html-body li {
+            display: list-item !important;
+            margin: 0.15rem 0;
+        }
         .rich-editor *:not(img) {
             background-color: transparent !important;
             background-image: none !important;
@@ -278,11 +309,13 @@
             background-color: transparent !important;
         }
         html.dark #composeEditor,
-        html.dark #composeEditor *:not(a),
         html.dark #inlineReplyEditor,
-        html.dark #inlineReplyEditor *:not(a),
-        html.dark #sigEditor,
-        html.dark #sigEditor *:not(a) {
+        html.dark #sigEditor {
+            color: #f5f5f5;
+        }
+        html.dark #composeEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *),
+        html.dark #inlineReplyEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *),
+        html.dark #sigEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *) {
             color: #f5f5f5 !important;
         }
         .pane-smooth { will-change: auto; }
@@ -818,8 +851,8 @@
                             <div id="smartRepliesEl" class="flex flex-wrap gap-1.5 pt-1"></div>
 
                             <!-- Inline Reply / Reply All / Forward Box -->
-                            <div id="inlineReplyBox" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden min-w-0">
-                                <div class="px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div id="inlineReplyBox" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs min-w-0">
+                                <div class="px-4 py-2 rounded-t-2xl bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div class="flex items-center gap-1">
                                         <button onclick="app.setReplyMode('reply')" data-rm="reply" class="rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white">Reply</button>
                                         <button onclick="app.setReplyMode('replyAll')" data-rm="replyAll" class="rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300">Reply All</button>
@@ -842,6 +875,15 @@
                                             <div id="inlineFwdCcChips" class="contents"></div>
                                             <input id="inlineFwdCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
                                         </div>
+                                        <button type="button" onclick="app.openContactsModal('inlineFwdCc')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
+                                    </div>
+                                    <div class="flex items-start gap-2">
+                                        <span class="w-8 pt-1 text-slate-400 shrink-0">Bcc:</span>
+                                        <div id="inlineFwdBccBox" onclick="document.getElementById('inlineFwdBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                            <div id="inlineFwdBccChips" class="contents"></div>
+                                            <input id="inlineFwdBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Bcc..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
+                                        </div>
+                                        <button type="button" onclick="app.openContactsModal('inlineFwdBcc')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
                                     </div>
                                 </div>
 
@@ -849,12 +891,19 @@
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                                    <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('inlineReplyEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
+                                        <button type="button" id="inlineReplyEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('inlineReplyEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
+                                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('inlineReplyEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                                    </div>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
-                                    <label onmousedown="app.saveEditorSelection('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
-                                        <i class="ph-bold ph-palette text-brand-600"></i>
-                                        <input type="color" value="#4f46e5" onchange="app.applyTextColor('inlineReplyEditor', this.value)" class="sr-only">
-                                    </label>
+                                    <div class="relative dropdown-root">
+                                        <button type="button" id="inlineReplyEditorColorBtn" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.toggleColorPickerMenu('inlineReplyEditor', this)" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center justify-center gap-0.5" title="Text Color">
+                                            <i class="ph-bold ph-palette text-brand-600 text-xs leading-none"></i>
+                                            <span id="inlineReplyEditorColorBar" class="w-3.5 h-0.5 rounded-full" style="background-color:#4f46e5;"></span>
+                                        </button>
+                                    </div>
                                     <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('inlineReplyEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert/Edit Link (Ctrl+K)">
                                         <i class="ph-bold ph-link"></i><span class="hidden sm:inline text-[11px]">Link</span>
@@ -866,10 +915,10 @@
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                                     <div class="relative dropdown-root">
-                                        <button type="button" onclick="app.toggleSignaturePickerMenu('inline')" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
-                                            <i class="ph-bold ph-signature"></i><span>Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
+                                        <button type="button" id="inlineSigPickerBtn" onclick="app.toggleSignaturePickerMenu('inline', this)" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
+                                            <i class="ph-bold ph-signature"></i><span id="inlineSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
                                         </button>
-                                        <div id="inlineSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute left-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[85] text-xs"></div>
+                                        <div id="inlineSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
                                     </div>
                                     <div id="inlineSnippetsBar" class="flex items-center gap-1 ml-auto overflow-x-auto"></div>
                                 </div>
@@ -991,12 +1040,19 @@
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
+                    <button type="button" id="composeEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('composeEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('composeEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                </div>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
-                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
-                    <i class="ph-bold ph-palette text-brand-600"></i>
-                    <input type="color" value="#4f46e5" onchange="app.applyTextColor('composeEditor', this.value)" class="sr-only">
-                </label>
+                <div class="relative dropdown-root">
+                    <button type="button" id="composeEditorColorBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleColorPickerMenu('composeEditor', this)" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center justify-center gap-0.5" title="Text Color">
+                        <i class="ph-bold ph-palette text-brand-600 text-xs leading-none"></i>
+                        <span id="composeEditorColorBar" class="w-3.5 h-0.5 rounded-full" style="background-color:#4f46e5;"></span>
+                    </button>
+                </div>
                 <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('composeEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link (Ctrl+K)">
                     <i class="ph-bold ph-link"></i><span class="text-[11px]">Link</span>
@@ -1008,10 +1064,10 @@
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                 <div class="ml-auto relative dropdown-root">
-                    <button type="button" onclick="app.toggleSignaturePickerMenu('compose')" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
+                    <button type="button" id="compSigPickerBtn" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
                         <i class="ph-bold ph-signature text-sm"></i><span id="compSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
                     </button>
-                    <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[85] text-xs"></div>
+                    <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
                 </div>
             </div>
 
@@ -1119,6 +1175,9 @@
 
     <!-- FLOATING GMAIL-STYLE IMAGE & LINK ACTION BUBBLE -->
     <div id="editorMediaBubble" class="hidden fixed z-[78] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
+
+    <!-- FLOATING RICH TEXT COLOR PALETTE POPOVER -->
+    <div id="editorColorPopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 text-xs space-y-2.5 select-none animate-slide-up"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
     <div id="linkModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
@@ -1364,11 +1423,19 @@
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><i class="ph-bold ph-list-bullets"></i></button>
-                    <label onmousedown="app.saveEditorSelection('sigEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer flex items-center" title="Text Color">
-                        <i class="ph-bold ph-palette text-brand-600"></i>
-                        <input type="color" value="#4f46e5" onchange="app.applyTextColor('sigEditor', this.value)" class="sr-only">
-                    </label>
+                    <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('sigEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
+                        <button type="button" id="sigEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('sigEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('sigEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                    </div>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                    <div class="relative dropdown-root">
+                        <button type="button" id="sigEditorColorBtn" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.toggleColorPickerMenu('sigEditor', this)" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center justify-center gap-0.5" title="Text Color">
+                            <i class="ph-bold ph-palette text-brand-600 text-xs leading-none"></i>
+                            <span id="sigEditorColorBar" class="w-3.5 h-0.5 rounded-full" style="background-color:#4f46e5;"></span>
+                        </button>
+                    </div>
                     <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('sigEditor')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 font-semibold flex items-center gap-1" title="Insert/Edit Link (Ctrl+K)">
                         <i class="ph-bold ph-link"></i><span>Insert Link</span>
@@ -2262,6 +2329,24 @@
                     });
                 });
 
+                doc.querySelectorAll('ul').forEach(ul => {
+                    if (!ul.style.listStyleType) ul.style.listStyleType = 'disc';
+                    if (!ul.style.paddingLeft) ul.style.paddingLeft = '24px';
+                    if (!ul.style.margin) ul.style.margin = '6px 0';
+                });
+                doc.querySelectorAll('ol').forEach(ol => {
+                    if (!ol.style.listStyleType) ol.style.listStyleType = 'decimal';
+                    if (!ol.style.paddingLeft) ol.style.paddingLeft = '24px';
+                    if (!ol.style.margin) ol.style.margin = '6px 0';
+                });
+                doc.querySelectorAll('li').forEach(li => {
+                    if (!li.style.margin) li.style.margin = '2px 0';
+                });
+                doc.querySelectorAll('span[data-pm-color], span[data-pm-fontsize]').forEach(sp => {
+                    if (!sp.querySelector('img, br') && !(sp.textContent || '').replace(/\u200B/g, '').trim()) {
+                        sp.remove();
+                    }
+                });
                 doc.querySelectorAll('hr').forEach(hr => {
                     if (!hr.style.border && !hr.style.borderTop) {
                         hr.style.border = 'none';
@@ -2270,7 +2355,7 @@
                     }
                 });
 
-                return doc.body.innerHTML;
+                return doc.body.innerHTML.replace(/\u200B/g, '');
             } catch (_) {
                 return (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
             }
@@ -2614,7 +2699,9 @@
             activeComposeSigId: null,
             activeInlineSigId: null,
             lastInlineThreadKey: null,
-            recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [] },
+            recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [] },
+            colorPopoverEditorId: 'composeEditor',
+            editorLastColor: { composeEditor: '#4f46e5', inlineReplyEditor: '#4f46e5', sigEditor: '#4f46e5' },
             sigStudioState: { activeScope: '', activeSlotId: 'sig_1', catalog: {}, defaults: {} },
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
@@ -3400,7 +3487,7 @@
             },
 
             bindEmailAutocompleteInputs() {
-                const ids = ['searchInput', 'compTo', 'compCc', 'compBcc', 'inlineFwdTo', 'inlineFwdCc', 'asFrom', 'asTo', 'frFrom', 'frTo'];
+                const ids = ['searchInput', 'compTo', 'compCc', 'compBcc', 'inlineFwdTo', 'inlineFwdCc', 'inlineFwdBcc', 'asFrom', 'asTo', 'frFrom', 'frTo'];
                 ids.forEach(id => {
                     const inp = document.getElementById(id);
                     if (!inp) return;
@@ -4046,10 +4133,11 @@
                     const trackSel = () => {
                         this.activeEditorId = editorId;
                         this.saveEditorSelection(editorId);
+                        this.refreshEditorToolbarReadout(editorId);
                     };
                     ed.addEventListener('keyup', () => { trackSel(); this.inspectCaretForLinkBubble(editorId); });
                     ed.addEventListener('mouseup', trackSel);
-                    ed.addEventListener('focus', () => { this.activeEditorId = editorId; });
+                    ed.addEventListener('focus', () => { this.activeEditorId = editorId; this.refreshEditorToolbarReadout(editorId); });
                     ed.addEventListener('scroll', () => this.hideMediaBubble());
                     ed.addEventListener('input', () => {
                         if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
@@ -4112,19 +4200,71 @@
                 const sel = window.getSelection();
                 if (!ed || !sel || sel.rangeCount === 0) return;
                 const range = sel.getRangeAt(0);
-                if (ed.contains(range.commonAncestorContainer)) this.savedRanges[editorId] = range.cloneRange();
+                if (ed.contains(range.commonAncestorContainer)) {
+                    this.savedRanges[editorId] = range.cloneRange();
+                }
+            },
+
+            ensureEditableBodyRange(ed) {
+                if (!ed) return null;
+                let targetBlock = null;
+                for (const child of ed.childNodes) {
+                    if (child.nodeType === 1 && (child.hasAttribute('data-pm-sig') || child.classList.contains('pm-fwd-history'))) {
+                        break;
+                    }
+                    targetBlock = child;
+                }
+                if (!targetBlock) {
+                    const p = document.createElement('p');
+                    p.innerHTML = '<br>';
+                    const sigOrFwd = ed.querySelector('[data-pm-sig], .pm-fwd-history');
+                    if (sigOrFwd) ed.insertBefore(p, sigOrFwd);
+                    else ed.appendChild(p);
+                    targetBlock = p;
+                }
+                const range = document.createRange();
+                if (targetBlock.nodeType === 3) {
+                    range.setStart(targetBlock, targetBlock.textContent.length);
+                } else if (targetBlock.firstChild && targetBlock.firstChild.nodeName === 'BR' && targetBlock.childNodes.length === 1) {
+                    range.setStart(targetBlock, 0);
+                } else {
+                    range.selectNodeContents(targetBlock);
+                    range.collapse(false);
+                }
+                range.collapse(true);
+                return range;
             },
 
             restoreEditorSelection(editorId) {
                 const ed = document.getElementById(editorId);
                 if (!ed) return null;
-                ed.focus();
-                const saved = this.savedRanges[editorId];
+                ed.focus({ preventScroll: true });
                 const sel = window.getSelection();
-                if (saved && sel) {
-                    try { sel.removeAllRanges(); sel.addRange(saved); return saved; } catch (_) {}
+                const saved = this.savedRanges[editorId];
+                if (saved && sel && ed.contains(saved.commonAncestorContainer)) {
+                    try {
+                        sel.removeAllRanges();
+                        sel.addRange(saved);
+                        return saved;
+                    } catch (_) {}
                 }
-                return sel?.rangeCount ? sel.getRangeAt(0) : null;
+                if (sel && sel.rangeCount > 0) {
+                    const cur = sel.getRangeAt(0);
+                    if (ed.contains(cur.commonAncestorContainer)) {
+                        this.savedRanges[editorId] = cur.cloneRange();
+                        return cur;
+                    }
+                }
+                const fallback = this.ensureEditableBodyRange(ed);
+                if (fallback && sel) {
+                    try {
+                        sel.removeAllRanges();
+                        sel.addRange(fallback);
+                        this.savedRanges[editorId] = fallback.cloneRange();
+                        return fallback;
+                    } catch (_) {}
+                }
+                return null;
             },
 
             clearSelectedImage() {
@@ -4382,10 +4522,367 @@
                 this.toast('Link inserted');
             },
 
-            applyTextColor(editorId, hexColor) {
-                this.restoreEditorSelection(editorId);
-                document.execCommand('foreColor', false, hexColor);
-                this.saveEditorSelection(editorId);
+            positionFloatingPopover(menuEl, btnEl, alignRight = false, maxDesiredHeight = 270) {
+                if (!menuEl || !btnEl) return;
+                menuEl.style.visibility = 'hidden';
+                menuEl.style.maxHeight = `${maxDesiredHeight}px`;
+                menuEl.classList.remove('hidden');
+
+                const rect = btnEl.getBoundingClientRect();
+                const menuW = Math.min(menuEl.offsetWidth || 256, window.innerWidth - 16);
+                const naturalH = menuEl.scrollHeight || 200;
+                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                const spaceAbove = rect.top - 12;
+
+                if (spaceBelow >= Math.min(naturalH, 210) || spaceBelow >= spaceAbove) {
+                    const maxH = Math.min(maxDesiredHeight, Math.max(135, spaceBelow));
+                    menuEl.style.top = `${Math.max(8, rect.bottom + 6)}px`;
+                    menuEl.style.bottom = 'auto';
+                    menuEl.style.maxHeight = `${maxH}px`;
+                } else {
+                    const maxH = Math.min(maxDesiredHeight, Math.max(135, spaceAbove));
+                    menuEl.style.top = 'auto';
+                    menuEl.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 6)}px`;
+                    menuEl.style.maxHeight = `${maxH}px`;
+                }
+
+                let left = alignRight ? (rect.right - menuW) : rect.left;
+                left = Math.max(8, Math.min(left, window.innerWidth - menuW - 8));
+                menuEl.style.left = `${left}px`;
+                menuEl.style.right = 'auto';
+                menuEl.style.visibility = '';
+            },
+
+            syncEditorContentBuffer(editorId) {
+                if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
+            },
+
+            detectEditorFontSizePx(editorId) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return 14;
+                const sel = window.getSelection();
+                let node = null;
+                if (sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+                    node = sel.anchorNode;
+                } else if (this.savedRanges[editorId] && ed.contains(this.savedRanges[editorId].startContainer)) {
+                    node = this.savedRanges[editorId].startContainer;
+                }
+                const el = node ? (node.nodeType === 1 ? node : node.parentElement) : ed;
+                if (el && ed.contains(el)) {
+                    const explicitSpan = el.closest?.('[data-pm-fontsize]');
+                    if (explicitSpan?.dataset?.pmFontsize) {
+                        const parsed = parseInt(explicitSpan.dataset.pmFontsize, 10);
+                        if (parsed >= 8 && parsed <= 72) return parsed;
+                    }
+                    const computed = parseFloat(window.getComputedStyle(el).fontSize);
+                    if (!isNaN(computed) && computed >= 8 && computed <= 72) return Math.round(computed);
+                }
+                return 14;
+            },
+
+            refreshEditorToolbarReadout(editorId) {
+                const lbl = document.getElementById(`${editorId}SizeLabel`);
+                if (lbl) {
+                    const px = this.detectEditorFontSizePx(editorId);
+                    lbl.textContent = `${px}px`;
+                }
+            },
+
+            changeEditorFontSize(editorId, stepDelta) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                const steps = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36];
+                const curPx = this.detectEditorFontSizePx(editorId);
+                let closestIdx = 0;
+                let bestDiff = Infinity;
+                steps.forEach((s, idx) => {
+                    const d = Math.abs(s - curPx);
+                    if (d < bestDiff) { bestDiff = d; closestIdx = idx; }
+                });
+                const nextIdx = Math.max(0, Math.min(steps.length - 1, closestIdx + (stepDelta > 0 ? 1 : -1)));
+                const nextPx = steps[nextIdx];
+
+                const range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+                if (!range || !sel) return;
+
+                if (!range.collapsed) {
+                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+                    document.execCommand('fontSize', false, '7');
+                    const createdFonts = [...ed.querySelectorAll('font[size="7"]')];
+                    const convertedSpans = [];
+                    createdFonts.forEach(fn => {
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-fontsize', String(nextPx));
+                        sp.style.fontSize = `${nextPx}px`;
+                        sp.style.lineHeight = '1.45';
+                        if (fn.getAttribute('color')) {
+                            sp.setAttribute('data-pm-color', '1');
+                            sp.style.color = fn.getAttribute('color');
+                        }
+                        while (fn.firstChild) sp.appendChild(fn.firstChild);
+                        sp.querySelectorAll('[style*="font-size"], [data-pm-fontsize], font[size]').forEach(inner => {
+                            inner.style.fontSize = '';
+                            inner.removeAttribute('data-pm-fontsize');
+                            if (inner.tagName === 'FONT') inner.removeAttribute('size');
+                        });
+                        fn.replaceWith(sp);
+                        convertedSpans.push(sp);
+                    });
+                    if (convertedSpans.length) {
+                        const newRange = document.createRange();
+                        newRange.setStartBefore(convertedSpans[0]);
+                        newRange.setEndAfter(convertedSpans[convertedSpans.length - 1]);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                        this.savedRanges[editorId] = newRange.cloneRange();
+                    }
+                } else {
+                    const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                    const existingSized = anchorEl?.closest?.('span[data-pm-fontsize]');
+                    if (existingSized && ed.contains(existingSized) && (existingSized.textContent || '').replace(/\u200B/g, '') === '') {
+                        existingSized.setAttribute('data-pm-fontsize', String(nextPx));
+                        existingSized.style.fontSize = `${nextPx}px`;
+                    } else {
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-fontsize', String(nextPx));
+                        sp.style.fontSize = `${nextPx}px`;
+                        sp.style.lineHeight = '1.45';
+                        const zwsp = document.createTextNode('\u200B');
+                        sp.appendChild(zwsp);
+                        range.insertNode(sp);
+                        const caret = document.createRange();
+                        caret.setStart(zwsp, 1);
+                        caret.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(caret);
+                        this.savedRanges[editorId] = caret.cloneRange();
+                    }
+                }
+
+                const lbl = document.getElementById(`${editorId}SizeLabel`);
+                if (lbl) lbl.textContent = `${nextPx}px`;
+                this.syncEditorContentBuffer(editorId);
+            },
+
+            resetEditorFontSize(editorId) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                const range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+                if (range && !range.collapsed && sel) {
+                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+                    document.execCommand('fontSize', false, '7');
+                    const createdFonts = [...ed.querySelectorAll('font[size="7"]')];
+                    const converted = [];
+                    createdFonts.forEach(fn => {
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-fontsize', '14');
+                        sp.style.fontSize = '14px';
+                        while (fn.firstChild) sp.appendChild(fn.firstChild);
+                        sp.querySelectorAll('[style*="font-size"], [data-pm-fontsize], font[size]').forEach(inner => {
+                            inner.style.fontSize = '';
+                            inner.removeAttribute('data-pm-fontsize');
+                            if (inner.tagName === 'FONT') inner.removeAttribute('size');
+                        });
+                        fn.replaceWith(sp);
+                        converted.push(sp);
+                    });
+                    if (converted.length) {
+                        const nr = document.createRange();
+                        nr.setStartBefore(converted[0]);
+                        nr.setEndAfter(converted[converted.length - 1]);
+                        sel.removeAllRanges();
+                        sel.addRange(nr);
+                        this.savedRanges[editorId] = nr.cloneRange();
+                    }
+                } else if (range && sel) {
+                    const sp = document.createElement('span');
+                    sp.setAttribute('data-pm-fontsize', '14');
+                    sp.style.fontSize = '14px';
+                    const zwsp = document.createTextNode('\u200B');
+                    sp.appendChild(zwsp);
+                    range.insertNode(sp);
+                    const caret = document.createRange();
+                    caret.setStart(zwsp, 1);
+                    caret.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(caret);
+                    this.savedRanges[editorId] = caret.cloneRange();
+                }
+                const lbl = document.getElementById(`${editorId}SizeLabel`);
+                if (lbl) lbl.textContent = '14px';
+                this.syncEditorContentBuffer(editorId);
+            },
+
+            toggleColorPickerMenu(editorId, btnEl) {
+                const pop = document.getElementById('editorColorPopover');
+                if (!pop) return;
+                const isSameOpen = !pop.classList.contains('hidden') && this.colorPopoverEditorId === editorId;
+                this.closeAllPopovers();
+                if (isSameOpen) return;
+
+                this.colorPopoverEditorId = editorId;
+                const activeHex = this.editorLastColor[editorId] || '#4f46e5';
+                const swatches = [
+                    { hex: '#0f172a', name: 'Black' },
+                    { hex: '#475569', name: 'Slate' },
+                    { hex: '#dc2626', name: 'Red' },
+                    { hex: '#e11d48', name: 'Rose' },
+                    { hex: '#ea580c', name: 'Orange' },
+                    { hex: '#d97706', name: 'Amber' },
+                    { hex: '#16a34a', name: 'Green' },
+                    { hex: '#059669', name: 'Emerald' },
+                    { hex: '#0d9488', name: 'Teal' },
+                    { hex: '#0284c7', name: 'Sky' },
+                    { hex: '#2563eb', name: 'Blue' },
+                    { hex: '#4f46e5', name: 'Indigo' },
+                    { hex: '#7c3aed', name: 'Purple' },
+                    { hex: '#c026d3', name: 'Fuchsia' },
+                    { hex: '#db2777', name: 'Pink' },
+                    { hex: '#78350f', name: 'Brown' }
+                ];
+
+                pop.innerHTML = `
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Text Color</span>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.resetEditorTextColor('${editorId}')" class="text-[11px] font-semibold text-slate-500 hover:text-rose-500">Default</button>
+                    </div>
+                    <div class="grid grid-cols-8 gap-1.5">
+                        ${swatches.map(sw => `
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.applyTextColor('${editorId}', '${sw.hex}', true)" title="${sw.name} (${sw.hex})" class="w-5 h-5 rounded-full border border-black/15 dark:border-white/20 hover:scale-110 transition-transform ${activeHex.toLowerCase() === sw.hex ? 'ring-2 ring-offset-1 ring-brand-500 dark:ring-offset-black' : ''}" style="background-color:${sw.hex};"></button>
+                        `).join('')}
+                    </div>
+                    <div class="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Custom color</span>
+                        <label onmousedown="app.saveEditorSelection('${editorId}')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer font-mono text-[10.5px]">
+                            <input type="color" value="${activeHex}" oninput="app.applyTextColor('${editorId}', this.value, false)" onchange="app.applyTextColor('${editorId}', this.value, true)" class="w-4 h-4 rounded border-0 p-0 bg-transparent cursor-pointer">
+                            <span>Pick…</span>
+                        </label>
+                    </div>
+                `;
+                this.positionFloatingPopover(pop, btnEl || document.getElementById(`${editorId}ColorBtn`), false, 240);
+            },
+
+            applyTextColor(editorId, hexColor, closeMenu = true) {
+                const ed = document.getElementById(editorId);
+                if (!ed || !hexColor) return;
+                this.editorLastColor[editorId] = hexColor;
+                const bar = document.getElementById(`${editorId}ColorBar`);
+                if (bar) bar.style.backgroundColor = hexColor;
+
+                const range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+                if (!range || !sel) return;
+
+                if (!range.collapsed) {
+                    const sentinel = '#010203';
+                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+                    document.execCommand('foreColor', false, sentinel);
+                    const createdFonts = [...ed.querySelectorAll('font[color]')].filter(fn => {
+                        const c = (fn.getAttribute('color') || '').toLowerCase();
+                        return c === sentinel || c === 'rgb(1, 2, 3)';
+                    });
+                    const convertedSpans = [];
+                    createdFonts.forEach(fn => {
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-color', '1');
+                        sp.style.color = hexColor;
+                        while (fn.firstChild) sp.appendChild(fn.firstChild);
+                        sp.querySelectorAll('[data-pm-color], [style*="color"], font[color]').forEach(inner => {
+                            inner.style.color = '';
+                            inner.removeAttribute('data-pm-color');
+                            if (inner.tagName === 'FONT') inner.removeAttribute('color');
+                        });
+                        fn.replaceWith(sp);
+                        convertedSpans.push(sp);
+                    });
+                    if (convertedSpans.length) {
+                        const newRange = document.createRange();
+                        newRange.setStartBefore(convertedSpans[0]);
+                        newRange.setEndAfter(convertedSpans[convertedSpans.length - 1]);
+                        sel.removeAllRanges();
+                        sel.addRange(newRange);
+                        this.savedRanges[editorId] = newRange.cloneRange();
+                    }
+                } else {
+                    const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                    const existingColored = anchorEl?.closest?.('span[data-pm-color]');
+                    if (existingColored && ed.contains(existingColored) && (existingColored.textContent || '').replace(/\u200B/g, '') === '') {
+                        existingColored.style.color = hexColor;
+                    } else {
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-color', '1');
+                        sp.style.color = hexColor;
+                        const zwsp = document.createTextNode('\u200B');
+                        sp.appendChild(zwsp);
+                        range.insertNode(sp);
+                        const caret = document.createRange();
+                        caret.setStart(zwsp, 1);
+                        caret.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(caret);
+                        this.savedRanges[editorId] = caret.cloneRange();
+                    }
+                }
+
+                this.syncEditorContentBuffer(editorId);
+                if (closeMenu) document.getElementById('editorColorPopover')?.classList.add('hidden');
+            },
+
+            resetEditorTextColor(editorId) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                const range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+                if (range && !range.collapsed && sel) {
+                    const sentinel = '#010203';
+                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+                    document.execCommand('foreColor', false, sentinel);
+                    const createdFonts = [...ed.querySelectorAll('font[color]')].filter(fn => {
+                        const c = (fn.getAttribute('color') || '').toLowerCase();
+                        return c === sentinel || c === 'rgb(1, 2, 3)';
+                    });
+                    const unwrappedNodes = [];
+                    createdFonts.forEach(fn => {
+                        fn.querySelectorAll('[data-pm-color], [style*="color"], font[color]').forEach(inner => {
+                            inner.style.color = '';
+                            inner.removeAttribute('data-pm-color');
+                            if (inner.tagName === 'FONT') inner.removeAttribute('color');
+                        });
+                        const sp = document.createElement('span');
+                        while (fn.firstChild) sp.appendChild(fn.firstChild);
+                        fn.replaceWith(sp);
+                        unwrappedNodes.push(sp);
+                    });
+                    if (unwrappedNodes.length) {
+                        const nr = document.createRange();
+                        nr.setStartBefore(unwrappedNodes[0]);
+                        nr.setEndAfter(unwrappedNodes[unwrappedNodes.length - 1]);
+                        sel.removeAllRanges();
+                        sel.addRange(nr);
+                        this.savedRanges[editorId] = nr.cloneRange();
+                    }
+                } else if (range && sel) {
+                    const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                    const coloredAncestor = anchorEl?.closest?.('[data-pm-color], font[color]');
+                    if (coloredAncestor && ed.contains(coloredAncestor)) {
+                        const after = document.createRange();
+                        after.setStartAfter(coloredAncestor);
+                        after.collapse(true);
+                        const zwsp = document.createTextNode('\u200B');
+                        after.insertNode(zwsp);
+                        const caret = document.createRange();
+                        caret.setStart(zwsp, 1);
+                        caret.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(caret);
+                        this.savedRanges[editorId] = caret.cloneRange();
+                    }
+                }
+                this.syncEditorContentBuffer(editorId);
+                document.getElementById('editorColorPopover')?.classList.add('hidden');
             },
 
             promptImageUrl(editorId) {
@@ -7520,6 +8017,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.activeInlineSigId = null;
                 this.setRecipientFieldValue('inlineFwdTo', '');
                 this.setRecipientFieldValue('inlineFwdCc', '');
+                this.setRecipientFieldValue('inlineFwdBcc', '');
+                const szLbl = document.getElementById('inlineReplyEditorSizeLabel');
+                if (szLbl) szLbl.textContent = '14px';
                 this.inlineAtts = [];
                 this.inlineFwdAtts = [];
                 this.renderInlineFwdAtts();
@@ -7635,6 +8135,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (subEl) subEl.value = '';
                 const ed = document.getElementById('composeEditor');
                 if (ed) ed.innerHTML = '';
+                const compSzLbl = document.getElementById('composeEditorSizeLabel');
+                if (compSzLbl) compSzLbl.textContent = '14px';
                 const attEl = document.getElementById('compAttList');
                 if (attEl) attEl.innerHTML = '';
                 this.composeAtts = [];
@@ -8065,7 +8567,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
 
                 ['readerScroll', 'threadListEl', 'contactsDirectoryListEl'].forEach(id => {
-                    document.getElementById(id)?.addEventListener('scroll', () => this.hideContactHoverCardNow(), { passive: true });
+                    document.getElementById(id)?.addEventListener('scroll', () => {
+                        this.hideContactHoverCardNow();
+                        document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
+                        document.getElementById('compSigPickerMenu')?.classList.add('hidden');
+                        document.getElementById('editorColorPopover')?.classList.add('hidden');
+                    }, { passive: true });
+                });
+
+                document.addEventListener('selectionchange', () => {
+                    const sel = window.getSelection();
+                    if (!sel || sel.rangeCount === 0) return;
+                    const r = sel.getRangeAt(0);
+                    for (const eid of ['composeEditor', 'inlineReplyEditor', 'sigEditor']) {
+                        const ed = document.getElementById(eid);
+                        if (ed && !ed.closest('.hidden') && ed.contains(r.commonAncestorContainer)) {
+                            this.activeEditorId = eid;
+                            this.savedRanges[eid] = r.cloneRange();
+                            this.refreshEditorToolbarReadout(eid);
+                            break;
+                        }
+                    }
                 });
             },
 
@@ -8831,10 +9353,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (this.replyMode === 'forward') {
                     const to = this.getRecipientFieldValue('inlineFwdTo');
                     const cc = this.getRecipientFieldValue('inlineFwdCc');
-                    if (!to) { this.toast('Enter a recipient in To: to forward'); return null; }
+                    const bcc = this.getRecipientFieldValue('inlineFwdBcc');
+                    if (!to && !cc && !bcc) { this.toast('Enter a recipient in To, Cc, or Bcc to forward'); return null; }
                     const hydratedAtts = await Promise.all(this.inlineFwdAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a)));
                     return {
-                        fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
+                        fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc,
                         subject: t.subject.toLowerCase().startsWith('fwd:') ? t.subject : `Fwd: ${t.subject}`,
                         htmlBody, attachments: [...hydratedAtts, ...this.inlineAtts], threadId: null
                     };
@@ -8868,11 +9391,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const carriedAtts = [...this.inlineFwdAtts, ...this.inlineAtts];
                 const fwdToVal = this.getRecipientFieldValue('inlineFwdTo');
                 const fwdCcVal = this.getRecipientFieldValue('inlineFwdCc');
+                const fwdBccVal = this.getRecipientFieldValue('inlineFwdBcc');
                 this.resetInlineReplyDOM();
                 this.openCompose({
                     fromEmail: t.accountEmail,
                     to: this.replyMode === 'forward' ? fwdToVal : formatEmailsOnly(last.senderEmail),
                     cc: this.replyMode === 'forward' ? fwdCcVal : (this.replyMode === 'replyAll' ? formatEmailsOnly(last.cc || '') : ''),
+                    bcc: this.replyMode === 'forward' ? fwdBccVal : '',
                     subject: `${this.replyMode === 'forward' ? 'Fwd' : 'Re'}: ${t.subject}`,
                     bodyHtml: edHtml,
                     attachments: carriedAtts,
@@ -9856,9 +10381,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                 lbl.textContent = sName ? sName.replace(/\s+Signature$/i, '') : 'Signature';
             },
 
-            toggleSignaturePickerMenu(targetKind = 'compose') {
+            toggleSignaturePickerMenu(targetKind = 'compose', triggerBtn = null) {
                 const menuId = targetKind === 'compose' ? 'compSigPickerMenu' : 'inlineSigPickerMenu';
+                const btnId = targetKind === 'compose' ? 'compSigPickerBtn' : 'inlineSigPickerBtn';
                 const menuEl = document.getElementById(menuId);
+                const btnEl = triggerBtn || document.getElementById(btnId);
                 if (!menuEl) return;
                 const wasHidden = menuEl.classList.contains('hidden');
                 this.closeAllPopovers();
@@ -9910,14 +10437,14 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ${currentSigId === 'NONE' ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400"></i>' : ''}
                     </button>
                     <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
-                    <div class="max-h-52 overflow-y-auto">${slotButtons}${globalButtons}</div>
+                    <div>${slotButtons}${globalButtons}</div>
                     <div class="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
                         <button type="button" onclick="app.closeAllPopovers();app.openSignatureModal('${esc(email)}')" class="w-full px-3 py-1.5 text-left hover:bg-brand-50 dark:hover:bg-slate-800 text-brand-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
                             <i class="ph-bold ph-gear"></i><span>Manage Signatures…</span>
                         </button>
                     </div>
                 `;
-                menuEl.classList.remove('hidden');
+                this.positionFloatingPopover(menuEl, btnEl, targetKind === 'compose', 260);
             },
 
             replaceEditorSignatureHtml(editorId, newSigBlockHtml) {
@@ -10317,9 +10844,74 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             fmt(editorId, cmd) {
-                this.restoreEditorSelection(editorId);
-                document.execCommand(cmd, false, null);
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                let range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+
+                // Prevent list/formatting commands from accidentally mutating the signature or forwarded history block if cursor wasn't placed in body
+                if (range) {
+                    const anc = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+                    if (anc?.closest?.('[data-pm-sig], .pm-fwd-history')) {
+                        const safeRange = this.ensureEditableBodyRange(ed);
+                        if (safeRange && sel) {
+                            sel.removeAllRanges();
+                            sel.addRange(safeRange);
+                            range = safeRange;
+                        }
+                    }
+                }
+
+                if (cmd === 'insertUnorderedList' || cmd === 'insertOrderedList') {
+                    const listTag = cmd === 'insertOrderedList' ? 'OL' : 'UL';
+                    const getClosestList = () => {
+                        if (!sel || !sel.rangeCount) return null;
+                        const n = sel.anchorNode;
+                        const el = n ? (n.nodeType === 1 ? n : n.parentElement) : null;
+                        const found = el?.closest?.('ul, ol');
+                        return (found && ed.contains(found)) ? found : null;
+                    };
+                    const wasInTargetList = getClosestList()?.tagName === listTag;
+                    document.execCommand(cmd, false, null);
+
+                    // Fallback if browser execCommand didn't create list on an empty/bare block
+                    if (!wasInTargetList && getClosestList()?.tagName !== listTag && sel && sel.rangeCount) {
+                        const curRange = sel.getRangeAt(0);
+                        const listEl = document.createElement(listTag.toLowerCase());
+                        const li = document.createElement('li');
+                        if (!curRange.collapsed) {
+                            li.appendChild(curRange.extractContents());
+                        } else {
+                            li.innerHTML = '<br>';
+                        }
+                        listEl.appendChild(li);
+                        curRange.insertNode(listEl);
+                        const caret = document.createRange();
+                        caret.selectNodeContents(li);
+                        caret.collapse(li.textContent.length > 0 ? false : true);
+                        sel.removeAllRanges();
+                        sel.addRange(caret);
+                    }
+                } else if (cmd === 'removeFormat') {
+                    document.execCommand('removeFormat', false, null);
+                    if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) {
+                        const r = sel.getRangeAt(0);
+                        ed.querySelectorAll('[data-pm-color], [data-pm-fontsize], [style*="color"], [style*="font-size"]').forEach(el => {
+                            if (r.intersectsNode(el)) {
+                                el.style.color = '';
+                                el.style.fontSize = '';
+                                el.removeAttribute('data-pm-color');
+                                el.removeAttribute('data-pm-fontsize');
+                            }
+                        });
+                    }
+                    this.refreshEditorToolbarReadout(editorId);
+                } else {
+                    document.execCommand(cmd, false, null);
+                }
+
                 this.saveEditorSelection(editorId);
+                this.syncEditorContentBuffer(editorId);
             },
 
             async insertInlineImg(event, editorId) {
