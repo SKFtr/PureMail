@@ -32,7 +32,7 @@
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
-        .dark ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.6); }
+        .dark ::-webkit-scrollbar-thumb { background: rgba(115, 115, 115, 0.55); }
         [contenteditable="true"]:empty:before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .animate-slide-up { animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
@@ -61,7 +61,7 @@
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]),
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) th,
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) td {
-            border-color: #64748b;
+            border-color: #525252;
         }
         .rich-editor hr, .gmail-html-body hr {
             border: 0;
@@ -75,6 +75,18 @@
         #composeEditor a, #inlineReplyEditor a, #sigEditor a, .gmail-html-body a { color: #4f46e5; text-decoration: underline; }
         .dark #composeEditor a, .dark #inlineReplyEditor a, .dark #sigEditor a, .dark .gmail-html-body a { color: #34d399 !important; text-decoration: underline; }
         .pm-selected-img { outline: 2px solid #10b981 !important; outline-offset: 2px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); }
+        mark.pm-hl {
+            background-color: #fde047;
+            color: #0f172a !important;
+            padding: 0 2px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+        html.dark mark.pm-hl {
+            background-color: rgba(16, 185, 129, 0.35) !important;
+            color: #ffffff !important;
+            border-bottom: 1px solid #34d399;
+        }
 
         /* Dark Mode High-Contrast Green & White Palette Overrides */
         html.dark .text-brand-600,
@@ -124,7 +136,103 @@
         }
         html.dark .dark\:bg-indigo-950\/20,
         html.dark .dark\:bg-indigo-950\/40 {
-            background-color: rgba(6, 78, 59, 0.35) !important;
+            background-color: #0a0a0a !important;
+        }
+
+        /* Pure Default Black (#000000) Dark Mode Background & Neutral Surface Overrides (No Navy/Slate Blue Tint) */
+        html.dark,
+        html.dark body,
+        html.dark #loginScreen,
+        html.dark #workspaceShell,
+        html.dark #mainWorkspaceRow,
+        html.dark #splitContainer,
+        html.dark #readingPane,
+        html.dark #activeReader,
+        html.dark #readerScroll {
+            background-color: #000000 !important;
+            background-image: none !important;
+        }
+        html.dark .dark\:bg-slate-950,
+        html.dark .dark\:bg-slate-950\/40,
+        html.dark .dark\:bg-slate-900,
+        html.dark .dark\:bg-slate-900\/40,
+        html.dark .dark\:focus\:bg-slate-900:focus,
+        html.dark .dark\:hover\:bg-slate-900:hover {
+            background-color: #000000 !important;
+        }
+        html.dark .popover-panel,
+        html.dark #acDropdown,
+        html.dark #contactHoverCard,
+        html.dark #editorMediaBubble,
+        html.dark #composeModal {
+            background-color: #080808 !important;
+        }
+        html.dark .dark\:bg-slate-800,
+        html.dark .dark\:bg-slate-800\/90,
+        html.dark .dark\:bg-slate-800\/80,
+        html.dark .dark\:bg-slate-800\/70 {
+            background-color: #121212 !important;
+        }
+        html.dark .dark\:bg-slate-800\/60,
+        html.dark .dark\:bg-slate-800\/50,
+        html.dark .dark\:bg-slate-800\/40,
+        html.dark .dark\:bg-slate-800\/30 {
+            background-color: #0d0d0d !important;
+        }
+        html.dark .dark\:hover\:bg-slate-800:hover,
+        html.dark .dark\:hover\:bg-slate-800\/50:hover {
+            background-color: #171717 !important;
+        }
+        html.dark .dark\:bg-slate-700,
+        html.dark .dark\:bg-slate-700\/70 {
+            background-color: #1f1f1f !important;
+        }
+        html.dark .dark\:hover\:bg-slate-700:hover {
+            background-color: #292929 !important;
+        }
+        html.dark .dark\:bg-slate-500 {
+            background-color: #525252 !important;
+        }
+        html.dark .bg-slate-900 {
+            background-color: #0a0a0a !important;
+        }
+        html.dark .bg-slate-900\/50,
+        html.dark .bg-slate-900\/60 {
+            background-color: rgba(0, 0, 0, 0.78) !important;
+        }
+        html.dark .dark\:border-slate-800,
+        html.dark .dark\:border-slate-800\/80 {
+            border-color: #1f1f1f !important;
+        }
+        html.dark .dark\:border-slate-700 {
+            border-color: #2b2b2b !important;
+        }
+        html.dark .dark\:border-slate-600 {
+            border-color: #3a3a3a !important;
+        }
+        html.dark .dark\:divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+        html.dark .dark\:divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+            border-color: #1a1a1a !important;
+        }
+        html.dark .dark\:ring-slate-900 {
+            --tw-ring-color: #000000 !important;
+        }
+        html.dark .text-slate-400,
+        html.dark .dark\:text-slate-400 {
+            color: #a3a3a3 !important;
+        }
+        html.dark .text-slate-500,
+        html.dark .dark\:text-slate-500 {
+            color: #8a8a8a !important;
+        }
+        html.dark .dark\:text-slate-300 {
+            color: #d4d4d4 !important;
+        }
+        html.dark .dark\:text-slate-200 {
+            color: #e5e5e5 !important;
+        }
+        html.dark .dark\:text-slate-100 {
+            color: #f5f5f5 !important;
         }
         html.dark .border-brand-500,
         html.dark .border-l-brand-600,
@@ -155,11 +263,11 @@
         html.dark .text-gray-950,
         html.dark .text-gray-900,
         html.dark .text-gray-800 {
-            color: #f1f5f9 !important;
+            color: #f5f5f5 !important;
         }
         html.dark .gmail-html-body,
         html.dark .gmail-html-body *:not(a):not(img):not(svg):not(path) {
-            color: #e2e8f0 !important;
+            color: #ededed !important;
         }
         html.dark .gmail-html-body [style*="background"],
         html.dark .gmail-html-body [bgcolor] {
@@ -171,7 +279,7 @@
         html.dark #inlineReplyEditor *:not(a),
         html.dark #sigEditor,
         html.dark #sigEditor *:not(a) {
-            color: #f1f5f9 !important;
+            color: #f5f5f5 !important;
         }
         .pane-smooth { transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease; }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
@@ -187,7 +295,7 @@
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
     <!-- 1. FRESH LOGIN START SCREEN -->
-    <section id="loginScreen" class="h-full w-full flex flex-col justify-between overflow-y-auto bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30 p-6">
+    <section id="loginScreen" class="h-full w-full flex flex-col justify-between overflow-y-auto bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-black dark:via-black dark:to-black p-6">
         <div class="max-w-5xl w-full mx-auto flex items-center justify-between">
             <div class="flex items-center gap-2.5">
                 <div class="w-10 h-10 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-600/30">
@@ -280,11 +388,11 @@
                 <div class="flex items-center gap-1.5">
                     <form onsubmit="app.runSearchForm(event)" class="relative flex-1 flex items-center min-w-0">
                         <i class="ph ph-magnifying-glass absolute left-3 text-slate-400 text-base pointer-events-none"></i>
-                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail or type name/email (from:, to:, has:attachment)... Press /" class="w-full pl-9 pr-16 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
+                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search entire mail by exact word, phrase, sender, or attachment... (Press /)" class="w-full pl-9 pr-16 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
                         <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-9 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
                             <i class="ph-bold ph-x text-xs"></i>
                         </button>
-                        <button type="button" onclick="document.getElementById('acDropdown')?.classList.add('hidden');app.togglePopover('advSearchPopover')" class="absolute right-1.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
+                        <button type="button" onclick="app.openAdvSearchPopover()" class="absolute right-1.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
                             <i class="ph-bold ph-sliders-horizontal text-sm"></i>
                         </button>
                     </form>
@@ -293,35 +401,39 @@
                     </button>
                 </div>
 
-                <div id="advSearchPopover" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter' && document.getElementById('acDropdown')?.classList.contains('hidden') && ['INPUT','SELECT'].includes(event.target.tagName)){event.preventDefault();app.applyAdvSearch();}" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[520px] max-w-[94vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
+                <div id="advSearchPopover" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter' && document.getElementById('acDropdown')?.classList.contains('hidden') && ['INPUT','SELECT'].includes(event.target.tagName)){event.preventDefault();app.applyAdvSearch();}" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[560px] max-w-[95vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
                     <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                        <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Gmail Advanced Search</span>
+                        <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Precision Advanced Search (Entire Mail)</span>
                         <button type="button" onclick="app.resetAdvSearch()" class="text-[11px] text-slate-400 hover:text-rose-500">Reset</button>
                     </div>
                     <div id="advSearchChipsBar" class="py-2 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
                         <button type="button" data-adv-chip="is:unread" onclick="event.stopPropagation();app.quickChip('is:unread')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:unread</button>
                         <button type="button" data-adv-chip="has:attachment" onclick="event.stopPropagation();app.quickChip('has:attachment')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">has:attachment</button>
                         <button type="button" data-adv-chip="is:starred" onclick="event.stopPropagation();app.quickChip('is:starred')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:starred</button>
+                        <button type="button" data-adv-chip="is:important" onclick="event.stopPropagation();app.quickChip('is:important')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:important</button>
                         <button type="button" data-adv-chip="newer_than:7d" onclick="event.stopPropagation();app.quickChip('newer_than:7d')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">Last 7d</button>
                         <button type="button" data-adv-chip="larger:5M" onclick="event.stopPropagation();app.quickChip('larger:5M')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">&gt; 5MB</button>
                     </div>
                     <div class="pt-3 space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">From</label><input id="asFrom" data-ac="single" autocomplete="off" type="text" placeholder="sender@domain.com" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">To</label><input id="asTo" data-ac="single" autocomplete="off" type="text" placeholder="recipient@domain.com" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">From</label><input id="asFrom" data-ac="single" autocomplete="off" type="text" placeholder="sender@domain.com or name" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">To / Cc</label><input id="asTo" data-ac="single" autocomplete="off" type="text" placeholder="recipient@domain.com" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Subject</label><input id="asSubject" type="text" placeholder="Invoice, Report..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Has words</label><input id="asHas" type="text" placeholder="approved urgent" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Doesn't have</label><input id="asNot" type="text" placeholder="newsletter promo" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Subject</label><input id="asSubject" type="text" placeholder="Exact subject words..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Has the words (Body / Subject / File)</label><input id="asHas" type="text" placeholder="invoice, contract, &quot;exact phrase&quot;..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Doesn't have (Exclude)</label><input id="asNot" type="text" placeholder="newsletter promo" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Attachment Filename / Type</label><input id="asFilename" type="text" placeholder="e.g. invoice.pdf, xlsx, report" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Size</label>
                                 <div class="flex gap-1">
-                                    <select id="asSizeOp" onchange="app.syncAdvChipHighlights()" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
-                                    <input id="asSizeVal" oninput="app.syncAdvChipHighlights()" type="number" min="1" placeholder="5" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                    <select id="asSizeUnit" onchange="app.syncAdvChipHighlights()" class="px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="M">MB</option><option value="K">KB</option></select>
+                                    <select id="asSizeOp" onchange="app.syncAdvChipHighlights()" class="px-1 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
+                                    <input id="asSizeVal" oninput="app.syncAdvChipHighlights()" type="number" min="1" placeholder="5" class="w-full px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                    <select id="asSizeUnit" onchange="app.syncAdvChipHighlights()" class="px-1 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="M">MB</option><option value="K">KB</option></select>
                                 </div>
                             </div>
                             <div>
@@ -334,23 +446,32 @@
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">After Date</label>
                                 <input id="asDateAfter" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                             </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center pt-1">
                             <div>
-                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Search Scope / Folder</label>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Before Date</label>
+                                <input id="asDateBefore" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mail Place / Folder Scope</label>
                                 <select id="asScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
-                            <div class="flex flex-wrap items-center gap-3 pt-4">
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Has attachment</span></label>
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asUnread" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Unread only</span></label>
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Accounts to Search</label>
+                                <select id="asAccountScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4 pt-1">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400" title="Eliminates fuzzy/synonym noise and verifies exact whole words"><input id="asExactWord" type="checkbox" checked class="rounded text-emerald-600"><span>Exact word match (No irrelevant fuzzy noise)</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asAtt" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Has attachment</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="asUnread" onchange="app.syncAdvChipHighlights()" type="checkbox" class="rounded text-brand-600"><span>Unread only</span></label>
                         </div>
                         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                             <button type="button" onclick="app.openFilterModalFromSearch()" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-semibold flex items-center gap-1.5 hover:bg-amber-100">
                                 <i class="ph-bold ph-funnel-simple"></i> Create filter with this search
                             </button>
                             <button type="button" onclick="app.applyAdvSearch()" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-1.5">
-                                <i class="ph-bold ph-magnifying-glass"></i> Search Mail
+                                <i class="ph-bold ph-magnifying-glass"></i> Search Entire Mail
                             </button>
                         </div>
                     </div>
@@ -566,6 +687,7 @@
                         </div>
 
                         <div id="categoryTabsBar" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
+                        <div id="searchControlsBar" class="hidden items-center justify-between gap-1.5 flex-wrap pt-0.5 text-[11px]"></div>
 
                         <div id="bulkBar" class="hidden items-center justify-between px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs">
                             <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300">1 selected</span>
@@ -2042,6 +2164,248 @@
             });
         }
 
+        // =====================================================================
+        // PRECISION FULL-MAIL SEARCH ENGINE HELPERS (AST + VERIFICATION + RANKING)
+        // =====================================================================
+        function extractPlainVisibleTextFromHtml(rawHtml) {
+            if (!rawHtml) return '';
+            try {
+                const cleaned = String(rawHtml)
+                    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                    .replace(/<head[\s\S]*?<\/head>/gi, ' ')
+                    .replace(/<!--[\s\S]*?-->/g, ' ')
+                    .replace(/<\/?(p|div|tr|td|th|li|ul|ol|br|h[1-6]|blockquote|section|article|header|footer|table)\b[^>]*>/gi, '\n')
+                    .replace(/<[^>]+>/g, ' ');
+                const doc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${cleaned}</body>`, 'text/html');
+                return (doc.body?.textContent || '')
+                    .replace(/https?:\/\/([^\s/?#]+)(?:\/[^\s]*)?/gi, '$1 ')
+                    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+            } catch (_) {
+                return String(rawHtml).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            }
+        }
+
+        function extractSearchablePayloadText(payload, attNamesOut = [], docFlagObj = { hasBinaryDoc: false }) {
+            if (!payload) return '';
+            const plainSegs = [];
+            const htmlSegs = [];
+            const docExts = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'zip']);
+
+            function walk(p) {
+                if (!p) return;
+                const mime = (p.mimeType || '').toLowerCase();
+                if (p.filename) {
+                    attNamesOut.push(p.filename);
+                    const ext = (p.filename.split('.').pop() || '').toLowerCase();
+                    if (docExts.has(ext) || mime.includes('pdf') || mime.includes('word') || mime.includes('spreadsheet') || mime.includes('presentation')) {
+                        docFlagObj.hasBinaryDoc = true;
+                    }
+                }
+                if (mime === 'text/plain' && p.body?.data) {
+                    const txt = b64DecodeUtf8(p.body.data);
+                    if (txt) plainSegs.push(txt.replace(/https?:\/\/([^\s/?#]+)(?:\/[^\s]*)?/gi, '$1 '));
+                } else if (mime === 'text/html' && p.body?.data) {
+                    const h = b64DecodeUtf8(p.body.data);
+                    if (h) htmlSegs.push(extractPlainVisibleTextFromHtml(h));
+                }
+                if (p.parts?.length) p.parts.forEach(walk);
+            }
+            walk(payload);
+
+            // Combine both plain & visible HTML text (some senders put extra tables only in HTML part)
+            const combined = [...plainSegs, ...htmlSegs].join(' \n ').replace(/\s+/g, ' ').trim();
+            return combined;
+        }
+
+        function escapeRegexLit(str) {
+            return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function buildTermRegex(term, exactMatch = true, globalFlag = false) {
+            const clean = String(term || '').trim();
+            if (!clean) return null;
+            const escaped = escapeRegexLit(clean).replace(/\s+/g, '\\s+');
+            const flags = globalFlag ? 'giu' : 'iu';
+            if (!exactMatch) {
+                return new RegExp(escaped, flags);
+            }
+            try {
+                // Unicode-aware whole-word boundary: only apply boundary on sides that start/end with a letter/digit/underscore
+                const startsWord = /^[\p{L}\p{N}_]/u.test(clean);
+                const endsWord = /[\p{L}\p{N}_]$/u.test(clean);
+                const leftB = startsWord ? '(?<![\\p{L}\\p{N}_])' : '';
+                const rightB = endsWord ? '(?![\\p{L}\\p{N}_])' : '';
+                return new RegExp(`${leftB}${escaped}${rightB}`, flags);
+            } catch (_) {
+                return new RegExp(`\\b${escaped}\\b`, globalFlag ? 'gi' : 'i');
+            }
+        }
+
+        function countTermMatches(text, term, exactMatch = true) {
+            if (!text || !term) return 0;
+            const rx = buildTermRegex(term, exactMatch, true);
+            if (!rx) return 0;
+            const m = String(text).match(rx);
+            return m ? m.length : 0;
+        }
+
+        function hasTermMatch(text, term, exactMatch = true) {
+            if (!text || !term) return false;
+            const rx = buildTermRegex(term, exactMatch, false);
+            return rx ? rx.test(String(text)) : false;
+        }
+
+        function parseSearchQueryAST(rawQuery) {
+            const q = String(rawQuery || '').trim();
+            const ast = {
+                raw: q,
+                plainWords: [],
+                quotedPhrases: [],
+                positiveTerms: [],
+                fromTerms: [],
+                toTerms: [],
+                subjectTerms: [],
+                filenameTerms: [],
+                excludedTerms: [],
+                operators: [],
+                hasOr: false,
+                hasOperators: false,
+                hasExplicitLocation: false,
+                explicitSpamOrTrash: false
+            };
+            if (!q) return ast;
+
+            // Tokenize preserving operator:(...), operator:"...", "quoted phrases", -negations, and words
+            const tokenRe = /(-?[a-zA-Z_]+:(?:\([^)]*\)|"[^"]*"|\S+)|-"[^"]+"|"[^"]+"|-\S+|\S+)/g;
+            let m;
+            while ((m = tokenRe.exec(q)) !== null) {
+                const tok = m[1].trim();
+                if (!tok) continue;
+                if (tok === 'OR' || tok === '|') {
+                    ast.hasOr = true;
+                    continue;
+                }
+                if (tok === 'AND') continue;
+
+                // Negated phrase or word
+                if (tok.startsWith('-') && !/^-?[a-zA-Z_]+:/i.test(tok)) {
+                    const neg = tok.slice(1).replace(/^"+|"+$/g, '').trim();
+                    if (neg) ast.excludedTerms.push(neg);
+                    continue;
+                }
+
+                // Operator token
+                const opMatch = tok.match(/^(-?)([a-zA-Z_]+):(.*)$/);
+                if (opMatch) {
+                    ast.hasOperators = true;
+                    const isNeg = opMatch[1] === '-';
+                    const opName = opMatch[2].toLowerCase();
+                    const rawVal = opMatch[3].trim();
+                    const cleanVal = rawVal.replace(/^\(|\)$/g, '').replace(/^"+|"+$/g, '').trim();
+
+                    ast.operators.push({ isNeg, opName, rawVal, cleanVal, rawToken: tok });
+
+                    if (['in', 'label', 'category'].includes(opName) && !isNeg) {
+                        ast.hasExplicitLocation = true;
+                        if (/^(spam|trash|anywhere)$/i.test(cleanVal)) ast.explicitSpamOrTrash = true;
+                    }
+                    if (!isNeg && cleanVal) {
+                        const subWords = cleanVal.split(/\s+OR\s+|\s+/i).map(x => x.replace(/^"+|"+$/g, '').trim()).filter(Boolean);
+                        if (opName === 'from') ast.fromTerms.push(cleanVal);
+                        else if (['to', 'cc', 'bcc'].includes(opName)) ast.toTerms.push(cleanVal);
+                        else if (opName === 'subject') {
+                            ast.subjectTerms.push(...subWords);
+                            ast.positiveTerms.push(...subWords);
+                        } else if (opName === 'filename') {
+                            ast.filenameTerms.push(cleanVal);
+                            ast.positiveTerms.push(cleanVal);
+                        }
+                    } else if (isNeg && cleanVal && ['from', 'to', 'subject', 'filename'].includes(opName)) {
+                        ast.excludedTerms.push(cleanVal);
+                    }
+                    continue;
+                }
+
+                // Quoted exact phrase
+                if (tok.startsWith('"') && tok.endsWith('"') && tok.length >= 2) {
+                    const phrase = tok.slice(1, -1).trim();
+                    if (phrase) {
+                        ast.quotedPhrases.push(phrase);
+                        ast.positiveTerms.push(phrase);
+                    }
+                    continue;
+                }
+
+                // Plain word (strip stray parens)
+                const cleanWord = tok.replace(/^[()]+|[()]+$/g, '').trim();
+                if (cleanWord) {
+                    ast.plainWords.push(cleanWord);
+                    ast.positiveTerms.push(cleanWord);
+                }
+            }
+            ast.positiveTerms = [...new Set(ast.positiveTerms)];
+            return ast;
+        }
+
+        function highlightTextWithTerms(rawText, terms, exactMatch = true) {
+            const safeBase = esc(rawText ?? '');
+            if (!terms?.length || !rawText) return safeBase;
+            // Sort longer terms first so phrases match before sub-words
+            const sortedTerms = [...new Set(terms.map(t => t.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+            if (!sortedTerms.length) return safeBase;
+
+            const patternParts = sortedTerms.map(t => {
+                const escaped = escapeRegexLit(t).replace(/\s+/g, '\\s+');
+                if (!exactMatch) return escaped;
+                const startsW = /^[\p{L}\p{N}_]/u.test(t);
+                const endsW = /[\p{L}\p{N}_]$/u.test(t);
+                return `${startsW ? '(?<![\\p{L}\\p{N}_])' : ''}${escaped}${endsW ? '(?![\\p{L}\\p{N}_])' : ''}`;
+            });
+
+            let combinedRx;
+            try {
+                combinedRx = new RegExp(`(${patternParts.join('|')})`, 'giu');
+            } catch (_) {
+                combinedRx = new RegExp(`(${sortedTerms.map(escapeRegexLit).join('|')})`, 'gi');
+            }
+
+            const str = String(rawText);
+            let out = '';
+            let lastIdx = 0;
+            let m;
+            while ((m = combinedRx.exec(str)) !== null) {
+                if (m.index > lastIdx) out += esc(str.slice(lastIdx, m.index));
+                out += `<mark class="pm-hl">${esc(m[0])}</mark>`;
+                lastIdx = m.index + m[0].length;
+                if (m[0].length === 0) combinedRx.lastIndex++;
+            }
+            if (lastIdx < str.length) out += esc(str.slice(lastIdx));
+            return out;
+        }
+
+        function extractAroundMatchSnippet(bodyText, terms, exactMatch = true, fallbackSnippet = '') {
+            if (!bodyText || !terms?.length) return fallbackSnippet || '';
+            const cleanBody = String(bodyText).replace(/\s+/g, ' ').trim();
+            if (!cleanBody) return fallbackSnippet || '';
+
+            for (const term of terms) {
+                const rx = buildTermRegex(term, exactMatch, false);
+                const m = rx ? rx.exec(cleanBody) : null;
+                if (m) {
+                    const idx = m.index;
+                    const start = Math.max(0, idx - 58);
+                    const end = Math.min(cleanBody.length, idx + m[0].length + 92);
+                    const prefix = start > 0 ? '…' : '';
+                    const suffix = end < cleanBody.length ? '…' : '';
+                    return `${prefix}${cleanBody.slice(start, end).trim()}${suffix}`;
+                }
+            }
+            return fallbackSnippet || cleanBody.slice(0, 145);
+        }
+
         const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
             oauthClientId: '',
@@ -2053,6 +2417,11 @@
             currentCategory: 'ALL',
             quickTab: 'all',
             searchQuery: '',
+            searchExactMatch: true,
+            searchSortBy: 'relevance',    // 'relevance' | 'date'
+            searchScopeMode: 'anywhere',  // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
+            searchAllAccounts: true,
+            searchFallbackUsed: false,
             threads: [],
             threadCache: new Map(),
             viewMap: new Map(),           // Session live thread arrays per viewKey
@@ -2780,14 +3149,34 @@
                     });
                 }
 
+                // 1b. In Main Search Box: prepend direct Exact-Word Full-Mail Search & Operator suggestions so Enter never hijacks words into random contacts!
+                const fullInputVal = inp.value.trim();
+                if (isSearch && fullInputVal && !hasExplicitOp) {
+                    items.push({
+                        kind: 'search_exact',
+                        query: fullInputVal
+                    });
+                    // Match Custom Folders by name
+                    (this.meta.customFolders || []).forEach(cf => {
+                        if (cf.name.toLowerCase().includes(q)) {
+                            items.push({
+                                kind: 'search_folder',
+                                folderName: cf.name,
+                                labelOp: cf.name.includes(' ') ? `label:"${cf.name}"` : `label:${cf.name}`
+                            });
+                        }
+                    });
+                }
+
                 // 2. Ranked Match Contacts (Saved + Auto-Synced Mail Contacts)
                 const scored = [];
                 for (const c of this.getUnifiedContacts()) {
                     const groupNames = (c.groups || []).map(gid => this.meta.contactGroups.find(g => g.id === gid)?.name || '').join(' ').toLowerCase();
                     const sc = this.scoreContactMatch(c, q, groupNames);
-                    if (sc > 0) scored.push({ c, sc });
+                    // In search box without from:/to:, only show strong prefix/word matches (score >= 450) so random substring contacts don't clutter word search
+                    if (sc >= (isSearch && !hasExplicitOp ? 450 : 1)) scored.push({ c, sc });
                 }
-                scored.sort((a, b) => b.sc - a.sc).slice(0, 9).forEach(({ c }) => {
+                scored.sort((a, b) => b.sc - a.sc).slice(0, isSearch ? 6 : 9).forEach(({ c }) => {
                     items.push({
                         kind: 'contact',
                         name: c.name,
@@ -2810,7 +3199,8 @@
                     return;
                 }
 
-                const defaultIdx = items[0]?.kind === 'save_new' ? -1 : 0;
+                // CRITICAL: In search mode, activeIdx defaults to -1 so pressing Enter searches the user's exact typed word!
+                const defaultIdx = isSearch ? -1 : (items[0]?.kind === 'save_new' ? -1 : 0);
                 this.acState = { inputEl: inp, items, activeIdx: defaultIdx };
                 this.renderAutocompleteDropdown();
             },
@@ -2834,6 +3224,37 @@
 
                 dd.innerHTML = items.map((it, idx) => {
                     const activeCls = idx === activeIdx ? 'bg-brand-50 dark:bg-brand-500/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800';
+                    if (it.kind === 'search_exact') {
+                        const cleanWord = it.query.replace(/"/g, '').trim();
+                        return `
+                            <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2.5 cursor-pointer border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 ${activeCls}">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0"><i class="ph-bold ph-magnifying-glass text-sm"></i></span>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-slate-900 dark:text-white truncate">Search entire mail for &ldquo;${esc(it.query)}&rdquo;</div>
+                                        <div class="text-[10.5px] text-slate-400 truncate">Exact word &amp; relevance ranked across Inbox, Sent, Archive, Folders, Attachments &amp; Trash</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('subject:(${esc(cleanWord).replace(/'/g, '')})')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search only in Subject">subject:</button>
+                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('filename:${esc(cleanWord).replace(/'/g, '')}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search attachment filenames">file:</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    if (it.kind === 'search_folder') {
+                        return `
+                            <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 ${activeCls}">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><i class="ph-bold ph-folder text-sm"></i></span>
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-900 dark:text-white truncate">Folder: ${esc(it.folderName)}</div>
+                                        <div class="text-[10.5px] text-slate-400 truncate">${esc(it.labelOp)}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
                     if (it.kind === 'group') {
                         return `
                             <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 ${activeCls}">
@@ -2930,6 +3351,23 @@
                 if (!inputEl || !item) return;
                 this._suppressOutsideCloseUntil = Date.now() + 500;
 
+                if (item.kind === 'search_exact') {
+                    dd.classList.add('hidden');
+                    inputEl.value = item.query;
+                    this.searchQuery = item.query.trim();
+                    this.activeKey = null;
+                    document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
+                    this.resetListScroll();
+                    this.resetReaderScroll();
+                    this.loadCurrentMailbox(true);
+                    return;
+                }
+                if (item.kind === 'search_folder') {
+                    dd.classList.add('hidden');
+                    inputEl.value = `${item.labelOp} `;
+                    inputEl.focus();
+                    return;
+                }
                 if (item.kind === 'save_new') {
                     dd.classList.add('hidden');
                     this.quickSaveSenderContact(item.email.split('@')[0], item.email);
@@ -4356,8 +4794,13 @@
             },
 
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
-                const effCat = folder === 'inbox' && !q ? cat : 'ALL';
-                return `${scope}::${folder}::${effCat}::${q || ''}`;
+                if (q) {
+                    const effAccScope = (this.searchAllAccounts && this.accounts.length > 1) ? 'ALL' : scope;
+                    const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
+                    return `SEARCH::${effAccScope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${q}`;
+                }
+                const effCat = folder === 'inbox' ? cat : 'ALL';
+                return `${scope}::${folder}::${effCat}::`;
             },
 
             detectThreadCategory(labelIds, ck) {
@@ -4459,6 +4902,11 @@
                     const senderName = (match?.[1] || fromRaw.split('<')[0] || 'Unknown').replace(/"/g, '').trim();
                     const senderEmail = (match?.[2] || fromRaw).trim();
                     const mAtts = [];
+                    const attNamesFromMime = [];
+                    const docFlagObj = { hasBinaryDoc: false };
+                    const plainBodyText = format === 'full'
+                        ? extractSearchablePayloadText(m.payload, attNamesFromMime, docFlagObj)
+                        : '';
                     const bodyHtml = format === 'full'
                         ? parseGmailBody(m.payload, m.id, mAtts)
                         : `<p>${esc(m.snippet || '')}</p>`;
@@ -4478,6 +4926,9 @@
                         internalDate: dt,
                         timestamp: new Date(dt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
                         snippet: m.snippet || '',
+                        plainBodyText,
+                        attNames: mAtts.length ? mAtts.map(a => a.name) : attNamesFromMime,
+                        hasBinaryDoc: docFlagObj.hasBinaryDoc || mAtts.length > 0,
                         bodyHtml,
                         attachments: mAtts
                     };
@@ -4698,15 +5149,534 @@
                 } catch (_) {}
             },
 
+            getSearchTargetAccounts() {
+                if (this.searchAllAccounts && this.accounts.length > 1) return this.accounts;
+                return this.getTargetAccounts();
+            },
+
+            buildCompiledSearchQueriesForAccount(ast, email, useExact) {
+                // Determine location clause
+                let locClause = '';
+                let includeSpamTrash = false;
+
+                if (ast.hasExplicitLocation) {
+                    includeSpamTrash = ast.explicitSpamOrTrash;
+                } else if (this.searchScopeMode === 'anywhere') {
+                    locClause = 'in:anywhere';
+                    includeSpamTrash = true;
+                } else if (this.searchScopeMode === 'nospamtrash') {
+                    locClause = '-in:spam -in:trash';
+                    includeSpamTrash = false;
+                } else if (this.searchScopeMode === 'folder') {
+                    const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                    if (customF) {
+                        locClause = customF.name.includes(' ') ? `label:"${customF.name}"` : `label:${customF.name}`;
+                    } else {
+                        const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                        locClause = sys?.q || 'in:inbox';
+                        if (this.currentFolder === 'trash' || this.currentFolder === 'spam') includeSpamTrash = true;
+                    }
+                }
+
+                // Build verbatim vs broad query string
+                const qParts = [];
+                if (locClause) qParts.push(locClause);
+
+                ast.operators.forEach(op => {
+                    if (op.opName === 'subject' && !op.isNeg && useExact && op.cleanVal) {
+                        const subWords = op.cleanVal.match(/"[^"]+"|\S+/g) || [op.cleanVal];
+                        const wrapped = subWords.map(w => /^".*"$/.test(w) || w === 'OR' ? w : `"${w.replace(/"/g, '')}"`).join(' ');
+                        qParts.push(`subject:(${wrapped})`);
+                    } else {
+                        qParts.push(op.rawToken);
+                    }
+                });
+
+                ast.quotedPhrases.forEach(ph => qParts.push(`"${ph.replace(/"/g, '')}"`));
+
+                if (ast.plainWords.length) {
+                    if (ast.hasOr) {
+                        // Preserve OR structure across raw query when OR is used
+                        const rawRebuilt = ast.raw
+                            .replace(/\b([a-zA-Z0-9_\u00C0-\u024F\u0980-\u09FF-]+)\b/g, (m) => {
+                                if (m === 'OR' || m === 'AND') return m;
+                                return useExact ? `"${m}"` : m;
+                            });
+                        const finalOrQ = [locClause, rawRebuilt].filter(Boolean).join(' ').trim();
+                        return { primaryQuery: finalOrQ, headerBoostQuery: '', includeSpamTrash };
+                    }
+                    ast.plainWords.forEach(w => {
+                        const safeW = w.replace(/"/g, '');
+                        qParts.push(useExact ? `"${safeW}"` : safeW);
+                    });
+                }
+
+                ast.excludedTerms.forEach(ex => {
+                    qParts.push(ex.includes(' ') ? `-"${ex.replace(/"/g, '')}"` : `-${ex}`);
+                });
+
+                const primaryQuery = qParts.join(' ').trim();
+
+                // High-signal parallel boost query: guarantees Subject, Sender, Recipient, and Attachment-Name matches from ANY year are always retrieved!
+                let headerBoostQuery = '';
+                const boostTerms = [...ast.quotedPhrases, ...ast.plainWords].map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+                if (boostTerms.length > 0 && boostTerms.length <= 4 && !ast.operators.length) {
+                    const phraseJoined = boostTerms.map(w => useExact ? `"${w}"` : w).join(' ');
+                    const firstW = useExact ? `"${boostTerms[0]}"` : boostTerms[0];
+                    const boostClauses = [
+                        `subject:(${phraseJoined})`,
+                        boostTerms.length === 1 ? `from:(${firstW})` : `(from:(${firstW}) ${phraseJoined})`,
+                        boostTerms.length === 1 ? `to:(${firstW})` : `(to:(${firstW}) ${phraseJoined})`,
+                        `filename:(${firstW})`
+                    ];
+                    const negSuffix = ast.excludedTerms.map(ex => ex.includes(' ') ? `-"${ex}"` : `-${ex}`).join(' ');
+                    headerBoostQuery = [locClause, `(${boostClauses.join(' OR ')})`, negSuffix].filter(Boolean).join(' ').trim();
+                }
+
+                return { primaryQuery, headerBoostQuery, includeSpamTrash };
+            },
+
+            async fetchThreadsSearchBodiesBatch(email, threadIds) {
+                if (!threadIds.length) return;
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return;
+
+                const needIds = threadIds.filter(tid => {
+                    const cached = this.threadCache.get(`${email}::${tid}`);
+                    return !cached || (!cached.fullLoaded && !cached._searchBodyHydrated);
+                });
+                if (!needIds.length) return;
+
+                const chunks = [];
+                for (let i = 0; i < needIds.length; i += 35) chunks.push(needIds.slice(i, i + 35));
+
+                await batchRun(chunks, 3, async (chunkIds) => {
+                    const boundary = `pm_sbody_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                    const bodyParts = chunkIds.map((tid, idx) =>
+                        [
+                            `--${boundary}`,
+                            'Content-Type: application/http',
+                            `Content-ID: <s${idx}>`,
+                            '',
+                            `GET /gmail/v1/users/me/threads/${tid}?format=full`,
+                            ''
+                        ].join('\r\n')
+                    ).join('\r\n') + `\r\n--${boundary}--`;
+
+                    const remaining = new Set(chunkIds);
+                    try {
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const parts = rawText.split(`--${respBoundary}`);
+                                for (const part of parts) {
+                                    const jStart = part.indexOf('{');
+                                    const jEnd = part.lastIndexOf('}');
+                                    if (jStart !== -1 && jEnd > jStart) {
+                                        try {
+                                            const obj = JSON.parse(part.slice(jStart, jEnd + 1));
+                                            if (obj?.id && obj?.messages) {
+                                                remaining.delete(obj.id);
+                                                this.enrichThreadWithRawSearchPayload(email, obj);
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {}
+
+                    // Fallback individual fetch for any missed in chunk (capped cleanly)
+                    if (remaining.size > 0) {
+                        await batchRun([...remaining].slice(0, 20), 8, async (tid) => {
+                            try {
+                                const raw = await this.gmailReq(email, `/threads/${tid}?format=full`);
+                                if (raw?.id) this.enrichThreadWithRawSearchPayload(email, raw);
+                            } catch (_) {}
+                        });
+                    }
+                });
+            },
+
+            enrichThreadWithRawSearchPayload(email, rawThread) {
+                const ck = `${email}::${rawThread.id}`;
+                let th = this.threadCache.get(ck);
+                if (!th) {
+                    th = this.normalizeRawThreadObject(email, rawThread, 'metadata');
+                }
+                if (!th) return null;
+
+                const rawMsgs = rawThread.messages || [];
+                let anyDoc = false;
+                const allAttNames = new Set();
+
+                th.messages.forEach((m, idx) => {
+                    const rm = rawMsgs.find(x => x.id === m.id) || rawMsgs[idx];
+                    if (!rm?.payload) return;
+                    const names = [];
+                    const docFlag = { hasBinaryDoc: false };
+                    const visibleTxt = extractSearchablePayloadText(rm.payload, names, docFlag);
+                    m.plainBodyText = visibleTxt || m.snippet || '';
+                    m.attNames = names;
+                    if (docFlag.hasBinaryDoc) anyDoc = true;
+                    names.forEach(n => allAttNames.add(n));
+                });
+
+                if (allAttNames.size > 0) th.hasAttachment = true;
+                th._hasBinaryDoc = anyDoc;
+                th._allAttNames = [...allAttNames];
+                th._searchBodyHydrated = true;
+                this.threadCache.set(ck, th);
+                return th;
+            },
+
+            evaluateAndScoreThreadForSearch(t, ast, useExact) {
+                if (!t) return { valid: false, score: 0 };
+
+                const msgs = t.messages || [];
+                const subjectText = `${t.subject || ''} ${msgs.map(m => m.subject || '').join(' ')}`.trim();
+                const senderText = msgs.map(m => `${m.senderName || ''} ${m.senderEmail || ''}`).join(' ');
+                const recipText = msgs.map(m => `${m.to || ''} ${m.cc || ''} ${m.bcc || ''}`).join(' ');
+                const attNamesArr = [
+                    ...(t._allAttNames || []),
+                    ...(t.attachments || []).map(a => a.name || ''),
+                    ...msgs.flatMap(m => m.attNames || (m.attachments || []).map(a => a.name || ''))
+                ].filter(Boolean);
+                const attText = attNamesArr.join(' ');
+                const bodyText = msgs.map(m => m.plainBodyText || m.snippet || '').join(' \n ');
+                const fullVisibleHaystack = `${subjectText} \n ${senderText} \n ${recipText} \n ${attText} \n ${bodyText}`;
+
+                // 1. Strict Exclusion Check (-word)
+                for (const ex of ast.excludedTerms) {
+                    if (hasTermMatch(fullVisibleHaystack, ex, false)) {
+                        return { valid: false, score: 0 };
+                    }
+                }
+
+                // 2. Strict Field Operator Verification (from:, to:, subject:, filename:)
+                for (const ft of ast.fromTerms) {
+                    const subAlts = ft.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
+                    if (!subAlts.some(a => hasTermMatch(senderText, a, false))) return { valid: false, score: 0 };
+                }
+                for (const tt of ast.toTerms) {
+                    const subAlts = tt.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
+                    if (!subAlts.some(a => hasTermMatch(recipText, a, false))) return { valid: false, score: 0 };
+                }
+                for (const st of ast.subjectTerms) {
+                    if (!hasTermMatch(subjectText, st, useExact)) return { valid: false, score: 0 };
+                }
+                for (const fn of ast.filenameTerms) {
+                    if (!hasTermMatch(attText, fn, false)) return { valid: false, score: 0 };
+                }
+
+                // Additional state operators (is:unread, is:starred, is:important, has:attachment)
+                for (const op of ast.operators) {
+                    if (op.isNeg) continue;
+                    if (op.opName === 'is') {
+                        const v = op.cleanVal.toLowerCase();
+                        if (v === 'unread' && !t.unread) return { valid: false, score: 0 };
+                        if (v === 'read' && t.unread) return { valid: false, score: 0 };
+                        if (v === 'starred' && !t.starred) return { valid: false, score: 0 };
+                        if (v === 'important' && !t.important) return { valid: false, score: 0 };
+                    } else if (op.opName === 'has' && op.cleanVal.toLowerCase() === 'attachment' && !t.hasAttachment) {
+                        return { valid: false, score: 0 };
+                    }
+                }
+
+                // 3. Keyword / Phrase Precision Verification & Multi-Factor Relevance Scoring
+                const contentTerms = [...ast.quotedPhrases, ...ast.plainWords];
+                let score = 0;
+                const matchedMsgIds = new Set();
+                let matchedAttName = '';
+                let matchedInsideAttachmentOnly = false;
+
+                if (contentTerms.length > 0) {
+                    let matchedTermsCount = 0;
+                    for (const term of contentTerms) {
+                        const isQuoted = ast.quotedPhrases.includes(term);
+                        const effExact = isQuoted ? true : useExact;
+
+                        const inSub = countTermMatches(subjectText, term, effExact);
+                        const inSender = countTermMatches(senderText, term, effExact) || (!isQuoted && senderText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
+                        const inAtt = countTermMatches(attText, term, false);
+                        const inRecip = countTermMatches(recipText, term, effExact) || (!isQuoted && recipText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
+
+                        let inBody = 0;
+                        let inLatestMsg = false;
+                        msgs.forEach((m, mIdx) => {
+                            const mTxt = `${m.plainBodyText || ''} ${m.snippet || ''}`;
+                            const c = countTermMatches(mTxt, term, effExact);
+                            if (c > 0) {
+                                inBody += c;
+                                matchedMsgIds.add(m.id);
+                                if (mIdx === msgs.length - 1) inLatestMsg = true;
+                            } else if (countTermMatches(`${m.senderName || ''} ${m.senderEmail || ''} ${m.subject || ''}`, term, effExact) > 0) {
+                                matchedMsgIds.add(m.id);
+                            }
+                        });
+
+                        if (inAtt > 0 && !matchedAttName) {
+                            matchedAttName = attNamesArr.find(n => hasTermMatch(n, term, false)) || '';
+                        }
+
+                        const termMatchedVisibly = (inSub + inSender + inAtt + inRecip + inBody) > 0;
+                        if (termMatchedVisibly) {
+                            matchedTermsCount++;
+                            if (inSub > 0) {
+                                score += 620;
+                                const cleanSub = (t.subject || '').trim().toLowerCase();
+                                const cleanTerm = term.trim().toLowerCase();
+                                if (cleanSub === cleanTerm) score += 260;
+                                else if (cleanSub.startsWith(cleanTerm)) score += 140;
+                            }
+                            if (inSender > 0) score += 480;
+                            if (inAtt > 0) score += 440;
+                            if (inRecip > 0) score += 280;
+                            if (inBody > 0) {
+                                score += 220 + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
+                            }
+                        } else if ((t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
+                            // Matched text inside an attached PDF / Office document indexed by Gmail
+                            matchedTermsCount++;
+                            matchedInsideAttachmentOnly = true;
+                            score += 95;
+                        }
+                    }
+
+                    if (!ast.hasOr && matchedTermsCount < contentTerms.length) {
+                        // Missing at least one required search term in visible text/headers/attachments -> eliminate false positive!
+                        return { valid: false, score: 0 };
+                    }
+                    if (ast.hasOr && matchedTermsCount === 0) {
+                        return { valid: false, score: 0 };
+                    }
+                    if (contentTerms.length > 1 && matchedTermsCount === contentTerms.length) {
+                        score += 320;
+                    }
+                } else {
+                    // Operator-only search (e.g. is:unread has:attachment from:someone)
+                    score += 200;
+                }
+
+                // 4. Mailbox Quality Signal & Recency Tie-Breaker
+                const lbls = t.labelIds || [];
+                const inSpamOrTrash = t.inTrash || t.inSpam || lbls.includes('TRASH') || lbls.includes('SPAM');
+                if (inSpamOrTrash && !ast.explicitSpamOrTrash) {
+                    score -= 180;
+                } else {
+                    if (lbls.includes('INBOX') || lbls.includes('SENT') || (this.meta.threadFolders[t.compositeKey] || []).length > 0) score += 45;
+                    if (t.starred || t.important) score += 25;
+                }
+
+                // Smooth 0..38 pt recency tie-breaker (keeps newer emails first when relevance tier is equal, without letting today's newsletter beat a Subject match!)
+                const ageDays = Math.max(0, (Date.now() - Number(t.lastDate || 0)) / 86400000);
+                score += Math.max(0, 38 - Math.log10(ageDays + 1) * 14);
+
+                // Build best context snippet around matched terms
+                const highlightTerms = ast.positiveTerms;
+                let bestSnippet = t.snippet || '';
+                if (highlightTerms.length > 0) {
+                    // Prefer message body that actually matched
+                    const matchedMsg = [...msgs].reverse().find(m => matchedMsgIds.has(m.id) && m.plainBodyText);
+                    const sourceTxt = matchedMsg?.plainBodyText || bodyText || t.snippet || '';
+                    bestSnippet = extractAroundMatchSnippet(sourceTxt, highlightTerms, useExact, t.snippet || '');
+                }
+
+                t._searchScore = Math.round(score);
+                t._searchSnippet = bestSnippet;
+                t._searchMatchedMsgIds = [...matchedMsgIds];
+                t._searchMatchedAttName = matchedAttName;
+                t._searchInsideAttOnly = matchedInsideAttachmentOnly;
+
+                return { valid: true, score };
+            },
+
+            sortSearchResults(arr) {
+                if (this.searchSortBy === 'date') {
+                    return [...arr].sort((a, b) => b.lastDate - a.lastDate);
+                }
+                return [...arr].sort((a, b) => ((b._searchScore || 0) - (a._searchScore || 0)) || (b.lastDate - a.lastDate));
+            },
+
+            async executePrecisionSearch(reqId, viewKey) {
+                const statusChip = document.getElementById('streamStatusChip');
+                const pagFooter = document.getElementById('paginationFooter');
+                const pagFooterText = document.getElementById('paginationFooterText');
+                document.getElementById('listLoadingBar')?.classList.remove('hidden');
+
+                const ast = parseSearchQueryAST(this.searchQuery);
+                const targetAccs = this.getSearchTargetAccounts();
+                this.searchFallbackUsed = false;
+
+                const runPass = async (useExactMode) => {
+                    const candidateMap = new Map();
+
+                    // 1. Instant Local Cache & Snoozed Scan (0ms immediate candidates across entire cached mail place)
+                    const allowedEmails = new Set(targetAccs.map(a => a.email));
+                    const localPool = [
+                        ...this.threadCache.values(),
+                        ...Object.values(this.meta.snoozed || {})
+                    ];
+                    localPool.forEach(th => {
+                        if (!th || !allowedEmails.has(th.accountEmail)) return;
+                        if (this.searchScopeMode === 'folder') {
+                            const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                            if (customF) {
+                                if (!(this.meta.threadFolders[th.compositeKey] || []).includes(customF.id)) return;
+                            } else {
+                                const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                                if (sys?.labelMatch && sys.labelMatch !== 'ALLMAIL' && !(th.labelIds || []).includes(sys.labelMatch)) return;
+                            }
+                        } else if (this.searchScopeMode === 'nospamtrash') {
+                            if (th.inTrash || th.inSpam) return;
+                        }
+                        const ev = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                        if (ev.valid) candidateMap.set(th.compositeKey, th);
+                    });
+
+                    if (candidateMap.size > 0 && this.loadReqId === reqId) {
+                        this.threads = this.sortSearchResults([...candidateMap.values()]);
+                        this.renderAll();
+                    }
+
+                    // 2. Parallel Multi-Pass Gmail API Search across all target accounts
+                    await Promise.all(targetAccs.map(async (acc) => {
+                        const { primaryQuery, headerBoostQuery, includeSpamTrash } = this.buildCompiledSearchQueriesForAccount(ast, acc.email, useExactMode);
+                        const spamParam = includeSpamTrash ? '&includeSpamTrash=true' : '';
+
+                        const queriesToRun = [];
+                        if (headerBoostQuery) {
+                            queriesToRun.push(
+                                this.gmailReq(acc.email, `/threads?maxResults=150&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                            );
+                        }
+                        queriesToRun.push(
+                            this.gmailReq(acc.email, `/threads?maxResults=250&q=${encodeURIComponent(primaryQuery || this.searchQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                        );
+
+                        const responses = await Promise.all(queriesToRun);
+                        if (this.loadReqId !== reqId) return;
+
+                        // Deduplicate preserving high-signal boost IDs first
+                        const orderedIds = [];
+                        const seenIds = new Set();
+                        responses.forEach(r => {
+                            (r?.threads || []).forEach(it => {
+                                if (it?.id && !seenIds.has(it.id)) {
+                                    seenIds.add(it.id);
+                                    orderedIds.push(it.id);
+                                }
+                            });
+                        });
+
+                        if (!orderedIds.length) return;
+
+                        statusChip.textContent = `Scanning ${orderedIds.length} candidate(s)…`;
+                        statusChip.classList.remove('hidden');
+
+                        // Step 2a: Fast batch metadata fetch for all candidate IDs
+                        const metaThreads = await this.fetchThreadsBatchMetadata(acc.email, orderedIds, false);
+                        if (this.loadReqId !== reqId) return;
+
+                        metaThreads.forEach(th => { th._fromGmailSearch = true; });
+
+                        // Identify threads already verified by Subject/Sender/Recip/Filename/Snippet vs those needing full visible-body verification
+                        const needsBodyIds = [];
+                        for (const th of metaThreads) {
+                            const quickEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                            if (quickEv.valid && !th._searchInsideAttOnly) {
+                                candidateMap.set(th.compositeKey, th);
+                            } else if (!th.fullLoaded && !th._searchBodyHydrated) {
+                                needsBodyIds.push(th.id);
+                            } else if (quickEv.valid) {
+                                candidateMap.set(th.compositeKey, th);
+                            }
+                        }
+
+                        if (candidateMap.size > 0 && this.loadReqId === reqId) {
+                            this.threads = this.sortSearchResults([...candidateMap.values()]);
+                            this.renderThreadList();
+                        }
+
+                        // Step 2b: Hydrate full visible body text for up to 105 unconfirmed candidates per account to verify exact words & extract match excerpts
+                        if (needsBodyIds.length > 0 && this.loadReqId === reqId) {
+                            pagFooterText.textContent = `Verifying exact word matches inside message bodies…`;
+                            pagFooter.classList.remove('hidden');
+                            await this.fetchThreadsSearchBodiesBatch(acc.email, needsBodyIds.slice(0, 105));
+                            if (this.loadReqId !== reqId) return;
+
+                            for (const tid of needsBodyIds.slice(0, 105)) {
+                                const th = this.threadCache.get(`${acc.email}::${tid}`);
+                                if (!th) continue;
+                                th._fromGmailSearch = true;
+                                const deepEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                                if (deepEv.valid) {
+                                    candidateMap.set(th.compositeKey, th);
+                                }
+                            }
+                        }
+                    }));
+
+                    return candidateMap;
+                };
+
+                let verifiedMap = await runPass(this.searchExactMatch);
+                if (this.loadReqId !== reqId) return;
+
+                // Automatic Partial/Broad Fallback if Exact Word returned 0 matches (e.g. user typed prefix "inv" for "invoice")
+                if (verifiedMap.size === 0 && this.searchExactMatch && ast.positiveTerms.length > 0) {
+                    this.searchFallbackUsed = true;
+                    verifiedMap = await runPass(false);
+                    if (this.loadReqId !== reqId) return;
+                }
+
+                const finalRanked = this.sortSearchResults([...verifiedMap.values()]);
+                this.threads = finalRanked;
+                this.viewMap.set(viewKey, finalRanked);
+                this.completedViews.add(viewKey);
+                this.isPaginating = false;
+
+                document.getElementById('listLoadingBar')?.classList.add('hidden');
+                statusChip.classList.add('hidden');
+                pagFooter.classList.add('hidden');
+                this.schedulePersistFastCache();
+                this.renderAll();
+            },
+
             async loadCurrentMailbox(forceReload = false) {
                 if (!this.accounts.length) return;
                 const isMobileView = window.innerWidth < 640;
                 this.renderLimit = isMobileView ? 45 : 80;
 
-                if (this.currentFolder === 'snoozed') {
+                if (this.currentFolder === 'snoozed' && !this.searchQuery) {
                     this.stopPagination();
                     this.threads = Object.values(this.meta.snoozed || {});
                     this.renderAll();
+                    return;
+                }
+
+                if (this.searchQuery) {
+                    const searchViewKey = this.getViewCacheKey();
+                    if (!forceReload && this.completedViews.has(searchViewKey) && this.viewMap.has(searchViewKey)) {
+                        this.stopPagination();
+                        this.threads = this.sortSearchResults(this.viewMap.get(searchViewKey));
+                        this.renderAll();
+                        return;
+                    }
+                    const sReqId = ++this.loadReqId;
+                    this.isPaginating = true;
+                    await this.executePrecisionSearch(sReqId, searchViewKey);
                     return;
                 }
 
@@ -5127,7 +6097,7 @@
                             short_name: 'PureMail',
                             start_url: location.href,
                             display: 'standalone',
-                            background_color: '#0f172a',
+                            background_color: '#000000',
                             theme_color: '#059669',
                             icons: pngIcon ? [{ src: pngIcon, sizes: '96x96', type: 'image/png', purpose: 'any maskable' }] : []
                         };
@@ -5215,9 +6185,9 @@
                 }
                 const totalUnread = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
                 const initHtml = `<!DOCTYPE html><html><head><title>PureMail Live Alerts</title><style>
-                    body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;gap:8px;}
+                    body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;background:#000000;color:#f5f5f5;display:flex;flex-direction:column;gap:8px;}
                     .hdr{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:#34d399;}
-                    .card{background:#1e293b;border:1px solid #10b981;border-radius:12px;padding:10px;font-size:12px;}
+                    .card{background:#111111;border:1px solid #10b981;border-radius:12px;padding:10px;font-size:12px;}
                     .sub{font-weight:700;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
                     .snip{color:#94a3b8;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
                     button{margin-top:8px;width:100%;padding:6px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:600;cursor:pointer;}
@@ -5625,6 +6595,46 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             renderCategoryTabs() {
                 const bar = document.getElementById('categoryTabsBar');
+                const sBar = document.getElementById('searchControlsBar');
+                if (sBar) {
+                    if (this.searchQuery) {
+                        sBar.classList.remove('hidden');
+                        sBar.classList.add('flex');
+                        const multiAcc = this.accounts.length > 1;
+                        const btnCls = (on) => on
+                            ? 'px-2 py-0.5 rounded-md bg-brand-600 text-white font-semibold shadow-2xs'
+                            : 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white';
+                        sBar.innerHTML = `
+                            <div class="flex flex-wrap items-center gap-1.5 w-full">
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Sort search results">
+                                    <button type="button" onclick="app.setSearchSort('relevance')" class="${btnCls(this.searchSortBy === 'relevance')}">Best Match</button>
+                                    <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy === 'date')}">Newest</button>
+                                </div>
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Exact whole-word vs partial match">
+                                    <button type="button" onclick="app.setSearchPrecision(true)" class="${btnCls(this.searchExactMatch && !this.searchFallbackUsed)}">Exact Word</button>
+                                    <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Partial</button>
+                                </div>
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Where to search">
+                                    <button type="button" onclick="app.setSearchPlace('anywhere')" class="${btnCls(this.searchScopeMode === 'anywhere')}">Entire Mail</button>
+                                    <button type="button" onclick="app.setSearchPlace('nospamtrash')" class="${btnCls(this.searchScopeMode === 'nospamtrash')}">No Spam/Trash</button>
+                                    <button type="button" onclick="app.setSearchPlace('folder')" class="${btnCls(this.searchScopeMode === 'folder')}">This Folder</button>
+                                </div>
+                                ${multiAcc ? `
+                                    <button type="button" onclick="app.toggleSearchAllAccounts()" class="px-2 py-0.5 rounded-lg border ${this.searchAllAccounts ? 'bg-emerald-600 text-white border-emerald-600 font-semibold' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'}" title="Search across all connected Gmail accounts">
+                                        ${this.searchAllAccounts ? `All ${this.accounts.length} Accounts` : '1 Account'}
+                                    </button>
+                                ` : ''}
+                                <button type="button" onclick="app.clearSearch()" class="ml-auto text-[11px] text-rose-500 hover:underline font-semibold flex items-center gap-0.5">
+                                    <i class="ph-bold ph-x text-[10px]"></i> Clear
+                                </button>
+                            </div>
+                        `;
+                    } else {
+                        sBar.classList.add('hidden');
+                        sBar.classList.remove('flex');
+                    }
+                }
+
                 if (!bar) return;
                 if (this.currentFolder !== 'inbox' || this.searchQuery) {
                     bar.classList.add('hidden');
@@ -5643,21 +6653,40 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             renderScopeDropdownInSearch() {
                 const sel = document.getElementById('asScope');
-                if (!sel) return;
-                const prevVal = sel.value;
-                sel.innerHTML = [
-                    `<option value="in:anywhere">All Mail (Include Spam &amp; Trash)</option>`,
-                    `<option value="in:inbox">Inbox</option>`,
-                    `<option value="in:sent">Sent Mail</option>`,
-                    `<option value="in:spam">Spam</option>`,
-                    `<option value="in:trash">Trash</option>`,
-                    ...this.getScopedCustomFolders().map(cf => {
-                        const lblVal = cf.name.includes(' ') ? `label:"${esc(cf.name)}"` : `label:${esc(cf.name)}`;
-                        return `<option value="${lblVal}">Custom Folder: ${esc(cf.name)}</option>`;
-                    })
-                ].join('');
-                if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
-                    sel.value = prevVal;
+                if (sel) {
+                    const prevVal = sel.value;
+                    sel.innerHTML = [
+                        `<option value="in:anywhere">Entire Mail Place (All Mail, Sent, Drafts, Folders, Spam &amp; Trash)</option>`,
+                        `<option value="-in:spam -in:trash">All Mail (Exclude Spam &amp; Trash)</option>`,
+                        `<option value="in:inbox">Inbox</option>`,
+                        `<option value="in:sent">Sent Mail</option>`,
+                        `<option value="in:drafts">Drafts</option>`,
+                        `<option value="is:starred">Starred</option>`,
+                        `<option value="is:important">Important</option>`,
+                        `<option value="in:spam">Spam</option>`,
+                        `<option value="in:trash">Trash</option>`,
+                        ...(this.meta.customFolders || []).map(cf => {
+                            const lblVal = cf.name.includes(' ') ? `label:"${esc(cf.name)}"` : `label:${esc(cf.name)}`;
+                            return `<option value="${lblVal}">Custom Folder: ${esc(cf.name)}</option>`;
+                        })
+                    ].join('');
+                    if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+                        sel.value = prevVal;
+                    }
+                }
+
+                const accSel = document.getElementById('asAccountScope');
+                if (accSel) {
+                    const prevAcc = accSel.value;
+                    accSel.innerHTML = [
+                        `<option value="ALL">All Connected Accounts (${this.accounts.length})</option>`,
+                        ...this.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.displayName)} (${esc(a.email)})</option>`)
+                    ].join('');
+                    if (prevAcc && [...accSel.options].some(o => o.value === prevAcc)) {
+                        accSel.value = prevAcc;
+                    } else {
+                        accSel.value = (this.searchAllAccounts || this.accountScope === 'ALL') ? 'ALL' : (this.accountScope || 'ALL');
+                    }
                 }
             },
 
@@ -5741,7 +6770,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                     return;
                 }
 
-                const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
+                const isSearching = Boolean(this.searchQuery);
+                const searchAst = isSearching ? parseSearchQueryAST(this.searchQuery) : null;
+                const hlTerms = searchAst ? [...searchAst.positiveTerms, ...searchAst.fromTerms] : [];
+                const effExactHl = this.searchExactMatch && !this.searchFallbackUsed;
+                const showAccBadge = (this.accountScope === 'ALL' || (isSearching && this.searchAllAccounts)) && this.accounts.length > 1;
                 const sliced = visible.slice(0, this.renderLimit);
 
                 const rowsHtml = sliced.map(t => {
@@ -5759,9 +6792,34 @@ ${(first.snippet || '').slice(0, 110)}`;
                         return `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded border ${col.chip}">${esc(fObj.name)}</span>`;
                     }).join('');
 
-                    const catChip = (t.category && t.category !== 'ALL' && t.category !== 'PRIMARY')
+                    let locChip = '';
+                    if (isSearching) {
+                        const lbls = t.labelIds || [];
+                        if (t.inTrash || lbls.includes('TRASH')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold">Trash</span>`;
+                        else if (t.inSpam || lbls.includes('SPAM')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 font-semibold">Spam</span>`;
+                        else if (t.isDraft || lbls.includes('DRAFT')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">Drafts</span>`;
+                        else if (t.snoozedUntil) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 font-semibold">Snoozed</span>`;
+                        else if (lbls.includes('INBOX')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Inbox</span>`;
+                        else if (lbls.includes('SENT')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">Sent</span>`;
+                        else locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">Archive</span>`;
+                    }
+
+                    const attMatchChip = (isSearching && t._searchMatchedAttName)
+                        ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium truncate max-w-[180px]"><i class="ph-bold ph-paperclip"></i> ${highlightTextWithTerms(t._searchMatchedAttName, hlTerms, false)}</span>`
+                        : (isSearching && t._searchInsideAttOnly
+                            ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium"><i class="ph-bold ph-file-magnifying-glass"></i> Matched in attachment</span>`
+                            : '');
+
+                    const catChip = (!isSearching && t.category && t.category !== 'ALL' && t.category !== 'PRIMARY')
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">${esc(t.category.toLowerCase())}</span>`
                         : '';
+
+                    const senderRawLabel = last.senderName || last.senderEmail || 'Unknown';
+                    const senderDisplayHtml = isSearching ? highlightTextWithTerms(senderRawLabel, hlTerms, effExactHl) : esc(senderRawLabel);
+                    const subjectRaw = t.subject || '(No Subject)';
+                    const subjectDisplayHtml = isSearching ? highlightTextWithTerms(subjectRaw, hlTerms, effExactHl) : esc(subjectRaw);
+                    const snippetRaw = (isSearching && t._searchSnippet) ? t._searchSnippet : (t.snippet || '');
+                    const snippetDisplayHtml = isSearching ? highlightTextWithTerms(snippetRaw, hlTerms, effExactHl) : esc(snippetRaw);
 
                     return `
                         <div onclick="app.openThread('${esc(t.compositeKey)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
@@ -5779,19 +6837,21 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
-                                            <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${esc(last.senderName || last.senderEmail)}</span>
+                                            <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
                                         <span class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(t.lastDate))}</span>
                                     </div>
-                                    <div title="${esc(t.subject || '(No Subject)')}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${esc(t.subject || '(No Subject)')}</div>
-                                    <div class="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${esc(t.snippet)}</div>
+                                    <div title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
+                                    <div class="text-[11.5px] text-slate-500 dark:text-slate-400 ${isSearching ? 'line-clamp-2 break-words' : 'truncate'} mt-0.5">${snippetDisplayHtml}</div>
                                     <div class="flex flex-wrap items-center gap-1 mt-1">
                                         ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
+                                        ${locChip}
                                         ${folderChips}
+                                        ${attMatchChip}
                                         ${catChip}
-                                        ${t.snoozedUntil ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
+                                        ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
                                         ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ml-auto" title="Has attachment"></i>` : ''}
                                     </div>
                                 </div>
@@ -6268,21 +7328,30 @@ ${(first.snippet || '').slice(0, 110)}`;
                     `;
                 }).join('');
 
-                // Initialize default collapse state for multi-message threads (expand newest by default)
+                // Initialize default collapse state for multi-message threads (expand newest AND any search-matched messages!)
+                const matchedMsgSet = new Set(this.searchQuery ? (t._searchMatchedMsgIds || []) : []);
                 if (!this.collapsedMsgIds[t.compositeKey]) {
                     const defCollapsed = new Set();
-                    t.messages.slice(0, -1).forEach(m => defCollapsed.add(m.id));
+                    t.messages.slice(0, -1).forEach(m => {
+                        if (!matchedMsgSet.has(m.id)) defCollapsed.add(m.id);
+                    });
                     this.collapsedMsgIds[t.compositeKey] = defCollapsed;
+                } else if (matchedMsgSet.size > 0) {
+                    matchedMsgSet.forEach(mid => this.collapsedMsgIds[t.compositeKey].delete(mid));
                 }
                 const collapsedSet = this.collapsedMsgIds[t.compositeKey];
                 const hiddenSet = this.hiddenMsgIds[t.compositeKey] || new Set();
+                const readerHlTerms = this.searchQuery ? parseSearchQueryAST(this.searchQuery).positiveTerms : [];
+                const readerSubjectHtml = readerHlTerms.length
+                    ? highlightTextWithTerms(t.subject || '(No Subject)', readerHlTerms, this.searchExactMatch && !this.searchFallbackUsed)
+                    : esc(t.subject || '(No Subject)');
 
                 document.getElementById('threadHeadEl').innerHTML = `
                     <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 block mb-0.5">Subject</span>
-                                <h1 class="text-base sm:text-xl font-bold text-slate-950 dark:text-white leading-snug break-words">${esc(t.subject || '(No Subject)')}</h1>
+                                <h1 class="text-base sm:text-xl font-bold text-slate-950 dark:text-white leading-snug break-words">${readerSubjectHtml}</h1>
                             </div>
                             <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0" title="Star conversation">
                                 <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star text-slate-400'} text-xl"></i>
@@ -6619,7 +7688,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
 
                 viewerWin.document.open();
-                viewerWin.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Loading ${esc(att.name)}…</title><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0f172a;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px;}.spin{width:30px;height:30px;border:3px solid #334155;border-top-color:#10b981;border-radius:50%;animation:sp .75s linear infinite;}@keyframes sp{to{transform:rotate(360deg);}}</style></head><body><div class="spin"></div><div>Loading <strong>${esc(att.name)}</strong> ${att.size ? `(${esc(att.size)})` : ''}…</div></body></html>`);
+                viewerWin.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Loading ${esc(att.name)}…</title><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#000000;color:#f5f5f5;font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px;}.spin{width:30px;height:30px;border:3px solid #262626;border-top-color:#10b981;border-radius:50%;animation:sp .75s linear infinite;}@keyframes sp{to{transform:rotate(360deg);}}</style></head><body><div class="spin"></div><div>Loading <strong>${esc(att.name)}</strong> ${att.size ? `(${esc(att.size)})` : ''}…</div></body></html>`);
                 viewerWin.document.close();
 
                 try {
@@ -6676,36 +7745,36 @@ ${(first.snippet || '').slice(0, 110)}`;
     ${isSheet ? '<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>' : ''}
     <style>
         * { box-sizing: border-box; }
-        body { margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: Inter, system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; }
-        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #1e293b; border-bottom: 1px solid #334155; flex-shrink: 0; flex-wrap: wrap; }
+        body { margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: Inter, system-ui, -apple-system, sans-serif; background: #000000; color: #f5f5f5; overflow: hidden; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #0d0d0d; border-bottom: 1px solid #262626; flex-shrink: 0; flex-wrap: wrap; }
         .file-info { min-width: 0; flex: 1; }
         .file-title { font-weight: 700; font-size: 14px; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .file-meta { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+        .file-meta { font-size: 11.5px; color: #a3a3a3; margin-top: 2px; }
         .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .btn { border: 1px solid #475569; background: #334155; color: #f8fafc; padding: 7px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s; }
-        .btn:hover { background: #475569; }
+        .btn { border: 1px solid #333333; background: #1a1a1a; color: #f5f5f5; padding: 7px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s; }
+        .btn:hover { background: #292929; }
         .btn-emerald { background: #059669; border-color: #059669; color: #ffffff; }
         .btn-emerald:hover { background: #047857; }
         .btn-indigo { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
         .btn-indigo:hover { background: #4338ca; }
         .stage { flex: 1; overflow: auto; position: relative; display: flex; flex-direction: column; }
-        .paper-wrap { flex: 1; overflow: auto; padding: 28px 20px; background: #0f172a; }
-        .paper { max-width: 900px; margin: 0 auto; background: #ffffff; color: #0f172a; border-radius: 12px; padding: 36px 44px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); line-height: 1.65; font-size: 14px; overflow-x: auto; }
+        .paper-wrap { flex: 1; overflow: auto; padding: 28px 20px; background: #000000; }
+        .paper { max-width: 900px; margin: 0 auto; background: #ffffff; color: #0f172a; border-radius: 12px; padding: 36px 44px; box-shadow: 0 20px 50px rgba(0,0,0,0.65); line-height: 1.65; font-size: 14px; overflow-x: auto; }
         .paper table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
         .paper th, .paper td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
         .paper th { background: #f1f5f9; font-weight: 700; }
         .paper img { max-width: 100%; height: auto; }
-        .sheet-tabs { display: flex; gap: 6px; padding: 8px 16px; background: #1e293b; border-bottom: 1px solid #334155; overflow-x: auto; flex-shrink: 0; }
-        .sheet-tab { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; white-space: nowrap; }
+        .sheet-tabs { display: flex; gap: 6px; padding: 8px 16px; background: #0d0d0d; border-bottom: 1px solid #262626; overflow-x: auto; flex-shrink: 0; }
+        .sheet-tab { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #262626; background: #000000; color: #d4d4d4; white-space: nowrap; }
         .sheet-tab.active { background: #059669; border-color: #059669; color: #fff; }
         .sheet-grid-wrap { flex: 1; overflow: auto; background: #ffffff; color: #0f172a; padding: 0; }
         .sheet-grid-wrap table { border-collapse: collapse; min-width: 100%; font-size: 12.5px; }
         .sheet-grid-wrap td, .sheet-grid-wrap th { border: 1px solid #cbd5e1; padding: 6px 10px; white-space: pre-wrap; }
         .sheet-grid-wrap tr:first-child td, .sheet-grid-wrap th { background: #f8fafc; font-weight: 700; position: sticky; top: 0; z-index: 2; }
-        pre.code-box { margin: 0; padding: 24px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.55; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
-        .img-stage { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(circle, #1e293b 0%, #0f172a 100%); }
-        .img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s ease; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
-        .fallback-box { margin: auto; max-width: 480px; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 30px; text-align: center; }
+        pre.code-box { margin: 0; padding: 24px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.55; color: #ededed; white-space: pre-wrap; word-break: break-word; }
+        .img-stage { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px; background: #000000; }
+        .img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s ease; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.7); }
+        .fallback-box { margin: auto; max-width: 480px; background: #111111; border: 1px solid #262626; border-radius: 18px; padding: 30px; text-align: center; }
         @media print {
             .topbar, .sheet-tabs { display: none !important; }
             body, .stage, .paper-wrap { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
@@ -7339,27 +8408,95 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderThreadList();
             },
 
+            openAdvSearchPopover() {
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.renderScopeDropdownInSearch();
+                // Pre-fill Advanced Search fields from current search box if user typed plain words
+                const curIn = document.getElementById('searchInput')?.value?.trim() || '';
+                if (curIn) {
+                    const ast = parseSearchQueryAST(curIn);
+                    const asHasEl = document.getElementById('asHas');
+                    if (asHasEl && !asHasEl.value.trim() && (ast.plainWords.length || ast.quotedPhrases.length)) {
+                        const rebuilt = [
+                            ...ast.quotedPhrases.map(p => `"${p}"`),
+                            ...ast.plainWords
+                        ].join(' ');
+                        asHasEl.value = rebuilt;
+                    }
+                }
+                const exactEl = document.getElementById('asExactWord');
+                if (exactEl) exactEl.checked = this.searchExactMatch !== false;
+                this.syncAdvChipHighlights();
+                this.togglePopover('advSearchPopover');
+            },
+
+            async runQuickOperatorSearch(qStr) {
+                this._suppressOutsideCloseUntil = Date.now() + 400;
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                const inp = document.getElementById('searchInput');
+                if (inp) inp.value = qStr;
+                this.searchQuery = qStr.trim();
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            setSearchSort(mode) {
+                this.searchSortBy = mode;
+                this.threads = this.sortSearchResults(this.threads);
+                this.resetListScroll();
+                this.renderAll();
+            },
+
+            async setSearchPrecision(exact) {
+                this.searchExactMatch = Boolean(exact);
+                this.searchFallbackUsed = false;
+                const exactCb = document.getElementById('asExactWord');
+                if (exactCb) exactCb.checked = this.searchExactMatch;
+                this.resetListScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            async setSearchPlace(placeMode) {
+                this.searchScopeMode = placeMode;
+                this.resetListScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            async toggleSearchAllAccounts() {
+                this.searchAllAccounts = !this.searchAllAccounts;
+                this.resetListScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
             async runSearchForm(e) {
                 e.preventDefault();
+                document.getElementById('acDropdown')?.classList.add('hidden');
                 this.searchQuery = document.getElementById('searchInput').value.trim();
-                this.searchIncludeSpamTrash = false;
-                this.advKeywords = this.searchQuery ? this.searchQuery.split(/\s+/).filter(w => !w.includes(':')) : [];
                 this.activeKey = null;
                 if (this.quickTab !== 'all') this.setQuickTab('all');
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 this.closeAllPopovers();
                 this.resetListScroll();
                 this.resetReaderScroll();
+                if (!this.searchQuery) {
+                    await this.loadCurrentMailbox();
+                    return;
+                }
+                // Default to searching the entire mail place with relevance ranking
+                if (!this.searchScopeMode) this.searchScopeMode = 'anywhere';
                 await this.loadCurrentMailbox(true);
             },
 
             async clearSearch() {
                 this.searchQuery = '';
-                this.searchIncludeSpamTrash = false;
-                this.advKeywords = [];
+                this.searchFallbackUsed = false;
                 this.activeKey = null;
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
+                document.getElementById('acDropdown')?.classList.add('hidden');
                 this.resetAdvSearch();
                 this.resetListScroll();
                 this.resetReaderScroll();
@@ -7371,6 +8508,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const unreadOn = Boolean(document.getElementById('asUnread')?.checked);
                 const attOn = Boolean(document.getElementById('asAtt')?.checked);
                 const starredOn = this.advSelectedChips.has('is:starred');
+                const impOn = this.advSelectedChips.has('is:important');
                 const last7dOn = document.getElementById('asDateWithin')?.value === '7d';
                 const larger5MOn = document.getElementById('asSizeOp')?.value === 'larger'
                     && document.getElementById('asSizeVal')?.value.trim() === '5'
@@ -7380,6 +8518,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     'is:unread': unreadOn,
                     'has:attachment': attOn,
                     'is:starred': starredOn,
+                    'is:important': impOn,
                     'newer_than:7d': last7dOn,
                     'larger:5M': larger5MOn
                 };
@@ -7401,9 +8540,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 } else if (op === 'has:attachment') {
                     const cb = document.getElementById('asAtt');
                     if (cb) cb.checked = !cb.checked;
-                } else if (op === 'is:starred') {
-                    if (this.advSelectedChips.has('is:starred')) this.advSelectedChips.delete('is:starred');
-                    else this.advSelectedChips.add('is:starred');
+                } else if (op === 'is:starred' || op === 'is:important') {
+                    if (this.advSelectedChips.has(op)) this.advSelectedChips.delete(op);
+                    else this.advSelectedChips.add(op);
                 } else if (op === 'newer_than:7d') {
                     const sel = document.getElementById('asDateWithin');
                     if (sel) sel.value = sel.value === '7d' ? '' : '7d';
@@ -7427,12 +8566,14 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             resetAdvSearch() {
                 this.advSelectedChips = new Set();
-                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asSizeVal', 'asDateWithin', 'asDateAfter'].forEach(id => {
+                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename', 'asSizeVal', 'asDateWithin', 'asDateAfter', 'asDateBefore'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.value = '';
                 });
                 const scopeEl = document.getElementById('asScope');
                 if (scopeEl) scopeEl.value = 'in:anywhere';
+                const exactEl = document.getElementById('asExactWord');
+                if (exactEl) exactEl.checked = true;
                 const attEl = document.getElementById('asAtt');
                 const unreadEl = document.getElementById('asUnread');
                 if (attEl) attEl.checked = false;
@@ -7452,35 +8593,68 @@ ${(first.snippet || '').slice(0, 110)}`;
             async applyAdvSearch() {
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
-                const scope = document.getElementById('asScope').value;
-                this.searchIncludeSpamTrash = (scope === 'in:anywhere');
-                if (scope && scope !== 'in:anywhere') parts.push(scope);
-                const fv = (id) => document.getElementById(id).value.trim();
+                const scope = document.getElementById('asScope')?.value || 'in:anywhere';
+                const accScopeSel = document.getElementById('asAccountScope')?.value || 'ALL';
+
+                if (accScopeSel === 'ALL') {
+                    this.searchAllAccounts = true;
+                } else {
+                    this.searchAllAccounts = false;
+                    if (this.accounts.some(a => a.email === accScopeSel)) {
+                        this.accountScope = accScopeSel;
+                    }
+                }
+
+                const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
+                this.searchExactMatch = exactWordChecked;
+
+                if (scope === 'in:anywhere') {
+                    this.searchScopeMode = 'anywhere';
+                } else if (scope === '-in:spam -in:trash') {
+                    this.searchScopeMode = 'nospamtrash';
+                } else {
+                    this.searchScopeMode = 'anywhere';
+                    parts.push(scope);
+                }
+
+                const fv = (id) => (document.getElementById(id)?.value || '').trim();
 
                 const fromClause = this.formatAdvAddressClause('from', fv('asFrom'));
                 const toClause = this.formatAdvAddressClause('to', fv('asTo'));
                 if (fromClause) parts.push(fromClause);
                 if (toClause) parts.push(toClause);
                 if (fv('asSubject')) parts.push(`subject:(${fv('asSubject')})`);
-
-                const hasWordsRaw = fv('asHas');
-                this.advKeywords = [];
-                if (hasWordsRaw) {
-                    const tokens = hasWordsRaw.match(/"[^"]+"|\S+/g) || [hasWordsRaw];
-                    tokens.forEach(tok => {
-                        const clean = tok.replace(/^"+|"+$/g, '').trim();
-                        if (clean) this.advKeywords.push(clean);
-                        parts.push(tok);
-                    });
+                if (fv('asFilename')) {
+                    const fnVal = fv('asFilename');
+                    parts.push(fnVal.includes(' ') ? `filename:"${fnVal.replace(/"/g, '')}"` : `filename:${fnVal}`);
                 }
 
-                if (fv('asNot')) fv('asNot').split(/\s+/).filter(Boolean).forEach(w => parts.push(`-${w}`));
+                const hasWordsRaw = fv('asHas');
+                if (hasWordsRaw) {
+                    const tokens = hasWordsRaw.match(/"[^"]+"|\S+/g) || [hasWordsRaw];
+                    tokens.forEach(tok => parts.push(tok));
+                }
+
+                if (fv('asNot')) {
+                    const notTokens = fv('asNot').match(/"[^"]+"|\S+/g) || [];
+                    notTokens.filter(Boolean).forEach(w => parts.push(w.startsWith('-') ? w : `-${w}`));
+                }
                 if (fv('asSizeVal')) parts.push(`${document.getElementById('asSizeOp').value}:${fv('asSizeVal')}${document.getElementById('asSizeUnit').value}`);
                 if (fv('asDateWithin')) parts.push(`newer_than:${fv('asDateWithin')}`);
                 if (fv('asDateAfter')) parts.push(`after:${fv('asDateAfter').replace(/-/g, '/')}`);
-                if (document.getElementById('asAtt').checked) parts.push('has:attachment');
-                if (document.getElementById('asUnread').checked) parts.push('is:unread');
+                if (fv('asDateBefore')) parts.push(`before:${fv('asDateBefore').replace(/-/g, '/')}`);
+                if (document.getElementById('asAtt')?.checked) parts.push('has:attachment');
+                if (document.getElementById('asUnread')?.checked) parts.push('is:unread');
                 if (this.advSelectedChips.has('is:starred')) parts.push('is:starred');
+                if (this.advSelectedChips.has('is:important')) parts.push('is:important');
+
+                // If user only selected a specific folder scope (e.g. Sent or Spam) without other criteria, run that scope query cleanly
+                if (!parts.length && scope === '-in:spam -in:trash') {
+                    parts.push('-in:spam -in:trash');
+                } else if (!parts.length && scope === 'in:anywhere') {
+                    this.toast('Enter at least one word or filter criterion to search');
+                    return;
+                }
 
                 this.searchQuery = parts.join(' ').trim();
                 this.activeKey = null;
