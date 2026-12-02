@@ -828,14 +828,20 @@
                                     <span id="inlineFromHint" class="text-[11px] text-slate-400 truncate"></span>
                                 </div>
                                 <div id="inlineFwdFields" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                                    <div class="flex items-center gap-2">
-                                        <span class="w-8 text-slate-400">To:</span>
-                                        <input id="inlineFwdTo" data-ac="multi" autocomplete="off" type="text" placeholder="Type name, email, or group..." class="flex-1 bg-transparent outline-none min-w-0">
-                                        <button type="button" onclick="app.openContactsModal('inlineFwdTo')" class="text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
+                                    <div class="flex items-start gap-2">
+                                        <span class="w-8 pt-1 text-slate-400 shrink-0">To:</span>
+                                        <div id="inlineFwdToBox" onclick="document.getElementById('inlineFwdTo')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                            <div id="inlineFwdToChips" class="contents"></div>
+                                            <input id="inlineFwdTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
+                                        </div>
+                                        <button type="button" onclick="app.openContactsModal('inlineFwdTo')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
                                     </div>
-                                    <div class="flex items-center gap-2">
-                                        <span class="w-8 text-slate-400">Cc:</span>
-                                        <input id="inlineFwdCc" data-ac="multi" autocomplete="off" type="text" placeholder="Optional Cc" class="flex-1 bg-transparent outline-none min-w-0">
+                                    <div class="flex items-start gap-2">
+                                        <span class="w-8 pt-1 text-slate-400 shrink-0">Cc:</span>
+                                        <div id="inlineFwdCcBox" onclick="document.getElementById('inlineFwdCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                            <div id="inlineFwdCcChips" class="contents"></div>
+                                            <input id="inlineFwdCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
+                                        </div>
                                     </div>
                                 </div>
 
@@ -859,7 +865,12 @@
                                     </label>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
-                                    <button type="button" onclick="app.openSignatureModal()" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50"><i class="ph-bold ph-signature"></i> Signature</button>
+                                    <div class="relative dropdown-root">
+                                        <button type="button" onclick="app.toggleSignaturePickerMenu('inline')" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
+                                            <i class="ph-bold ph-signature"></i><span>Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
+                                        </button>
+                                        <div id="inlineSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute left-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[85] text-xs"></div>
+                                    </div>
                                     <div id="inlineSnippetsBar" class="flex items-center gap-1 ml-auto overflow-x-auto"></div>
                                 </div>
 
@@ -943,18 +954,37 @@
                 <button type="button" onclick="app.saveCurrentComposeSnippet()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">+ Save Snippet</button>
             </div>
             <div class="px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">From</span><select id="compFrom" onchange="app.refreshComposeSignature()" class="flex-1 bg-transparent font-semibold outline-none"></select></div>
-                <div class="py-1.5 flex items-center gap-2">
-                    <span class="w-12 text-slate-400">To</span>
-                    <input id="compTo" data-ac="multi" autocomplete="off" type="text" placeholder="Type name, email, or mail group..." class="flex-1 bg-transparent outline-none select-text min-w-0">
-                    <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
-                    <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600">Cc/Bcc</button>
+                <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">From</span><select id="compFrom" onchange="app.onComposeFromAccountChange()" class="flex-1 min-w-0 bg-transparent font-semibold outline-none truncate"></select></div>
+                <div class="py-1.5 flex items-start gap-2">
+                    <span class="w-10 pt-1 text-slate-400 shrink-0">To</span>
+                    <div id="compToBox" onclick="document.getElementById('compTo')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                        <div id="compToChips" class="contents"></div>
+                        <input id="compTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or mail group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                    </div>
+                    <div class="flex items-center gap-2 pt-1 shrink-0">
+                        <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
+                        <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600 font-medium">Cc/Bcc</button>
+                    </div>
                 </div>
                 <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
-                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Cc</span><input id="compCc" data-ac="multi" autocomplete="off" type="text" placeholder="Cc recipients or group..." class="flex-1 bg-transparent outline-none select-text"></div>
-                    <div class="flex items-center gap-2"><span class="w-12 text-slate-400">Bcc</span><input id="compBcc" data-ac="multi" autocomplete="off" type="text" placeholder="Bcc recipients or group..." class="flex-1 bg-transparent outline-none select-text"></div>
+                    <div class="flex items-start gap-2">
+                        <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
+                        <div id="compCcBox" onclick="document.getElementById('compCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                            <div id="compCcChips" class="contents"></div>
+                            <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                        </div>
+                        <button type="button" onclick="app.openContactsModal('compCc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
+                        <div id="compBccBox" onclick="document.getElementById('compBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                            <div id="compBccChips" class="contents"></div>
+                            <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                        </div>
+                        <button type="button" onclick="app.openContactsModal('compBcc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                    </div>
                 </div>
-                <div class="py-1.5 flex items-center gap-2"><span class="w-12 text-slate-400">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
+                <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
             </div>
 
             <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
@@ -977,7 +1007,12 @@
                 </label>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
-                <button type="button" onclick="app.openSignatureModal()" class="ml-auto text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1"><i class="ph-bold ph-signature"></i> Signature</button>
+                <div class="ml-auto relative dropdown-root">
+                    <button type="button" onclick="app.toggleSignaturePickerMenu('compose')" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
+                        <i class="ph-bold ph-signature text-sm"></i><span id="compSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
+                    </button>
+                    <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[85] text-xs"></div>
+                </div>
             </div>
 
             <div id="composeEditor" contenteditable="true" data-placeholder="Write your message... Select text or click any picture to attach a link!" class="rich-editor p-4 min-h-[190px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed select-text flex-1"></div>
@@ -1277,26 +1312,51 @@
 
     <!-- SIGNATURE & SNIPPETS STUDIO MODAL -->
     <div id="sigModal" class="hidden fixed inset-0 z-[82] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
-                <h3 class="font-bold text-base flex items-center gap-2"><i class="ph-bold ph-signature text-brand-600"></i> Signature &amp; Composer Snippets</h3>
-                <button onclick="app.closeModal('sigModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Signature Scope</label>
-                    <select id="sigScope" onchange="app.loadSigScope()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold"></select>
+                    <h3 class="font-bold text-base flex items-center gap-2"><i class="ph-bold ph-signature text-brand-600"></i> Gmail-Style Signatures &amp; Snippets</h3>
+                    <p class="text-[11px] text-slate-400">Create multiple signatures (First, Second, Third…) and choose defaults for New Emails &amp; Replies</p>
                 </div>
-                <div class="flex flex-col justify-center gap-1 pt-2">
-                    <label class="inline-flex items-center gap-2"><input id="sigAutoNew" type="checkbox" class="rounded text-brand-600"><span>Auto-append in Compose</span></label>
-                    <label class="inline-flex items-center gap-2"><input id="sigAutoReply" type="checkbox" class="rounded text-brand-600"><span>Auto-append in Reply/Forward</span></label>
+                <button type="button" onclick="app.closeModal('sigModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i class="ph-bold ph-x"></i></button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Account Scope</label>
+                    <select id="sigScope" onchange="app.onSigScopeChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold outline-none"></select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">For New Emails Use</label>
+                    <select id="sigDefaultNewSelect" onchange="app.onSigDefaultChange('new', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold outline-none"></select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">On Reply / Forward Use</label>
+                    <select id="sigDefaultReplySelect" onchange="app.onSigDefaultChange('reply', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold outline-none"></select>
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-slate-400">Presets:</span>
-                <button type="button" onclick="app.applySigPreset('exec')" class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">Executive Card</button>
-                <button type="button" onclick="app.applySigPreset('minimal')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Minimal Clean</button>
-                <button type="button" onclick="app.applySigPreset('badge')" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">Photo Badge</button>
+
+            <!-- Signature Slots Bar (First, Second, Third + Create New) -->
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="sigSlotsTabsBar" class="flex flex-wrap items-center gap-1.5"></div>
+                    <button type="button" onclick="app.addNewSignatureSlot()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white font-semibold flex items-center gap-1 transition-colors">
+                        <i class="ph-bold ph-plus text-[10px]"></i><span>+ Add Signature</span>
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                        <span class="text-[11px] font-semibold text-slate-400 shrink-0">Signature Name:</span>
+                        <input id="sigSlotNameIn" type="text" oninput="app.onSigSlotNameInput(this.value)" placeholder="e.g. First Signature" class="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-800 dark:text-white outline-none flex-1 max-w-[240px]">
+                        <button type="button" id="sigDeleteSlotBtn" onclick="app.deleteActiveSignatureSlot()" class="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 font-medium text-[11px]" title="Clear or remove this signature slot">Clear / Remove</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-slate-400 text-[11px]">Quick Fill:</span>
+                        <button type="button" onclick="app.applySigPreset('exec')" class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">Executive</button>
+                        <button type="button" onclick="app.applySigPreset('minimal')" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Minimal</button>
+                        <button type="button" onclick="app.applySigPreset('badge')" class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">Photo Badge</button>
+                    </div>
+                </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-950">
@@ -1548,6 +1608,31 @@
             if (/^(https?:\/\/|mailto:|tel:)/i.test(val)) return val;
             if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return `mailto:${val}`;
             return `https://${val}`;
+        }
+
+        function extractCleanEmailList(raw) {
+            if (!raw) return [];
+            const seen = new Set();
+            const out = [];
+            String(raw).split(/[,;\n]+(?=(?:[^"]*"[^"]*")*[^"]*$)/).forEach(part => {
+                const trimmed = part.trim();
+                if (!trimmed) return;
+                const parsed = extractEmailsFromHeader(trimmed);
+                if (parsed.length) {
+                    parsed.forEach(p => {
+                        const em = (p.email || '').toLowerCase().trim();
+                        if (em && !seen.has(em)) { seen.add(em); out.push(em); }
+                    });
+                } else if (/^[^\s@<>,"]+@[^\s@<>,"]+\.[^\s@<>,"]+$/.test(trimmed)) {
+                    const em = trimmed.toLowerCase();
+                    if (!seen.has(em)) { seen.add(em); out.push(em); }
+                }
+            });
+            return out;
+        }
+
+        function formatEmailsOnly(raw) {
+            return extractCleanEmailList(raw).join(', ');
         }
 
         function extractEmailsFromHeader(raw) {
@@ -2512,6 +2597,11 @@
             inlineFwdAtts: [],
             composeAtts: [],
             composeReplyMeta: {},
+            activeComposeSigId: null,
+            activeInlineSigId: null,
+            lastInlineThreadKey: null,
+            recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [] },
+            sigStudioState: { activeScope: '', activeSlotId: 'sig_1', catalog: {}, defaults: {} },
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
             prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: false },
@@ -2560,7 +2650,10 @@
                 snoozed: {},
                 tasks: [],
                 signatures: {},
+                signatureCatalog: {},
+                signatureDefaults: {},
                 sigPrefs: { autoNew: true, autoReply: true },
+                metaUpdatedAt: 0,
                 snippets: [],
                 scheduled: []
             },
@@ -3144,15 +3237,161 @@
                 }
             },
 
+            renderRecipientChips(fieldId) {
+                const chipsWrap = document.getElementById(`${fieldId}Chips`);
+                const inp = document.getElementById(fieldId);
+                if (!chipsWrap || !inp) return;
+                const list = this.recipChips[fieldId] || [];
+                chipsWrap.innerHTML = list.map((em, idx) => `
+                    <span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11.5px] font-medium text-slate-800 dark:text-slate-100 max-w-full select-none">
+                        <span class="break-all leading-tight">${esc(em)}</span>
+                        <button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="w-4 h-4 rounded-full hover:bg-rose-100 dark:hover:bg-rose-500/25 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}">
+                            <i class="ph-bold ph-x text-[9px]"></i>
+                        </button>
+                    </span>
+                `).join('');
+                const defaultPh = fieldId === 'compTo'
+                    ? 'Add email or mail group...'
+                    : (fieldId.toLowerCase().includes('bcc') ? 'Add Bcc email...' : (fieldId.toLowerCase().includes('cc') ? 'Add Cc email...' : 'Add email or group...'));
+                inp.placeholder = list.length > 0 ? 'Add more…' : defaultPh;
+            },
+
+            setRecipientFieldValue(fieldId, rawVal = '') {
+                const inp = document.getElementById(fieldId);
+                if (!inp) return;
+                if (!inp.dataset.recipChip) {
+                    inp.value = formatEmailsOnly(rawVal);
+                    return;
+                }
+                const emails = extractCleanEmailList(rawVal);
+                this.recipChips[fieldId] = emails;
+                inp.value = '';
+                this.renderRecipientChips(fieldId);
+            },
+
+            getRecipientFieldValue(fieldId) {
+                const inp = document.getElementById(fieldId);
+                if (!inp) return '';
+                if (!inp.dataset.recipChip) {
+                    return formatEmailsOnly(inp.value) || inp.value.replace(/,\s*$/, '').trim();
+                }
+                const committed = this.recipChips[fieldId] || [];
+                const typedRaw = inp.value.replace(/[,;\s]+$/, '').trim();
+                const typedEmails = extractCleanEmailList(typedRaw);
+                const extra = typedEmails.length ? typedEmails : (typedRaw ? [typedRaw] : []);
+                const combined = [];
+                const seen = new Set();
+                [...committed, ...extra].forEach(em => {
+                    const clean = em.toLowerCase().trim();
+                    if (clean && !seen.has(clean)) { seen.add(clean); combined.push(clean); }
+                });
+                return combined.join(', ');
+            },
+
+            appendRecipientsToField(fieldId, emailsInput) {
+                const inp = document.getElementById(fieldId);
+                const newEmails = Array.isArray(emailsInput)
+                    ? emailsInput.flatMap(x => extractCleanEmailList(x))
+                    : extractCleanEmailList(emailsInput);
+                if (!inp) return;
+                if (!inp.dataset.recipChip) {
+                    const cur = extractCleanEmailList(inp.value);
+                    const merged = [...new Set([...cur, ...newEmails])];
+                    inp.value = merged.join(', ');
+                    return;
+                }
+                const cur = this.recipChips[fieldId] || [];
+                const seen = new Set(cur);
+                newEmails.forEach(em => {
+                    if (em && !seen.has(em)) { seen.add(em); cur.push(em); }
+                });
+                this.recipChips[fieldId] = cur;
+                inp.value = '';
+                this.renderRecipientChips(fieldId);
+                const box = document.getElementById(`${fieldId}Box`);
+                if (box) box.scrollTop = box.scrollHeight;
+                if (fieldId.startsWith('comp')) this.syncActiveComposeSessionFromDOM();
+            },
+
+            commitTypedRecipientToken(fieldId) {
+                const inp = document.getElementById(fieldId);
+                if (!inp || !inp.dataset.recipChip) return false;
+                const raw = inp.value.replace(/[,;]+$/, '').trim();
+                if (!raw) { inp.value = ''; return false; }
+                const extracted = extractCleanEmailList(raw);
+                if (extracted.length > 0) {
+                    this.appendRecipientsToField(fieldId, extracted);
+                    document.getElementById('acDropdown')?.classList.add('hidden');
+                    return true;
+                }
+                return false;
+            },
+
+            removeRecipientChip(fieldId, idx) {
+                const arr = this.recipChips[fieldId] || [];
+                if (idx >= 0 && idx < arr.length) {
+                    arr.splice(idx, 1);
+                    this.recipChips[fieldId] = arr;
+                    this.renderRecipientChips(fieldId);
+                    if (fieldId.startsWith('comp')) this.syncActiveComposeSessionFromDOM();
+                }
+            },
+
+            editRecipientChip(fieldId, idx) {
+                const arr = this.recipChips[fieldId] || [];
+                const inp = document.getElementById(fieldId);
+                if (!inp || idx < 0 || idx >= arr.length) return;
+                const [em] = arr.splice(idx, 1);
+                this.recipChips[fieldId] = arr;
+                this.renderRecipientChips(fieldId);
+                inp.value = em;
+                inp.focus();
+                inp.select();
+                if (fieldId.startsWith('comp')) this.syncActiveComposeSessionFromDOM();
+            },
+
             bindEmailAutocompleteInputs() {
                 const ids = ['searchInput', 'compTo', 'compCc', 'compBcc', 'inlineFwdTo', 'inlineFwdCc', 'asFrom', 'asTo', 'frFrom', 'frTo'];
                 ids.forEach(id => {
                     const inp = document.getElementById(id);
                     if (!inp) return;
+                    const isChipBox = Boolean(inp.dataset.recipChip);
+
                     inp.addEventListener('input', () => {
                         if (id === 'searchInput') document.getElementById('advSearchPopover')?.classList.add('hidden');
+                        if (isChipBox && /[,;]/.test(inp.value)) {
+                            const parts = inp.value.split(/[,;]+/);
+                            const completeParts = parts.slice(0, -1).join(',');
+                            const trailing = parts[parts.length - 1] || '';
+                            const extracted = extractCleanEmailList(completeParts);
+                            if (extracted.length) {
+                                this.appendRecipientsToField(id, extracted);
+                                inp.value = trailing.trimStart();
+                            }
+                        }
                         this.updateAutocompleteForInput(inp);
                     });
+
+                    if (isChipBox) {
+                        inp.addEventListener('paste', (e) => {
+                            const pasted = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
+                            const extracted = extractCleanEmailList(pasted);
+                            if (extracted.length > 1 || (extracted.length === 1 && (pasted.includes('<') || pasted.includes(',') || pasted.includes(';')))) {
+                                e.preventDefault();
+                                this.appendRecipientsToField(id, extracted);
+                                document.getElementById('acDropdown')?.classList.add('hidden');
+                            }
+                        });
+                        inp.addEventListener('blur', () => {
+                            setTimeout(() => {
+                                if (document.activeElement !== inp) {
+                                    this.commitTypedRecipientToken(id);
+                                    if (id.startsWith('comp')) this.syncActiveComposeSessionFromDOM();
+                                }
+                            }, 130);
+                        });
+                    }
+
                     inp.addEventListener('focus', () => {
                         if (inp.value.trim()) this.updateAutocompleteForInput(inp);
                     });
@@ -3235,7 +3474,7 @@
                                 groupId: g.id,
                                 title: g.name,
                                 subtitle: `${members.length} member(s): ${members.map(m => m.email).slice(0, 3).join(', ')}`,
-                                emails: members.map(m => m.name ? `"${m.name.replace(/"/g, '')}" <${m.email}>` : m.email)
+                                emails: members.map(m => m.email.toLowerCase().trim())
                             });
                         }
                     });
@@ -3302,7 +3541,8 @@
                 const { inputEl, items, activeIdx } = this.acState;
                 if (!inputEl || !items.length) { dd.classList.add('hidden'); return; }
 
-                const rect = inputEl.getBoundingClientRect();
+                const anchorBox = inputEl.closest('.pm-recip-box') || inputEl;
+                const rect = anchorBox.getBoundingClientRect();
                 dd.style.width = `${Math.max(300, Math.min(480, rect.width))}px`;
                 dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 316))}px`;
                 const spaceBelow = window.innerHeight - rect.bottom;
@@ -3401,9 +3641,31 @@
 
             handleAutocompleteKeydown(e, inp) {
                 const dd = document.getElementById('acDropdown');
-                if (dd.classList.contains('hidden') || this.acState.inputEl !== inp) return;
+                const isChipBox = Boolean(inp.dataset.recipChip);
+                const ddOpen = !dd.classList.contains('hidden') && this.acState.inputEl === inp && this.acState.items.length > 0;
+
+                if (isChipBox) {
+                    if (e.key === 'Backspace' && !inp.value && (this.recipChips[inp.id]?.length || 0) > 0) {
+                        e.preventDefault();
+                        this.removeRecipientChip(inp.id, this.recipChips[inp.id].length - 1);
+                        return;
+                    }
+                    if ((e.key === ',' || e.key === ';' || (e.key === ' ' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value.trim()))) && inp.value.trim()) {
+                        if (this.commitTypedRecipientToken(inp.id)) {
+                            e.preventDefault();
+                            return;
+                        }
+                    }
+                    if (e.key === 'Enter' && (!ddOpen || this.acState.activeIdx < 0) && inp.value.trim()) {
+                        if (this.commitTypedRecipientToken(inp.id)) {
+                            e.preventDefault();
+                            return;
+                        }
+                    }
+                }
+
+                if (!ddOpen) return;
                 const len = this.acState.items.length;
-                if (!len) return;
 
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -3488,14 +3750,18 @@
                 }
 
                 const isMulti = mode === 'multi';
+                if (inputEl.dataset.recipChip) {
+                    const cleanEmails = item.kind === 'group' ? item.emails : [item.email];
+                    this.appendRecipientsToField(inputEl.id, cleanEmails);
+                    dd.classList.add('hidden');
+                    inputEl.focus();
+                    return;
+                }
                 if (item.kind === 'group') {
                     const joined = item.emails.join(', ');
                     inputEl.value = isMulti ? `${prefix}${joined}, ${suffix.replace(/^,\s*/, '')}` : item.emails[0];
                 } else {
-                    const formatted = isMulti && item.name && item.name !== item.email
-                        ? `"${item.name.replace(/"/g, '')}" <${item.email}>`
-                        : item.email;
-                    inputEl.value = isMulti ? `${prefix}${formatted}, ${suffix.replace(/^,\s*/, '')}` : item.email;
+                    inputEl.value = isMulti ? `${prefix}${item.email}, ${suffix.replace(/^,\s*/, '')}` : item.email;
                 }
 
                 dd.classList.add('hidden');
@@ -3557,13 +3823,13 @@
                     this.toast(`Add contacts to "${g?.name || 'group'}" first`);
                     return;
                 }
-                const formatted = members.map(m => m.name ? `"${m.name.replace(/"/g, '')}" <${m.email}>` : m.email).join(', ');
+                const cleanEmails = members.map(m => m.email.toLowerCase().trim());
                 this.closeModal('contactsModal');
                 if (this.contactsPickerTargetInputId) {
-                    const inp = document.getElementById(this.contactsPickerTargetInputId);
-                    if (inp) inp.value = inp.value.trim() ? `${inp.value.trim().replace(/,$/, '')}, ${formatted}` : formatted;
+                    this.appendRecipientsToField(this.contactsPickerTargetInputId, cleanEmails);
+                    document.getElementById(this.contactsPickerTargetInputId)?.focus();
                 } else {
-                    this.openCompose({ to: formatted });
+                    this.openCompose({ to: cleanEmails.join(', ') });
                 }
             },
 
@@ -3638,18 +3904,16 @@
                 this.renderSidebar();
             },
 
-            useContactInComposer(email, name) {
-                const formatted = name && name !== email ? `"${name.replace(/"/g, '')}" <${email}>` : email;
+            useContactInComposer(email) {
+                const cleanEmail = String(email || '').toLowerCase().trim();
                 this.closeModal('contactsModal');
                 if (this.contactsPickerTargetInputId) {
-                    const inp = document.getElementById(this.contactsPickerTargetInputId);
-                    if (inp) {
-                        inp.value = inp.value.trim() ? `${inp.value.trim().replace(/,$/, '')}, ${formatted}, ` : `${formatted}, `;
-                        inp.focus();
-                        return;
-                    }
+                    const targetId = this.contactsPickerTargetInputId;
+                    this.appendRecipientsToField(targetId, [cleanEmail]);
+                    document.getElementById(targetId)?.focus();
+                    return;
                 }
-                this.openCompose({ to: `${formatted}, ` });
+                this.openCompose({ to: cleanEmail });
             },
 
             async importGoogleContacts() {
@@ -3740,6 +4004,7 @@
                     ed.addEventListener('scroll', () => this.hideMediaBubble());
                     ed.addEventListener('input', () => {
                         if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                        else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
                     });
                     ed.addEventListener('paste', async (e) => {
                         const cb = e.clipboardData || window.clipboardData;
@@ -3753,6 +4018,7 @@
                             document.execCommand('insertHTML', false, cleanNoBgHtml);
                             this.saveEditorSelection(editorId);
                             if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                            else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
                             return;
                         }
 
@@ -3762,6 +4028,7 @@
                             document.execCommand('insertHTML', false, plainHtml);
                             this.saveEditorSelection(editorId);
                             if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                            else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
                             return;
                         }
 
@@ -7197,8 +7464,23 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
             },
 
+            resetInlineReplyDOM() {
+                const ed = document.getElementById('inlineReplyEditor');
+                if (ed) ed.innerHTML = '';
+                delete this.savedRanges['inlineReplyEditor'];
+                this.activeInlineSigId = null;
+                this.setRecipientFieldValue('inlineFwdTo', '');
+                this.setRecipientFieldValue('inlineFwdCc', '');
+                this.inlineAtts = [];
+                this.inlineFwdAtts = [];
+                this.renderInlineFwdAtts();
+            },
+
             async openThread(compositeKey) {
                 const prevKey = this.activeKey;
+                if (prevKey !== compositeKey) {
+                    this.resetInlineReplyDOM();
+                }
                 this.activeKey = compositeKey;
                 const wasDocked = this.minimizedThreads.includes(compositeKey);
                 if (wasDocked) {
@@ -7276,6 +7558,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const closingKey = this.activeKey;
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
                 this.activeKey = null;
+                this.resetInlineReplyDOM();
                 this.resetReaderScroll();
                 this.updateSplitPaneLayout();
                 this.renderThreadList();
@@ -7291,6 +7574,50 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderMinimizedDock();
             },
 
+            resetComposeDOM() {
+                delete this.savedRanges['composeEditor'];
+                this.clearSelectedImage();
+                this.hideMediaBubble();
+                this.setRecipientFieldValue('compTo', '');
+                this.setRecipientFieldValue('compCc', '');
+                this.setRecipientFieldValue('compBcc', '');
+                document.getElementById('compCcWrap')?.classList.add('hidden');
+                const subEl = document.getElementById('compSubject');
+                if (subEl) subEl.value = '';
+                const ed = document.getElementById('composeEditor');
+                if (ed) ed.innerHTML = '';
+                const attEl = document.getElementById('compAttList');
+                if (attEl) attEl.innerHTML = '';
+                this.composeAtts = [];
+                this.composeReplyMeta = {};
+                this.activeComposeSigId = null;
+            },
+
+            purgeComposeSessionsForThread(ck, threadId = null) {
+                if (!ck && !threadId) return;
+                const matchesThread = (meta) => Boolean(
+                    (ck && meta?.compositeKey === ck) ||
+                    (threadId && meta?.threadId === threadId)
+                );
+                if (matchesThread(this.composeReplyMeta)) {
+                    this.closeCompose();
+                }
+                const matchingIds = this.composeSessions
+                    .filter(s => matchesThread(s.replyMeta))
+                    .map(s => s.id);
+                if (matchingIds.length) {
+                    this.composeSessions = this.composeSessions.filter(s => !matchingIds.includes(s.id));
+                    this.minimizedComposes = this.minimizedComposes.filter(id => !matchingIds.includes(id));
+                    if (this.activeComposeId && matchingIds.includes(this.activeComposeId)) {
+                        this.activeComposeId = null;
+                        this.resetComposeDOM();
+                        document.getElementById('composeModal')?.classList.add('hidden');
+                    }
+                    this.syncComposeModalLayout();
+                    this.renderMinimizedDock();
+                }
+            },
+
             syncActiveComposeSessionFromDOM() {
                 if (!this.activeComposeId) return null;
                 const modal = document.getElementById('composeModal');
@@ -7298,11 +7625,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const sess = this.composeSessions.find(s => s.id === this.activeComposeId);
                 if (!sess) return null;
                 sess.fromEmail = document.getElementById('compFrom')?.value || sess.fromEmail || this.accounts[0]?.email || '';
-                sess.to = document.getElementById('compTo')?.value || '';
-                sess.cc = document.getElementById('compCc')?.value || '';
-                sess.bcc = document.getElementById('compBcc')?.value || '';
+                sess.to = this.getRecipientFieldValue('compTo');
+                sess.cc = this.getRecipientFieldValue('compCc');
+                sess.bcc = this.getRecipientFieldValue('compBcc');
                 sess.subject = document.getElementById('compSubject')?.value || '';
                 sess.bodyHtml = document.getElementById('composeEditor')?.innerHTML || '<p><br></p>';
+                sess.sigId = this.activeComposeSigId;
                 sess.attachments = [...this.composeAtts];
                 sess.replyMeta = { ...this.composeReplyMeta };
                 return sess;
@@ -7320,19 +7648,25 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 const fromSel = document.getElementById('compFrom');
                 const defaultFrom = sess.fromEmail || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email);
-                fromSel.innerHTML = this.accounts.map(a => `<option value="${esc(a.email)}" ${a.email === defaultFrom ? 'selected' : ''}>${esc(a.displayName)} &lt;${esc(a.email)}&gt;</option>`).join('');
+                fromSel.innerHTML = this.accounts.map(a => `<option value="${esc(a.email)}" ${a.email === defaultFrom ? 'selected' : ''}>${esc(a.email)}</option>`).join('');
 
-                document.getElementById('compTo').value = sess.to || '';
-                document.getElementById('compCc').value = sess.cc || '';
-                document.getElementById('compBcc').value = sess.bcc || '';
+                this.setRecipientFieldValue('compTo', sess.to || '');
+                this.setRecipientFieldValue('compCc', sess.cc || '');
+                this.setRecipientFieldValue('compBcc', sess.bcc || '');
                 document.getElementById('compCcWrap')?.classList.toggle('hidden', !(sess.cc || sess.bcc));
                 document.getElementById('compSubject').value = sess.subject || '';
                 this.composeAtts = sess.attachments ? [...sess.attachments] : [];
                 this.composeReplyMeta = { ...(sess.replyMeta || {}) };
-                this.updateComposeTitle();
+                this.activeComposeSigId = sess.sigId ?? null;
 
                 const ed = document.getElementById('composeEditor');
                 ed.innerHTML = sess.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(fromSel.value, 'new')}`;
+                const existingSigEl = ed.querySelector('[data-pm-sig]');
+                if (existingSigEl?.dataset?.sigId) {
+                    this.activeComposeSigId = existingSigEl.dataset.sigId;
+                }
+                this.updateComposeSigButtonLabel();
+                this.updateComposeTitle();
                 this.renderCompAtts();
                 this.syncComposeModalLayout();
                 this.renderMinimizedDock();
@@ -8446,8 +8780,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const htmlBody = document.getElementById('inlineReplyEditor').innerHTML.trim();
 
                 if (this.replyMode === 'forward') {
-                    const to = document.getElementById('inlineFwdTo').value.replace(/,\s*$/, '').trim();
-                    const cc = document.getElementById('inlineFwdCc').value.replace(/,\s*$/, '').trim();
+                    const to = this.getRecipientFieldValue('inlineFwdTo');
+                    const cc = this.getRecipientFieldValue('inlineFwdCc');
                     if (!to) { this.toast('Enter a recipient in To: to forward'); return null; }
                     const hydratedAtts = await Promise.all(this.inlineFwdAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a)));
                     return {
@@ -8457,8 +8791,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                     };
                 }
 
-                const to = last.senderEmail === acc.email ? (last.to || last.senderEmail) : last.senderEmail;
-                const cc = this.replyMode === 'replyAll' ? (last.cc || '') : '';
+                const rawTo = last.senderEmail === acc.email ? (last.to || last.senderEmail) : last.senderEmail;
+                const to = formatEmailsOnly(rawTo) || rawTo;
+                const cc = this.replyMode === 'replyAll' ? formatEmailsOnly(last.cc || '') : '';
                 return {
                     fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
                     subject: t.subject.toLowerCase().startsWith('re:') ? t.subject : `Re: ${t.subject}`,
@@ -8472,11 +8807,7 @@ ${(first.snippet || '').slice(0, 110)}`;
             async sendInline() {
                 const payload = await this.buildInlinePayload();
                 if (!payload) return;
-                document.getElementById('inlineReplyEditor').innerHTML = '';
-                document.getElementById('inlineFwdTo').value = '';
-                this.inlineFwdAtts = [];
-                this.inlineAtts = [];
-                this.renderInlineFwdAtts();
+                this.resetInlineReplyDOM();
                 this.queueSendWithUndo(payload);
             },
 
@@ -8486,12 +8817,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const last = t.messages[t.messages.length - 1] || {};
                 const edHtml = document.getElementById('inlineReplyEditor').innerHTML;
                 const carriedAtts = [...this.inlineFwdAtts, ...this.inlineAtts];
-                this.inlineAtts = [];
-                this.renderInlineFwdAtts();
+                const fwdToVal = this.getRecipientFieldValue('inlineFwdTo');
+                const fwdCcVal = this.getRecipientFieldValue('inlineFwdCc');
+                this.resetInlineReplyDOM();
                 this.openCompose({
                     fromEmail: t.accountEmail,
-                    to: this.replyMode === 'forward' ? document.getElementById('inlineFwdTo').value : last.senderEmail,
-                    cc: this.replyMode === 'forward' ? document.getElementById('inlineFwdCc').value : (this.replyMode === 'replyAll' ? last.cc : ''),
+                    to: this.replyMode === 'forward' ? fwdToVal : formatEmailsOnly(last.senderEmail),
+                    cc: this.replyMode === 'forward' ? fwdCcVal : (this.replyMode === 'replyAll' ? formatEmailsOnly(last.cc || '') : ''),
                     subject: `${this.replyMode === 'forward' ? 'Fwd' : 'Re'}: ${t.subject}`,
                     bodyHtml: edHtml,
                     attachments: carriedAtts,
@@ -8563,13 +8895,17 @@ ${(first.snippet || '').slice(0, 110)}`;
             // =====================================================================
             purgeThreadLocally(ck) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                this.purgeComposeSessionsForThread(ck, t?.id || null);
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck);
                 this.threadCache.delete(ck);
                 this.selectedKeys.delete(ck);
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
                 if (t) this.knownIds[t.accountEmail]?.delete(t.id);
-                if (this.activeKey === ck) this.activeKey = null;
+                if (this.activeKey === ck) {
+                    this.activeKey = null;
+                    this.resetInlineReplyDOM();
+                }
             },
 
             async quickDeleteThread(ck) {
@@ -8597,12 +8933,16 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
                     if (acc && acc.unread > 0) acc.unread--;
                 }
+                this.purgeComposeSessionsForThread(ck, t.id);
                 t.inTrash = true;
                 t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
                 ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'trash', 'ALL', '')));
-                if (this.activeKey === ck) this.activeKey = null;
+                if (this.activeKey === ck) {
+                    this.activeKey = null;
+                    this.resetInlineReplyDOM();
+                }
 
                 this.updateDocTitle();
                 this.updateSplitPaneLayout();
@@ -8943,12 +9283,18 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 const acc = this.accounts.find(a => a.email === t.accountEmail);
                                 if (acc && acc.unread > 0) acc.unread--;
                             }
+                            this.purgeComposeSessionsForThread(ck, t.id);
                             t.inTrash = true;
                             t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
                             targets.push(t);
+                        } else {
+                            this.purgeComposeSessionsForThread(ck, null);
                         }
                         this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
-                        if (this.activeKey === ck) this.activeKey = null;
+                        if (this.activeKey === ck) {
+                            this.activeKey = null;
+                            this.resetInlineReplyDOM();
+                        }
                     }
                     this.threads = this.threads.filter(x => !keySet.has(x.compositeKey));
                     this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'trash', 'ALL', ''));
@@ -9354,60 +9700,512 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             // =====================================================================
-            // SIGNATURES, SNIPPETS, COMPOSE, DRAFTS & SCHEDULED SEND
+            // GMAIL-STYLE MULTI-SIGNATURES (FIRST, SECOND, THIRD), SNIPPETS & COMPOSE
             // =====================================================================
-            getSignatureBlockHtml(email, kind = 'new') {
-                if (kind === 'new' && !this.meta.sigPrefs?.autoNew) return '';
-                if (kind === 'reply' && !this.meta.sigPrefs?.autoReply) return '';
-                const sig = this.meta.signatures?.[email] || this.meta.signatures?.GLOBAL || '';
-                return sig ? `<div class="pm-signature" data-pm-sig="1" style="margin-top:16px;padding-top:10px;border-top:1px solid #e2e8f0;">${sig}</div>` : '';
+            isMeaningfulSignatureHtml(html) {
+                if (!html) return false;
+                const str = String(html).trim();
+                if (!str) return false;
+                if (/<img\b/i.test(str)) return true;
+                const plain = str.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').trim();
+                return plain.length > 0;
             },
 
-            openSignatureModal() {
+            createDefaultSignatureSlots(legacyHtml = '') {
+                return [
+                    { id: 'sig_1', name: 'First Signature', html: legacyHtml || '' },
+                    { id: 'sig_2', name: 'Second Signature', html: '' },
+                    { id: 'sig_3', name: 'Third Signature', html: '' }
+                ];
+            },
+
+            ensureSignatureScopeInitialized(scope) {
+                const sc = scope || 'GLOBAL';
+                this.meta.signatureCatalog = this.meta.signatureCatalog || {};
+                this.meta.signatureDefaults = this.meta.signatureDefaults || {};
+
+                if (!Array.isArray(this.meta.signatureCatalog[sc]) || !this.meta.signatureCatalog[sc].length) {
+                    const legacy = typeof this.meta.signatures?.[sc] === 'string' ? this.meta.signatures[sc] : '';
+                    this.meta.signatureCatalog[sc] = this.createDefaultSignatureSlots(legacy);
+                } else {
+                    // Ensure at least 3 signature options (First, Second, Third) exist if user hasn't explicitly modified
+                    const cur = this.meta.signatureCatalog[sc];
+                    if (cur.length === 1 && cur[0].id === 'sig_1' && !cur._customizedCount) {
+                        cur.push({ id: 'sig_2', name: 'Second Signature', html: '' }, { id: 'sig_3', name: 'Third Signature', html: '' });
+                    }
+                }
+
+                if (!this.meta.signatureDefaults[sc]) {
+                    const autoNew = this.meta.sigPrefs?.autoNew !== false;
+                    const autoReply = this.meta.sigPrefs?.autoReply !== false;
+                    this.meta.signatureDefaults[sc] = {
+                        newMailSigId: autoNew ? (this.meta.signatureCatalog[sc][0]?.id || 'sig_1') : 'NONE',
+                        replySigId: autoReply ? (this.meta.signatureCatalog[sc][0]?.id || 'sig_1') : 'NONE'
+                    };
+                }
+                return {
+                    slots: this.meta.signatureCatalog[sc],
+                    defaults: this.meta.signatureDefaults[sc]
+                };
+            },
+
+            wrapSignatureHtmlBlock(sigHtml, sigId = 'sig_1', sigName = '') {
+                if (!this.isMeaningfulSignatureHtml(sigHtml)) return '';
+                return `<div class="pm-signature" data-pm-sig="1" data-sig-id="${esc(sigId)}" data-sig-name="${esc(sigName)}" style="margin-top:16px;padding-top:10px;border-top:1px solid #cbd5e1;">${sigHtml}</div>`;
+            },
+
+            resolveSignatureSlot(email, kind = 'new', explicitSigId = null) {
+                const primaryScope = (email && email !== 'ALL') ? email : (this.accounts[0]?.email || 'GLOBAL');
+                const { slots, defaults } = this.ensureSignatureScopeInitialized(primaryScope);
+
+                if (explicitSigId === 'NONE') return { id: 'NONE', name: 'No signature', html: '' };
+                if (explicitSigId) {
+                    const exact = slots.find(s => s.id === explicitSigId);
+                    if (exact && this.isMeaningfulSignatureHtml(exact.html)) return exact;
+                    const globalData = this.ensureSignatureScopeInitialized('GLOBAL');
+                    const globalExact = globalData.slots.find(s => s.id === explicitSigId);
+                    if (globalExact && this.isMeaningfulSignatureHtml(globalExact.html)) return globalExact;
+                    if (exact) return exact;
+                }
+
+                const defId = kind === 'reply' ? defaults.replySigId : defaults.newMailSigId;
+                if (defId === 'NONE') return { id: 'NONE', name: 'No signature', html: '' };
+
+                const chosen = slots.find(s => s.id === defId) || slots[0];
+                if (chosen && this.isMeaningfulSignatureHtml(chosen.html)) {
+                    return chosen;
+                }
+
+                // Fallback: if chosen default slot in this account is empty, check if another slot in this account has content OR check GLOBAL default
+                const globalInfo = this.ensureSignatureScopeInitialized('GLOBAL');
+                const globalDefId = kind === 'reply' ? globalInfo.defaults.replySigId : globalInfo.defaults.newMailSigId;
+                if (globalDefId !== 'NONE') {
+                    const globalChosen = globalInfo.slots.find(s => s.id === globalDefId) || globalInfo.slots.find(s => this.isMeaningfulSignatureHtml(s.html));
+                    if (globalChosen && this.isMeaningfulSignatureHtml(globalChosen.html)) {
+                        return globalChosen;
+                    }
+                }
+                return chosen || { id: 'sig_1', name: 'First Signature', html: '' };
+            },
+
+            getSignatureBlockHtml(email, kind = 'new', explicitSigId = null) {
+                const slot = this.resolveSignatureSlot(email, kind, explicitSigId);
+                if (!slot || slot.id === 'NONE' || !this.isMeaningfulSignatureHtml(slot.html)) return '';
+                return this.wrapSignatureHtmlBlock(slot.html, slot.id, slot.name);
+            },
+
+            updateComposeSigButtonLabel() {
+                const lbl = document.getElementById('compSigBtnLabel');
+                if (!lbl) return;
+                const ed = document.getElementById('composeEditor');
+                const sigEl = ed?.querySelector('[data-pm-sig]');
+                if (!sigEl) {
+                    lbl.textContent = 'Signature';
+                    return;
+                }
+                const sName = sigEl.getAttribute('data-sig-name') || '';
+                lbl.textContent = sName ? sName.replace(/\s+Signature$/i, '') : 'Signature';
+            },
+
+            toggleSignaturePickerMenu(targetKind = 'compose') {
+                const menuId = targetKind === 'compose' ? 'compSigPickerMenu' : 'inlineSigPickerMenu';
+                const menuEl = document.getElementById(menuId);
+                if (!menuEl) return;
+                const wasHidden = menuEl.classList.contains('hidden');
                 this.closeAllPopovers();
+                if (!wasHidden) return;
+
+                const email = targetKind === 'compose'
+                    ? (document.getElementById('compFrom')?.value || this.accounts[0]?.email || 'GLOBAL')
+                    : (this.getActiveThreadAccountEmail() || 'GLOBAL');
+                const editorId = targetKind === 'compose' ? 'composeEditor' : 'inlineReplyEditor';
+                const ed = document.getElementById(editorId);
+                const currentSigEl = ed?.querySelector('[data-pm-sig]');
+                const currentSigId = currentSigEl ? (currentSigEl.getAttribute('data-sig-id') || '') : 'NONE';
+
+                const { slots } = this.ensureSignatureScopeInitialized(email);
+                const globalInfo = email !== 'GLOBAL' ? this.ensureSignatureScopeInitialized('GLOBAL') : null;
+
+                const slotButtons = slots.map((s, idx) => {
+                    const hasContent = this.isMeaningfulSignatureHtml(s.html);
+                    const plainPreview = hasContent
+                        ? s.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 36)
+                        : '(Empty — click Manage to write)';
+                    const isSelected = currentSigId === s.id;
+                    return `
+                        <button type="button" onclick="app.selectSignatureInEditor('${targetKind}', '${esc(email)}', '${esc(s.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-start justify-between gap-2 transition-colors">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${idx + 1}. ${esc(s.name)}</div>
+                                <div class="text-[10.5px] ${hasContent ? 'text-slate-400' : 'italic text-amber-500'} truncate">${esc(plainPreview)}</div>
+                            </div>
+                            ${isSelected ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400 mt-0.5 shrink-0"></i>' : ''}
+                        </button>
+                    `;
+                }).join('');
+
+                const globalExtra = (globalInfo?.slots || []).filter(gs => this.isMeaningfulSignatureHtml(gs.html) && !slots.some(s => this.isMeaningfulSignatureHtml(s.html) && s.name === gs.name));
+                const globalButtons = globalExtra.length ? `
+                    <div class="px-3 pt-1.5 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-t border-slate-100 dark:border-slate-800 mt-1">All Accounts Signatures</div>
+                    ${globalExtra.map(gs => `
+                        <button type="button" onclick="app.selectSignatureInEditor('${targetKind}', 'GLOBAL', '${esc(gs.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2">
+                            <span class="font-medium truncate">${esc(gs.name)}</span>
+                            ${currentSigId === gs.id ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400 shrink-0"></i>' : ''}
+                        </button>
+                    `).join('')}
+                ` : '';
+
+                menuEl.innerHTML = `
+                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Select Signature</div>
+                    <button type="button" onclick="app.selectSignatureInEditor('${targetKind}', '${esc(email)}', 'NONE')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-slate-600 dark:text-slate-300">
+                        <span>No signature</span>
+                        ${currentSigId === 'NONE' ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400"></i>' : ''}
+                    </button>
+                    <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+                    <div class="max-h-52 overflow-y-auto">${slotButtons}${globalButtons}</div>
+                    <div class="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="app.closeAllPopovers();app.openSignatureModal('${esc(email)}')" class="w-full px-3 py-1.5 text-left hover:bg-brand-50 dark:hover:bg-slate-800 text-brand-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                            <i class="ph-bold ph-gear"></i><span>Manage Signatures…</span>
+                        </button>
+                    </div>
+                `;
+                menuEl.classList.remove('hidden');
+            },
+
+            replaceEditorSignatureHtml(editorId, newSigBlockHtml) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                ed.querySelectorAll('[data-pm-sig]').forEach(el => el.remove());
+                if (newSigBlockHtml) {
+                    const fwdHistory = ed.querySelector('.pm-fwd-history');
+                    if (fwdHistory) {
+                        fwdHistory.insertAdjacentHTML('beforebegin', newSigBlockHtml);
+                    } else {
+                        if (!ed.innerHTML.trim()) ed.innerHTML = '<p><br></p>';
+                        ed.insertAdjacentHTML('beforeend', newSigBlockHtml);
+                    }
+                }
+            },
+
+            selectSignatureInEditor(targetKind, scopeEmail, sigId) {
+                this.closeAllPopovers();
+                const editorId = targetKind === 'compose' ? 'composeEditor' : 'inlineReplyEditor';
+                if (sigId === 'NONE') {
+                    this.replaceEditorSignatureHtml(editorId, '');
+                    if (targetKind === 'compose') {
+                        this.activeComposeSigId = 'NONE';
+                        this.updateComposeSigButtonLabel();
+                        this.syncActiveComposeSessionFromDOM();
+                    } else {
+                        this.activeInlineSigId = 'NONE';
+                    }
+                    this.toast('Signature removed from message');
+                    return;
+                }
+
+                const { slots } = this.ensureSignatureScopeInitialized(scopeEmail);
+                const slot = slots.find(s => s.id === sigId);
+                if (!slot || !this.isMeaningfulSignatureHtml(slot.html)) {
+                    this.openSignatureModal(scopeEmail, sigId);
+                    this.toast(`"${slot?.name || 'Signature'}" is empty — write & save it here!`);
+                    return;
+                }
+
+                const blockHtml = this.wrapSignatureHtmlBlock(slot.html, slot.id, slot.name);
+                this.replaceEditorSignatureHtml(editorId, blockHtml);
+                if (targetKind === 'compose') {
+                    this.activeComposeSigId = slot.id;
+                    this.updateComposeSigButtonLabel();
+                    this.syncActiveComposeSessionFromDOM();
+                } else {
+                    this.activeInlineSigId = slot.id;
+                }
+                this.toast(`Applied ${slot.name}`);
+            },
+
+            openSignatureModal(preferredScope = null, preferredSlotId = null) {
+                this.closeAllPopovers();
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                const activeCompFrom = composeOpen ? document.getElementById('compFrom')?.value : '';
+                const initialScope = preferredScope
+                    || activeCompFrom
+                    || (this.accountScope && this.accountScope !== 'ALL' ? this.accountScope : '')
+                    || this.accounts[0]?.email
+                    || 'GLOBAL';
+
+                // Deep-clone all scopes into sigStudioState working buffer so switching tabs/scopes never loses edits
+                const allScopes = [...new Set([...this.accounts.map(a => a.email), 'GLOBAL'])];
+                const catalogCopy = {};
+                const defaultsCopy = {};
+                allScopes.forEach(sc => {
+                    const info = this.ensureSignatureScopeInitialized(sc);
+                    catalogCopy[sc] = info.slots.map(s => ({ ...s }));
+                    defaultsCopy[sc] = { ...info.defaults };
+                });
+
+                const initSlots = catalogCopy[initialScope] || this.createDefaultSignatureSlots('');
+                const startSlotId = (preferredSlotId && initSlots.some(s => s.id === preferredSlotId))
+                    ? preferredSlotId
+                    : (defaultsCopy[initialScope]?.newMailSigId !== 'NONE' && initSlots.some(s => s.id === defaultsCopy[initialScope]?.newMailSigId)
+                        ? defaultsCopy[initialScope].newMailSigId
+                        : initSlots[0].id);
+
+                this.sigStudioState = {
+                    activeScope: initialScope,
+                    activeSlotId: startSlotId,
+                    catalog: catalogCopy,
+                    defaults: defaultsCopy
+                };
+
                 const sel = document.getElementById('sigScope');
                 sel.innerHTML = [
-                    ...this.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.email)}</option>`),
-                    `<option value="GLOBAL">All Accounts (Default)</option>`
+                    ...this.accounts.map(a => `<option value="${esc(a.email)}" ${a.email === initialScope ? 'selected' : ''}>${esc(a.email)}</option>`),
+                    `<option value="GLOBAL" ${initialScope === 'GLOBAL' ? 'selected' : ''}>All Accounts (Default)</option>`
                 ].join('');
-                document.getElementById('sigAutoNew').checked = this.meta.sigPrefs?.autoNew !== false;
-                document.getElementById('sigAutoReply').checked = this.meta.sigPrefs?.autoReply !== false;
-                this.loadSigScope();
+
+                this.renderSignatureStudioUI(true);
                 this.renderSigModalSnippets();
                 this.openModal('sigModal');
             },
 
-            loadSigScope() {
-                const sc = document.getElementById('sigScope').value;
-                document.getElementById('sigEditor').innerHTML = this.meta.signatures?.[sc] || '';
+            syncSigStudioEditorBuffer(autoPromoteIfDefaultEmpty = false) {
+                const st = this.sigStudioState;
+                if (!st?.activeScope || !st?.activeSlotId) return;
+                const slots = st.catalog[st.activeScope] || [];
+                const activeSlot = slots.find(s => s.id === st.activeSlotId);
+                const ed = document.getElementById('sigEditor');
+                if (!activeSlot || !ed) return;
+                const cleanHtml = ed.innerHTML.replace(/\bpm-selected-img\b/g, '').trim();
+                activeSlot.html = cleanHtml;
+
+                // If user writes into First/Second/Third signature and the current "New Email" default points to an empty slot, auto-select this slot so it works out-of-the-box!
+                if (autoPromoteIfDefaultEmpty && this.isMeaningfulSignatureHtml(cleanHtml)) {
+                    const defs = st.defaults[st.activeScope];
+                    if (defs && defs.newMailSigId !== 'NONE') {
+                        const curDefSlot = slots.find(s => s.id === defs.newMailSigId);
+                        if (!curDefSlot || !this.isMeaningfulSignatureHtml(curDefSlot.html)) {
+                            defs.newMailSigId = activeSlot.id;
+                            const newSel = document.getElementById('sigDefaultNewSelect');
+                            if (newSel) newSel.value = activeSlot.id;
+                        }
+                    }
+                    if (defs && defs.replySigId !== 'NONE') {
+                        const curRepSlot = slots.find(s => s.id === defs.replySigId);
+                        if (!curRepSlot || !this.isMeaningfulSignatureHtml(curRepSlot.html)) {
+                            defs.replySigId = activeSlot.id;
+                            const repSel = document.getElementById('sigDefaultReplySelect');
+                            if (repSel) repSel.value = activeSlot.id;
+                        }
+                    }
+                }
+            },
+
+            renderSignatureStudioUI(loadEditorHtml = true) {
+                const st = this.sigStudioState;
+                const sc = st.activeScope;
+                const slots = st.catalog[sc] || [];
+                const defs = st.defaults[sc] || { newMailSigId: 'sig_1', replySigId: 'sig_1' };
+                if (!slots.some(s => s.id === st.activeSlotId) && slots[0]) {
+                    st.activeSlotId = slots[0].id;
+                }
+                const activeSlot = slots.find(s => s.id === st.activeSlotId) || slots[0];
+
+                // Render First, Second, Third... slot tabs
+                const tabsBar = document.getElementById('sigSlotsTabsBar');
+                if (tabsBar) {
+                    tabsBar.innerHTML = slots.map((s, idx) => {
+                        const isAct = s.id === st.activeSlotId;
+                        const hasBody = this.isMeaningfulSignatureHtml(s.html);
+                        return `
+                            <button type="button" onclick="app.selectSignatureSlotTab('${esc(s.id)}')" class="px-3 py-1.5 rounded-xl font-semibold text-xs inline-flex items-center gap-1.5 border transition-colors ${isAct ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'}">
+                                <span>${idx + 1}. ${esc(s.name)}</span>
+                                ${hasBody ? `<span class="w-1.5 h-1.5 rounded-full ${isAct ? 'bg-white' : 'bg-emerald-500'}" title="Has content"></span>` : ''}
+                            </button>
+                        `;
+                    }).join('');
+                }
+
+                // Render Gmail-style Default Dropdowns (For New Emails / On Reply-Forward)
+                const buildDefaultOpts = (selectedId) => [
+                    `<option value="NONE" ${selectedId === 'NONE' ? 'selected' : ''}>No signature</option>`,
+                    ...slots.map((s, idx) => `<option value="${esc(s.id)}" ${selectedId === s.id ? 'selected' : ''}>${idx + 1}. ${esc(s.name)}</option>`)
+                ].join('');
+                const defNewEl = document.getElementById('sigDefaultNewSelect');
+                const defRepEl = document.getElementById('sigDefaultReplySelect');
+                if (defNewEl) defNewEl.innerHTML = buildDefaultOpts(defs.newMailSigId);
+                if (defRepEl) defRepEl.innerHTML = buildDefaultOpts(defs.replySigId);
+
+                const nameIn = document.getElementById('sigSlotNameIn');
+                if (nameIn && activeSlot && document.activeElement !== nameIn) {
+                    nameIn.value = activeSlot.name;
+                }
+                const delBtn = document.getElementById('sigDeleteSlotBtn');
+                if (delBtn) {
+                    delBtn.textContent = slots.length > 3 ? 'Delete Slot' : 'Clear Text';
+                }
+
+                if (loadEditorHtml && activeSlot) {
+                    delete this.savedRanges['sigEditor'];
+                    this.clearSelectedImage();
+                    this.hideMediaBubble();
+                    document.getElementById('sigEditor').innerHTML = activeSlot.html || '';
+                }
+            },
+
+            onSigScopeChange(newScope) {
+                this.syncSigStudioEditorBuffer(false);
+                this.sigStudioState.activeScope = newScope;
+                const slots = this.sigStudioState.catalog[newScope] || [];
+                const defs = this.sigStudioState.defaults[newScope];
+                this.sigStudioState.activeSlotId = (defs?.newMailSigId !== 'NONE' && slots.some(s => s.id === defs?.newMailSigId))
+                    ? defs.newMailSigId
+                    : (slots[0]?.id || 'sig_1');
+                this.renderSignatureStudioUI(true);
+            },
+
+            selectSignatureSlotTab(slotId) {
+                this.syncSigStudioEditorBuffer(false);
+                this.sigStudioState.activeSlotId = slotId;
+                this.renderSignatureStudioUI(true);
+            },
+
+            onSigSlotNameInput(val) {
+                const st = this.sigStudioState;
+                const slots = st.catalog[st.activeScope] || [];
+                const activeSlot = slots.find(s => s.id === st.activeSlotId);
+                if (!activeSlot) return;
+                activeSlot.name = val.trim() || 'Signature';
+                this.renderSignatureStudioUI(false);
+            },
+
+            onSigDefaultChange(kind, val) {
+                const st = this.sigStudioState;
+                const defs = st.defaults[st.activeScope];
+                if (!defs) return;
+                if (kind === 'new') defs.newMailSigId = val;
+                else defs.replySigId = val;
+            },
+
+            addNewSignatureSlot() {
+                this.syncSigStudioEditorBuffer(false);
+                const st = this.sigStudioState;
+                const slots = st.catalog[st.activeScope] || [];
+                const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
+                const nextNum = slots.length + 1;
+                const label = ordinals[nextNum - 1] ? `${ordinals[nextNum - 1]} Signature` : `Signature ${nextNum}`;
+                const newId = 'sig_' + Date.now().toString(36);
+                slots.push({ id: newId, name: label, html: '' });
+                st.activeSlotId = newId;
+                this.renderSignatureStudioUI(true);
+                setTimeout(() => document.getElementById('sigEditor')?.focus(), 30);
+            },
+
+            deleteActiveSignatureSlot() {
+                const st = this.sigStudioState;
+                const slots = st.catalog[st.activeScope] || [];
+                const defs = st.defaults[st.activeScope];
+                const idx = slots.findIndex(s => s.id === st.activeSlotId);
+                if (idx < 0) return;
+                if (slots.length <= 3) {
+                    slots[idx].html = '';
+                    document.getElementById('sigEditor').innerHTML = '';
+                    this.renderSignatureStudioUI(false);
+                    this.toast(`Cleared ${slots[idx].name}`);
+                    return;
+                }
+                const removedId = slots[idx].id;
+                slots.splice(idx, 1);
+                st.activeSlotId = slots[Math.max(0, idx - 1)].id;
+                if (defs.newMailSigId === removedId) defs.newMailSigId = slots[0].id;
+                if (defs.replySigId === removedId) defs.replySigId = slots[0].id;
+                this.renderSignatureStudioUI(true);
+                this.toast('Removed signature slot');
             },
 
             applySigPreset(kind) {
-                const sc = document.getElementById('sigScope').value;
+                const sc = this.sigStudioState.activeScope || document.getElementById('sigScope').value;
                 const acc = this.accounts.find(a => a.email === sc) || this.accounts[0] || { displayName: 'Your Name', email: 'you@gmail.com', photoURL: '' };
                 const ed = document.getElementById('sigEditor');
                 if (kind === 'exec') {
-                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a><br><span style="font-size:11px;color:#94a3b8;">Sent via PureMail Workspace</span></div>`;
+                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a><br><span style="font-size:11px;color:#94a3b8;">Sent via PureMail Workspace</span></div>`;
                 } else if (kind === 'minimal') {
-                    ed.innerHTML = `<div style="font-size:13px;color:#334155;">Best regards,<br><strong>${esc(acc.displayName)}</strong></div>`;
+                    ed.innerHTML = `<div style="font-size:13px;">Best regards,<br><strong>${esc(acc.displayName)}</strong></div>`;
                 } else {
                     const img = acc.photoURL ? `<img src="${esc(acc.photoURL)}" referrerpolicy="no-referrer" style="width:44px;height:44px;border-radius:9999px;object-fit:cover;margin-right:10px;vertical-align:middle;">` : '';
                     ed.innerHTML = `<div style="display:flex;align-items:center;gap:10px;font-size:13px;">${img}<div><strong>${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a></div></div>`;
                 }
+                this.syncSigStudioEditorBuffer(true);
+                this.renderSignatureStudioUI(false);
             },
 
             saveSignature() {
                 this.clearSelectedImage();
                 this.hideMediaBubble();
-                const sc = document.getElementById('sigScope').value;
-                this.meta.signatures[sc] = document.getElementById('sigEditor').innerHTML.trim();
+                this.syncSigStudioEditorBuffer(true);
+
+                const st = this.sigStudioState;
+                this.meta.signatureCatalog = {};
+                this.meta.signatureDefaults = {};
+                this.meta.signatures = this.meta.signatures || {};
+
+                Object.keys(st.catalog || {}).forEach(sc => {
+                    this.meta.signatureCatalog[sc] = st.catalog[sc].map(s => ({ ...s }));
+                    this.meta.signatureDefaults[sc] = { ...(st.defaults[sc] || { newMailSigId: 'sig_1', replySigId: 'sig_1' }) };
+                    const defNewId = this.meta.signatureDefaults[sc].newMailSigId;
+                    const defSlot = this.meta.signatureCatalog[sc].find(s => s.id === defNewId) || this.meta.signatureCatalog[sc][0];
+                    this.meta.signatures[sc] = defNewId === 'NONE' ? '' : (defSlot?.html || '');
+                });
+
+                const activeDefs = this.meta.signatureDefaults[st.activeScope] || { newMailSigId: 'sig_1', replySigId: 'sig_1' };
                 this.meta.sigPrefs = {
-                    autoNew: document.getElementById('sigAutoNew').checked,
-                    autoReply: document.getElementById('sigAutoReply').checked
+                    autoNew: activeDefs.newMailSigId !== 'NONE',
+                    autoReply: activeDefs.replySigId !== 'NONE'
                 };
+                this.meta.metaUpdatedAt = Date.now();
+
+                // Flush immediately to localStorage (0ms) so fresh compose ALWAYS sees latest signature immediately
+                try { localStorage.setItem(KEYS.META, JSON.stringify(this.meta)); } catch (_) {}
                 this.saveMeta();
+
+                // Live-refresh any currently open Compose editor & minimized compose sessions!
+                const compModal = document.getElementById('composeModal');
+                if (compModal && !compModal.classList.contains('hidden')) {
+                    const fromEmail = document.getElementById('compFrom')?.value || this.accounts[0]?.email || '';
+                    const isSavedDraft = Boolean(this.composeReplyMeta?.draftId || this.composeReplyMeta?.draftMessageId);
+                    if (!isSavedDraft) {
+                        const targetSigId = (this.activeComposeSigId && this.activeComposeSigId !== 'NONE')
+                            ? this.activeComposeSigId
+                            : null;
+                        const updatedBlock = this.getSignatureBlockHtml(fromEmail, 'new', targetSigId);
+                        this.replaceEditorSignatureHtml('composeEditor', updatedBlock);
+                        const sigEl = document.getElementById('composeEditor')?.querySelector('[data-pm-sig]');
+                        this.activeComposeSigId = sigEl?.getAttribute('data-sig-id') || (updatedBlock ? null : 'NONE');
+                        this.updateComposeSigButtonLabel();
+                        this.syncActiveComposeSessionFromDOM();
+                    }
+                }
+
+                // Also update any minimized fresh (unsaved) compose sessions so restoring them has the updated signature
+                this.composeSessions.forEach(sess => {
+                    if (sess.id !== this.activeComposeId && !sess.replyMeta?.draftId && !sess.replyMeta?.draftMessageId) {
+                        const doc = new DOMParser().parseFromString(sess.bodyHtml || '<p><br></p>', 'text/html');
+                        doc.querySelectorAll('[data-pm-sig]').forEach(el => el.remove());
+                        const freshSig = this.getSignatureBlockHtml(sess.fromEmail, 'new', sess.sigId !== 'NONE' ? sess.sigId : null);
+                        sess.bodyHtml = (doc.body.innerHTML || '<p><br></p>') + freshSig;
+                    }
+                });
+
+                // Live-refresh Inline Reply editor if open
+                if (this.activeKey) {
+                    const inlineEd = document.getElementById('inlineReplyEditor');
+                    if (inlineEd && (inlineEd.querySelector('[data-pm-sig]') || !inlineEd.innerText.trim())) {
+                        const replyEmail = this.getActiveThreadAccountEmail();
+                        const updatedReplyBlock = this.getSignatureBlockHtml(replyEmail, 'reply', this.activeInlineSigId !== 'NONE' ? this.activeInlineSigId : null);
+                        this.replaceEditorSignatureHtml('inlineReplyEditor', updatedReplyBlock);
+                    }
+                }
+
                 this.closeModal('sigModal');
-                this.toast('Signature saved');
+                this.toast('Signatures saved & updated for Compose');
             },
 
             saveSnippetFromSigModal() {
@@ -9523,15 +10321,20 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 // 3. Create a brand-new compose session and open it beside any minimized compose(s)
                 const defaultFrom = prefill.fromEmail || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email) || '';
+                const resolvedDefaultSig = prefill.bodyHtml !== undefined ? null : this.resolveSignatureSlot(defaultFrom, 'new');
+                const freshSigHtml = prefill.bodyHtml !== undefined
+                    ? ''
+                    : (resolvedDefaultSig && resolvedDefaultSig.id !== 'NONE' ? this.wrapSignatureHtmlBlock(resolvedDefaultSig.html, resolvedDefaultSig.id, resolvedDefaultSig.name) : '');
                 const newId = 'cmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
                 const newSession = {
                     id: newId,
                     fromEmail: defaultFrom,
-                    to: prefill.to || '',
-                    cc: prefill.cc || '',
-                    bcc: prefill.bcc || '',
+                    to: formatEmailsOnly(prefill.to || ''),
+                    cc: formatEmailsOnly(prefill.cc || ''),
+                    bcc: formatEmailsOnly(prefill.bcc || ''),
                     subject: prefill.subject || '',
-                    bodyHtml: prefill.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(defaultFrom, 'new')}`,
+                    sigId: resolvedDefaultSig?.id || null,
+                    bodyHtml: prefill.bodyHtml ?? `<p><br></p>${freshSigHtml}`,
                     attachments: prefill.attachments ? [...prefill.attachments] : [],
                     replyMeta: {
                         threadId: prefill.threadId || null,
@@ -9547,11 +10350,20 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.loadComposeSessionIntoDOM(newSession, Boolean(prefill.focusBody));
             },
 
-            refreshComposeSignature() {
+            onComposeFromAccountChange() {
                 const fromEmail = document.getElementById('compFrom').value;
-                const ed = document.getElementById('composeEditor');
-                ed.querySelectorAll('[data-pm-sig]').forEach(el => el.remove());
-                ed.innerHTML += this.getSignatureBlockHtml(fromEmail, 'new');
+                this.activeComposeSigId = null;
+                this.refreshComposeSignature(fromEmail);
+            },
+
+            refreshComposeSignature(overrideEmail = null) {
+                const fromEmail = overrideEmail || document.getElementById('compFrom')?.value || this.accounts[0]?.email || '';
+                const sigHtml = this.getSignatureBlockHtml(fromEmail, 'new', this.activeComposeSigId);
+                this.replaceEditorSignatureHtml('composeEditor', sigHtml);
+                const sigEl = document.getElementById('composeEditor')?.querySelector('[data-pm-sig]');
+                this.activeComposeSigId = sigEl?.getAttribute('data-sig-id') || (sigHtml ? null : 'NONE');
+                this.updateComposeSigButtonLabel();
+                this.syncActiveComposeSessionFromDOM();
             },
 
             insertPresetTemplate(kind) {
@@ -9610,10 +10422,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.activeComposeId = null;
                 }
                 this.composeMaximized = false;
-                this.clearSelectedImage();
-                this.hideMediaBubble();
+                this.resetComposeDOM();
                 document.getElementById('acDropdown')?.classList.add('hidden');
-                document.getElementById('composeModal').classList.add('hidden');
+                document.getElementById('composeModal')?.classList.add('hidden');
                 this.syncComposeModalLayout();
                 this.renderMinimizedDock();
             },
@@ -9675,9 +10486,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
                 if (!acc) return;
-                const toVal = document.getElementById('compTo').value.replace(/,\s*$/, '').trim();
-                const ccVal = document.getElementById('compCc').value.replace(/,\s*$/, '').trim();
-                const bccVal = document.getElementById('compBcc').value.replace(/,\s*$/, '').trim();
+                const toVal = this.getRecipientFieldValue('compTo');
+                const ccVal = this.getRecipientFieldValue('compCc');
+                const bccVal = this.getRecipientFieldValue('compBcc');
                 const subjVal = document.getElementById('compSubject').value.trim();
                 const bodyHtmlVal = document.getElementById('composeEditor').innerHTML.trim();
                 const attsCopy = [...this.composeAtts];
@@ -9765,9 +10576,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 // 0ms Instant Compose Open using cached draft metadata!
                 this.openCompose({
                     fromEmail: t.accountEmail,
-                    to: cachedMsg.to || '',
-                    cc: cachedMsg.cc || '',
-                    bcc: cachedMsg.bcc || '',
+                    to: formatEmailsOnly(cachedMsg.to || ''),
+                    cc: formatEmailsOnly(cachedMsg.cc || ''),
+                    bcc: formatEmailsOnly(cachedMsg.bcc || ''),
                     subject: initSub,
                     bodyHtml: initBodyHtml,
                     attachments: [],
@@ -9911,50 +10722,49 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const ck = this.composeReplyMeta?.compositeKey;
                 const fromEmail = document.getElementById('compFrom')?.value || this.accounts[0]?.email;
 
-                if (draftId || draftMsgId) {
-                    this.confirm('Discard Draft?', 'Permanently delete this saved draft from Gmail?', () => {
-                        this.invalidateDraftCaches(fromEmail);
-                        if (ck && (this.currentFolder === 'drafts' || (this.threadCache.get(ck)?.messages?.length || 0) <= 1)) {
-                            this.purgeThreadLocally(ck);
-                        } else if (ck && threadId) {
-                            this.threadCache.delete(ck);
-                        }
-                        this.closeCompose();
-                        this.updateSplitPaneLayout();
-                        this.renderThreadList();
-                        if (this.activeKey) this.renderReader();
-                        this.toast('Draft discarded');
+                // Immediately close & completely wipe Compose so previous words never persist!
+                this.closeCompose();
 
-                        (async () => {
-                            try {
-                                const resolvedId = draftId || await this.resolveGmailDraftId(fromEmail, draftMsgId, threadId);
-                                if (resolvedId) {
-                                    await this.gmailReq(fromEmail, `/drafts/${encodeURIComponent(resolvedId)}`, { method: 'DELETE' });
-                                } else if (draftMsgId) {
-                                    await this.gmailReq(fromEmail, `/messages/${encodeURIComponent(draftMsgId)}`, { method: 'DELETE' });
-                                }
-                            } catch (err) {
-                                this.toast(`Discard failed: ${err.message}`);
+                if (draftId || draftMsgId) {
+                    this.invalidateDraftCaches(fromEmail);
+                    if (ck && (this.currentFolder === 'drafts' || (this.threadCache.get(ck)?.messages?.length || 0) <= 1)) {
+                        this.purgeThreadLocally(ck);
+                    } else if (ck && threadId) {
+                        this.threadCache.delete(ck);
+                    }
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                    this.toast('Draft discarded');
+
+                    (async () => {
+                        try {
+                            const resolvedId = draftId || await this.resolveGmailDraftId(fromEmail, draftMsgId, threadId);
+                            if (resolvedId) {
+                                await this.gmailReq(fromEmail, `/drafts/${encodeURIComponent(resolvedId)}`, { method: 'DELETE' });
+                            } else if (draftMsgId) {
+                                await this.gmailReq(fromEmail, `/messages/${encodeURIComponent(draftMsgId)}`, { method: 'DELETE' });
                             }
-                        })();
-                    });
+                        } catch (err) {
+                            this.toast(`Discard failed: ${err.message}`);
+                        }
+                    })();
                     return;
                 }
-                this.closeCompose();
                 this.toast('Draft discarded');
             },
 
             buildComposePayload() {
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
-                const to = document.getElementById('compTo').value.replace(/,\s*$/, '').trim();
+                const to = this.getRecipientFieldValue('compTo');
                 if (!to) { this.toast('Add at least one recipient in To'); return null; }
                 return {
                     fromEmail: acc.email,
                     fromName: acc.displayName,
                     to,
-                    cc: document.getElementById('compCc').value.replace(/,\s*$/, '').trim(),
-                    bcc: document.getElementById('compBcc').value.replace(/,\s*$/, '').trim(),
+                    cc: this.getRecipientFieldValue('compCc'),
+                    bcc: this.getRecipientFieldValue('compBcc'),
                     subject: document.getElementById('compSubject').value.trim() || '(No Subject)',
                     htmlBody: document.getElementById('composeEditor').innerHTML.trim(),
                     attachments: [...this.composeAtts],
@@ -10190,9 +11000,15 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const snap = await getDoc(doc(slot.db, 'puremail_workspaces', primary.email));
                     if (snap.exists()) {
                         const data = snap.data();
+                        const localNewer = Number(this.meta.metaUpdatedAt || 0) > Number(data.metaUpdatedAt || 0);
                         this.meta = {
                             ...this.meta,
                             ...data,
+                            signatures: localNewer ? (this.meta.signatures || data.signatures || {}) : (data.signatures || this.meta.signatures || {}),
+                            signatureCatalog: localNewer ? (this.meta.signatureCatalog || data.signatureCatalog || {}) : (data.signatureCatalog || this.meta.signatureCatalog || {}),
+                            signatureDefaults: localNewer ? (this.meta.signatureDefaults || data.signatureDefaults || {}) : (data.signatureDefaults || this.meta.signatureDefaults || {}),
+                            sigPrefs: localNewer ? (this.meta.sigPrefs || data.sigPrefs) : (data.sigPrefs || this.meta.sigPrefs),
+                            metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(data.metaUpdatedAt || 0)),
                             contacts: data.contacts || this.meta.contacts || [],
                             contactGroups: data.contactGroups || this.meta.contactGroups || []
                         };
@@ -10217,8 +11033,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                         filterRules: this.meta.filterRules,
                         tasks: this.meta.tasks,
                         signatures: this.meta.signatures,
+                        signatureCatalog: this.meta.signatureCatalog,
+                        signatureDefaults: this.meta.signatureDefaults,
                         sigPrefs: this.meta.sigPrefs,
-                        snippets: this.meta.snippets
+                        snippets: this.meta.snippets,
+                        metaUpdatedAt: this.meta.metaUpdatedAt || Date.now()
                     }, { merge: true });
                 } catch (_) {}
             },
