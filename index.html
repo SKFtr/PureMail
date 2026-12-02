@@ -1610,22 +1610,53 @@
             return `https://${val}`;
         }
 
+        function extractEmailsFromHeader(raw) {
+            if (!raw) return [];
+            const results = [];
+            String(raw).split(/[,;\n]+(?=(?:[^"]*"[^"]*")*[^"]*$)/).forEach(part => {
+                const trimmed = part.trim();
+                if (!trimmed) return;
+
+                // 1. Angle-bracket format: "Display Name" <user@domain.com>, Name<user@domain.com>, or <user@domain.com>
+                const angleMatch = trimmed.match(/^(?:"?([^"<]*)"?\s*)?<\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*>$/);
+                if (angleMatch) {
+                    results.push({
+                        name: (angleMatch[1] || '').replace(/^"+|"+$/g, '').trim(),
+                        email: angleMatch[2].toLowerCase().trim()
+                    });
+                    return;
+                }
+
+                // 2. Plain bare email address: user@domain.com (preserves 100% of characters before @)
+                const bareMatch = trimmed.match(/^"?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})"?$/);
+                if (bareMatch) {
+                    results.push({
+                        name: '',
+                        email: bareMatch[1].toLowerCase().trim()
+                    });
+                    return;
+                }
+
+                // 3. Fallback anywhere in string: e.g. Name (user@domain.com) or Name user@domain.com
+                const fallback = trimmed.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+                if (fallback) {
+                    const fullEmail = fallback[1].toLowerCase().trim();
+                    const leftoverName = trimmed.replace(fallback[0], '').replace(/[<>()"]/g, '').trim();
+                    results.push({ name: leftoverName, email: fullEmail });
+                }
+            });
+            return results;
+        }
+
         function extractCleanEmailList(raw) {
             if (!raw) return [];
             const seen = new Set();
             const out = [];
-            String(raw).split(/[,;\n]+(?=(?:[^"]*"[^"]*")*[^"]*$)/).forEach(part => {
-                const trimmed = part.trim();
-                if (!trimmed) return;
-                const parsed = extractEmailsFromHeader(trimmed);
-                if (parsed.length) {
-                    parsed.forEach(p => {
-                        const em = (p.email || '').toLowerCase().trim();
-                        if (em && !seen.has(em)) { seen.add(em); out.push(em); }
-                    });
-                } else if (/^[^\s@<>,"]+@[^\s@<>,"]+\.[^\s@<>,"]+$/.test(trimmed)) {
-                    const em = trimmed.toLowerCase();
-                    if (!seen.has(em)) { seen.add(em); out.push(em); }
+            extractEmailsFromHeader(raw).forEach(p => {
+                const em = (p.email || '').toLowerCase().trim();
+                if (em && !seen.has(em)) {
+                    seen.add(em);
+                    out.push(em);
                 }
             });
             return out;
@@ -1633,23 +1664,6 @@
 
         function formatEmailsOnly(raw) {
             return extractCleanEmailList(raw).join(', ');
-        }
-
-        function extractEmailsFromHeader(raw) {
-            if (!raw) return [];
-            const results = [];
-            raw.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).forEach(part => {
-                const trimmed = part.trim();
-                if (!trimmed) return;
-                const m = trimmed.match(/^(?:"?([^"<]*)"?\s*)?<?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})>?$/);
-                if (m) {
-                    results.push({ name: (m[1] || '').trim(), email: m[2].toLowerCase().trim() });
-                } else {
-                    const fallback = trimmed.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
-                    if (fallback) results.push({ name: trimmed.split('<')[0].replace(/"/g, '').trim(), email: fallback[1].toLowerCase() });
-                }
-            });
-            return results;
         }
 
         const loadedAvatarUrls = window.loadedAvatarUrls = new Set();
@@ -2788,16 +2802,48 @@
                 }, 80);
             },
 
+            repairTruncatedEmailRecord(rec) {
+                if (!rec?.email) return rec;
+                const em = String(rec.email).toLowerCase().trim();
+                const atIdx = em.indexOf('@');
+                if (atIdx === 1 && rec.name && /^[a-zA-Z0-9._%+-]+$/.test(rec.name.trim())) {
+                    const restoredEmail = (rec.name.trim() + em).toLowerCase();
+                    return { ...rec, email: restoredEmail, name: restoredEmail.split('@')[0] };
+                }
+                return rec;
+            },
+
             async hydrateFastCache() {
                 try {
-                    const savedContacts = await FastDB.get('contactsCache_v2');
-                    if (savedContacts) {
-                        if (Array.isArray(savedContacts.harvested)) {
-                            savedContacts.harvested.forEach(([k, v]) => this.harvestedContacts.set(k, v));
+                    // Repair any saved contacts in meta.contacts that might have been saved with 1-char local-part from earlier cache
+                    if (Array.isArray(this.meta.contacts) && this.meta.contacts.length) {
+                        let repairedSaved = false;
+                        this.meta.contacts = this.meta.contacts.map(c => {
+                            const fixed = this.repairTruncatedEmailRecord(c);
+                            if (fixed.email !== c.email) repairedSaved = true;
+                            return fixed;
+                        });
+                        if (repairedSaved) this.saveMeta();
+                    }
+
+                    const savedV3 = await FastDB.get('contactsCache_v3');
+                    const legacyV2 = savedV3 ? null : await FastDB.get('contactsCache_v2');
+                    const activeCache = savedV3 || legacyV2;
+                    if (activeCache) {
+                        if (Array.isArray(activeCache.harvested)) {
+                            activeCache.harvested.forEach(([k, v]) => {
+                                if (!v?.email) return;
+                                const fixed = savedV3 ? v : this.repairTruncatedEmailRecord(v);
+                                const prev = this.harvestedContacts.get(fixed.email);
+                                this.harvestedContacts.set(fixed.email, {
+                                    ...fixed,
+                                    freq: Math.max(prev?.freq || 0, fixed.freq || 1)
+                                });
+                            });
                             this._contactsDirty = true;
                         }
-                        if (Array.isArray(savedContacts.photos)) {
-                            savedContacts.photos.forEach(([k, v]) => {
+                        if (Array.isArray(activeCache.photos)) {
+                            activeCache.photos.forEach(([k, v]) => {
                                 if (v) this.contactPhotos.set(k, v);
                             });
                         }
@@ -2813,13 +2859,16 @@
                     if (Array.isArray(savedFolders)) {
                         savedFolders.forEach(([k, v]) => this.folderCache.set(k, v));
                     }
+                    if (!savedV3 && legacyV2) {
+                        this.schedulePersistContactsCache();
+                    }
                 } catch (_) {}
             },
 
             schedulePersistContactsCache() {
                 if (this.contactsSaveTimer) clearTimeout(this.contactsSaveTimer);
                 this.contactsSaveTimer = setTimeout(() => {
-                    FastDB.set('contactsCache_v2', {
+                    FastDB.set('contactsCache_v3', {
                         harvested: [...this.harvestedContacts.entries()].slice(-5000),
                         photos: [...this.contactPhotos.entries()].slice(-4000)
                     });
@@ -3243,8 +3292,8 @@
                 if (!chipsWrap || !inp) return;
                 const list = this.recipChips[fieldId] || [];
                 chipsWrap.innerHTML = list.map((em, idx) => `
-                    <span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11.5px] font-medium text-slate-800 dark:text-slate-100 max-w-full select-none">
-                        <span class="break-all leading-tight">${esc(em)}</span>
+                    <span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 max-w-full select-none">
+                        <span class="whitespace-normal break-all leading-snug">${esc(em)}</span>
                         <button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="w-4 h-4 rounded-full hover:bg-rose-100 dark:hover:bg-rose-500/25 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}">
                             <i class="ph-bold ph-x text-[9px]"></i>
                         </button>
@@ -5336,9 +5385,9 @@
                     (m.labelIds || []).forEach(l => allLabels.add(l));
                     const hdr = (n) => (m.payload?.headers || []).find(h => h.name.toLowerCase() === n.toLowerCase())?.value || '';
                     const fromRaw = hdr('From');
-                    const match = fromRaw.match(/^(?:"?([^"]*)"?\s)?<?([^>]+@[^>]+)>?$/);
-                    const senderName = (match?.[1] || fromRaw.split('<')[0] || 'Unknown').replace(/"/g, '').trim();
-                    const senderEmail = (match?.[2] || fromRaw).trim();
+                    const parsedFrom = extractEmailsFromHeader(fromRaw)[0];
+                    const senderEmail = (parsedFrom?.email || fromRaw).trim();
+                    const senderName = (parsedFrom?.name || (senderEmail.includes('@') ? senderEmail.split('@')[0] : fromRaw) || 'Unknown').replace(/"/g, '').trim();
                     const mAtts = [];
                     const attNamesFromMime = [];
                     const docFlagObj = { hasBinaryDoc: false };
