@@ -739,8 +739,11 @@
                                 <button id="readerUnsnoozeBtn" onclick="app.unsnoozeActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold items-center gap-1">
                                     <i class="ph-bold ph-sun"></i><span>Unsnooze</span>
                                 </button>
-                                <button id="readerResumeDraftBtn" onclick="app.resumeDraftFromReader()" class="hidden px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold items-center gap-1">
-                                    <i class="ph-bold ph-pencil-simple"></i><span>Resume Draft</span>
+                                <button id="readerResumeDraftBtn" onclick="app.resumeDraftFromReader()" class="hidden px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold items-center gap-1.5 shadow-2xs" title="Edit this draft in Compose">
+                                    <i class="ph-bold ph-pencil-simple"></i><span>Edit Draft</span>
+                                </button>
+                                <button id="readerDiscardDraftBtn" onclick="app.discardActiveDraftFromReader()" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-semibold items-center gap-1 transition-colors" title="Discard draft permanently">
+                                    <i class="ph-bold ph-trash"></i><span>Discard Draft</span>
                                 </button>
                                 <button id="readerArchiveBtn" onclick="app.archiveActiveThread()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Archive (E)"><i class="ph ph-archive text-lg"></i></button>
                                 <button onclick="app.spamActiveThread()" class="p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:text-amber-600" title="Report Spam"><i class="ph ph-warning-octagon text-lg"></i></button>
@@ -915,7 +918,7 @@
     <div id="contactHoverCard" class="hidden fixed z-[95] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 text-xs select-text animate-slide-up"></div>
 
     <!-- RICH COMPOSE MODAL -->
-    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
+    <div id="composeModal" class="hidden fixed bottom-0 right-4 sm:right-6 z-[72] w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
         <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between cursor-pointer" onclick="app.minimizeComposeToDock()">
             <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -987,11 +990,11 @@
                         <i class="ph ph-paperclip text-lg"></i>
                         <input type="file" multiple onchange="app.attachFiles(event)" class="hidden">
                     </label>
-                    <button type="button" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200">
-                        Save Draft
+                    <button type="button" id="compSaveDraftBtn" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                        <i class="ph-bold ph-floppy-disk text-brand-600 dark:text-brand-400"></i><span id="compSaveDraftLabel">Save Draft</span>
                     </button>
                 </div>
-                <button onclick="app.closeCompose()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600" title="Discard"><i class="ph ph-trash text-lg"></i></button>
+                <button type="button" id="compDiscardBtn" onclick="app.discardComposeDraft()" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1 transition-colors" title="Discard Draft"><i class="ph ph-trash text-base"></i><span id="compDiscardLabel" class="hidden sm:inline">Discard</span></button>
             </div>
         </div>
     </div>
@@ -2436,6 +2439,7 @@
             contactSyncing: false,
             contactsSaveTimer: null,
             attachmentIdsByAcc: {},
+            draftIdMap: new Map(), // Maps `${email}::msg::${msgId}` and `${email}::thread::${threadId}` -> Gmail draftId
             knownIds: {},
             lastHistoryId: {},
             activeKey: null,
@@ -4920,8 +4924,11 @@
                         : `<p>${esc(m.snippet || '')}</p>`;
                     allAtts.push(...mAtts);
                     const dt = Number(m.internalDate || Date.now());
+                    const msgLabelIds = m.labelIds || [];
                     return {
                         id: m.id,
+                        isDraft: msgLabelIds.includes('DRAFT'),
+                        labelIds: msgLabelIds,
                         senderName,
                         senderEmail,
                         to: hdr('To'),
@@ -4930,6 +4937,7 @@
                         replyTo: hdr('Reply-To'),
                         subject: hdr('Subject'),
                         messageIdHeader: hdr('Message-ID'),
+                        inReplyToHeader: hdr('In-Reply-To'),
                         referencesHeader: hdr('References'),
                         internalDate: dt,
                         timestamp: new Date(dt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
@@ -4973,7 +4981,12 @@
                     timeShort: formatInboxDateTime(last.internalDate),
                     historyId: raw.historyId || cached?.historyId || '',
                     messages: (format === 'metadata' && cached?.fullLoaded && cached.messages?.length === parsedMsgs.length)
-                        ? cached.messages.map((cm, idx) => ({ ...cm, snippet: parsedMsgs[idx]?.snippet || cm.snippet }))
+                        ? cached.messages.map((cm, idx) => ({
+                            ...cm,
+                            isDraft: parsedMsgs[idx]?.isDraft ?? cm.isDraft ?? false,
+                            labelIds: parsedMsgs[idx]?.labelIds || cm.labelIds || [],
+                            snippet: parsedMsgs[idx]?.snippet || cm.snippet
+                        }))
                         : parsedMsgs,
                     attachments: allAtts.length ? allAtts : (cached?.attachments || []),
                     fullLoaded: format === 'full' || Boolean(cached?.fullLoaded && cached.messages?.length === parsedMsgs.length),
@@ -4998,7 +5011,7 @@
                 }
                 if (!toFetch.length) return results;
 
-                const metaQuery = 'format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References';
+                const metaQuery = 'format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References';
 
                 // Split into chunks of up to 80 per HTTP multipart/mixed batch request (fetches 80 threads in 1 round-trip!)
                 const chunks = [];
@@ -5076,7 +5089,7 @@
                 if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
 
                 const qParams = format === 'metadata'
-                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=References'
+                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References'
                     : '?format=full';
                 const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
                 const msgs = raw.messages || [];
@@ -5748,6 +5761,9 @@
 
                 const targetAccs = this.getTargetAccounts();
                 const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                if (this.currentFolder === 'drafts') {
+                    targetAccs.forEach(acc => this.syncAccountDraftIds(acc.email).catch(() => {}));
+                }
 
                 // Non-blocking historyId & accurate unread count sync for all connected accounts
                 this.accounts.forEach(acc => {
@@ -6855,15 +6871,36 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">${esc(t.category.toLowerCase())}</span>`
                         : '';
 
-                    const senderRawLabel = last.senderName || last.senderEmail || 'Unknown';
+                    const rowHasDraft = Boolean(t.isDraft || this.currentFolder === 'drafts' || (t.labelIds || []).includes('DRAFT') || t.messages?.some(m => m.isDraft));
+                    const draftMsgForRow = rowHasDraft ? ([...(t.messages || [])].reverse().find(m => m.isDraft) || last) : null;
+                    const draftRecipLabel = draftMsgForRow
+                        ? (draftMsgForRow.to ? `To: ${draftMsgForRow.to.replace(/"/g, '').split(',')[0].trim()}` : '(No recipient yet)')
+                        : '';
+
+                    const senderRawLabel = (this.currentFolder === 'drafts' && draftRecipLabel)
+                        ? draftRecipLabel
+                        : (last.senderName || last.senderEmail || 'Unknown');
                     const senderDisplayHtml = isSearching ? highlightTextWithTerms(senderRawLabel, hlTerms, effExactHl) : esc(senderRawLabel);
                     const subjectRaw = t.subject || '(No Subject)';
                     const subjectDisplayHtml = isSearching ? highlightTextWithTerms(subjectRaw, hlTerms, effExactHl) : esc(subjectRaw);
                     const snippetRaw = (isSearching && t._searchSnippet) ? t._searchSnippet : (t.snippet || '');
                     const snippetDisplayHtml = isSearching ? highlightTextWithTerms(snippetRaw, hlTerms, effExactHl) : esc(snippetRaw);
 
+                    const draftInlineBtns = rowHasDraft ? `
+                        <div class="inline-flex items-center gap-1 ml-auto z-10" onclick="event.stopPropagation()">
+                            <button type="button" onclick="app.editDraftThread('${esc(t.compositeKey)}')" class="px-2.5 py-0.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors" title="Open &amp; edit this draft">
+                                <i class="ph-bold ph-pencil-simple text-[11px]"></i><span>Edit Draft</span>
+                            </button>
+                            ${this.currentFolder === 'drafts' ? `
+                                <button type="button" onclick="app.discardDraftThread('${esc(t.compositeKey)}')" class="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="Discard draft">
+                                    <i class="ph-bold ph-trash text-[11px]"></i><span class="hidden sm:inline">Discard</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                    ` : '';
+
                     return `
-                        <div onclick="app.openThread('${esc(t.compositeKey)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                        <div onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
                                 <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()">
                                     <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
@@ -6878,6 +6915,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
+                                            ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
                                             <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
@@ -6886,18 +6924,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     </div>
                                     <div title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
                                     <div class="text-[11.5px] text-slate-500 dark:text-slate-400 ${isSearching ? 'line-clamp-2 break-words' : 'truncate'} mt-0.5">${snippetDisplayHtml}</div>
-                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                         ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
                                         ${locChip}
                                         ${folderChips}
                                         ${attMatchChip}
                                         ${catChip}
                                         ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
-                                        ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ml-auto" title="Has attachment"></i>` : ''}
+                                        ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ${rowHasDraft ? '' : 'ml-auto'}" title="Has attachment"></i>` : ''}
+                                        ${draftInlineBtns}
                                     </div>
                                 </div>
                             </div>
-                            <div class="quick-actions absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5" onclick="event.stopPropagation()">
+                            <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
                                 ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
                                 <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
@@ -7037,17 +7076,23 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const modal = document.getElementById('composeModal');
                 this.composeMaximized = !this.composeMaximized;
                 if (this.composeMaximized) {
-                    modal.className = 'fixed inset-4 sm:inset-8 z-50 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
+                    modal.className = 'fixed inset-4 sm:inset-8 z-[72] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
                     document.getElementById('composeBodyWrap').className = 'flex-1 flex flex-col overflow-hidden';
                 } else {
-                    modal.className = 'fixed bottom-0 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
+                    modal.className = 'fixed bottom-0 right-4 sm:right-6 z-[72] w-[calc(100vw-2rem)] sm:w-[560px] bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200';
                     document.getElementById('composeBodyWrap').className = 'flex flex-col max-h-[82vh]';
                 }
             },
 
             updateComposeTitle() {
                 const sub = document.getElementById('compSubject')?.value?.trim();
-                document.getElementById('composeHeaderTitle').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-400"></i> ${esc(sub || 'New Message')}`;
+                const isEditingExistingDraft = Boolean(this.composeReplyMeta?.draftId || this.composeReplyMeta?.draftMessageId);
+                const prefix = isEditingExistingDraft ? 'Editing Draft' : 'New Message';
+                document.getElementById('composeHeaderTitle').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-400"></i> ${esc(sub ? (isEditingExistingDraft ? `Draft: ${sub}` : sub) : prefix)}`;
+                const saveLbl = document.getElementById('compSaveDraftLabel');
+                if (saveLbl) saveLbl.textContent = isEditingExistingDraft ? 'Update Draft' : 'Save Draft';
+                const discLbl = document.getElementById('compDiscardLabel');
+                if (discLbl) discLbl.textContent = isEditingExistingDraft ? 'Discard Draft' : 'Discard';
             },
 
             renderMinimizedDock() {
@@ -7310,7 +7355,9 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam;
                 const isSnoozed = this.currentFolder === 'snoozed' || Boolean(t.snoozedUntil);
-                const isDraftView = this.currentFolder === 'drafts' || Boolean(t.isDraft);
+                const hasAnyDraftMsg = Boolean(t.messages?.some(m => m.isDraft));
+                const isDraftView = this.currentFolder === 'drafts' || Boolean(t.isDraft) || (t.labelIds || []).includes('DRAFT') || hasAnyDraftMsg;
+                const allMsgsAreDrafts = (this.currentFolder === 'drafts' && (t.messages?.length || 0) <= 1) || Boolean(t.messages?.length && t.messages.every(m => m.isDraft));
 
                 const restoreBtn = document.getElementById('readerRestoreBtn');
                 restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
@@ -7323,6 +7370,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const resumeDraftBtn = document.getElementById('readerResumeDraftBtn');
                 resumeDraftBtn.classList.toggle('hidden', !isDraftView);
                 resumeDraftBtn.classList.toggle('inline-flex', isDraftView);
+
+                const discardDraftBtn = document.getElementById('readerDiscardDraftBtn');
+                if (discardDraftBtn) {
+                    discardDraftBtn.classList.toggle('hidden', !isDraftView);
+                    discardDraftBtn.classList.toggle('inline-flex', isDraftView);
+                }
 
                 document.getElementById('readerArchiveBtn').classList.toggle('hidden', inTrashOrSpam);
                 document.getElementById('readerDeleteBtn').title = (this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash';
@@ -7374,7 +7427,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!this.collapsedMsgIds[t.compositeKey]) {
                     const defCollapsed = new Set();
                     t.messages.slice(0, -1).forEach(m => {
-                        if (!matchedMsgSet.has(m.id)) defCollapsed.add(m.id);
+                        if (!matchedMsgSet.has(m.id) && !m.isDraft) defCollapsed.add(m.id);
                     });
                     this.collapsedMsgIds[t.compositeKey] = defCollapsed;
                 } else if (matchedMsgSet.size > 0) {
@@ -7415,8 +7468,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                     </div>
                 `;
 
-                document.getElementById('threadMsgsEl').innerHTML = t.messages.filter(m => !hiddenSet.has(m.id)).map((m) => {
+                const visibleMsgs = t.messages.filter(m => !hiddenSet.has(m.id));
+                document.getElementById('threadMsgsEl').innerHTML = visibleMsgs.map((m, mVisIdx) => {
                     const isCollapsed = collapsedSet.has(m.id);
+                    const isDraftMsg = Boolean(m.isDraft || (isDraftView && !hasAnyDraftMsg && mVisIdx === visibleMsgs.length - 1));
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (m.senderEmail || '').toLowerCase());
                     const savedContact = this.isContactSaved(m.senderEmail);
                     const toRowHtml = this.renderRecipientRowHtml('to', m.to || t.accountEmail);
@@ -7470,8 +7525,26 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </div>
                     ` : '';
 
+                    const draftBannerHtml = isDraftMsg ? `
+                        <div class="mb-3.5 p-3 rounded-xl bg-amber-50/90 dark:bg-emerald-500/15 border border-amber-200 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2 font-semibold text-amber-800 dark:text-emerald-300">
+                                <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold uppercase tracking-wider">Draft</span>
+                                <span>Unsent draft message — click Edit Draft to continue writing or send.</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="app.editDraftThread('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                                    <i class="ph-bold ph-pencil-simple"></i><span>Edit Draft</span>
+                                </button>
+                                <button type="button" onclick="app.discardDraftThread('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-slate-800 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200 dark:border-rose-500/30 font-semibold inline-flex items-center gap-1 transition-colors">
+                                    <i class="ph-bold ph-trash"></i><span>Discard</span>
+                                </button>
+                            </div>
+                        </div>
+                    ` : '';
+
                     return `
-                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs min-w-0">
+                        <article class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs min-w-0">
+                            ${draftBannerHtml}
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
                                     <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="shrink-0 mt-0.5">
@@ -7479,6 +7552,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     </span>
                                     <div class="min-w-0 flex-1 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
+                                            ${isDraftMsg ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">Draft</span>' : ''}
                                             <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1.5 hover:underline">
                                                 <span class="text-sm font-bold text-slate-900 dark:text-white break-words">${esc(m.senderName)}</span>
                                                 <span class="text-xs text-slate-400 dark:text-slate-400 break-all">&lt;${esc(m.senderEmail)}&gt;</span>
@@ -7491,7 +7565,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                             <span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject || t.subject || '(No Subject)')}
                                         </div>
                                         <div class="space-y-1 pt-0.5">
-                                            ${toRowHtml}
+                                            ${m.to ? toRowHtml : (isDraftMsg ? '<div class="text-[11px] italic text-slate-400">To: (No recipient added yet)</div>' : toRowHtml)}
                                             ${ccRowHtml}
                                             ${bccRowHtml}
                                         </div>
@@ -7499,6 +7573,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
+                                    ${isDraftMsg ? `
+                                        <button type="button" onclick="app.editDraftThread('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 mr-1" title="Edit Draft">
+                                            <i class="ph-bold ph-pencil-simple text-xs"></i><span class="hidden sm:inline">Edit</span>
+                                        </button>
+                                    ` : ''}
                                     <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
                                     <button type="button" onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">
                                         <i class="ph-bold ${isCollapsed ? 'ph-plus' : 'ph-minus'} text-xs"></i>
@@ -7517,14 +7596,22 @@ ${(first.snippet || '').slice(0, 110)}`;
                     `;
                 }).join('');
 
-                const smartChips = [
-                    'Received, thank you! Will review shortly.',
-                    'Approved from my side — please proceed.',
-                    'Let us schedule a quick sync tomorrow to align.'
-                ];
-                document.getElementById('smartRepliesEl').innerHTML = smartChips.map(txt => `
-                    <button onclick="app.useSmartReply('${esc(txt)}')" class="px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-xs text-brand-600 dark:text-brand-400 font-medium shadow-2xs">${esc(txt)}</button>
-                `).join('');
+                const smartRepliesEl = document.getElementById('smartRepliesEl');
+                const inlineReplyBox = document.getElementById('inlineReplyBox');
+                if (allMsgsAreDrafts) {
+                    smartRepliesEl.innerHTML = '';
+                    inlineReplyBox?.classList.add('hidden');
+                } else {
+                    inlineReplyBox?.classList.remove('hidden');
+                    const smartChips = [
+                        'Received, thank you! Will review shortly.',
+                        'Approved from my side — please proceed.',
+                        'Let us schedule a quick sync tomorrow to align.'
+                    ];
+                    smartRepliesEl.innerHTML = smartChips.map(txt => `
+                        <button onclick="app.useSmartReply('${esc(txt)}')" class="px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-xs text-brand-600 dark:text-brand-400 font-medium shadow-2xs">${esc(txt)}</button>
+                    `).join('');
+                }
             },
 
             useSmartReply(txt) {
@@ -8913,16 +9000,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                 document.getElementById('compTo').value = prefill.to || '';
                 document.getElementById('compCc').value = prefill.cc || '';
                 document.getElementById('compBcc').value = prefill.bcc || '';
+                document.getElementById('compCcWrap')?.classList.toggle('hidden', !(prefill.cc || prefill.bcc));
                 document.getElementById('compSubject').value = prefill.subject || '';
-                this.updateComposeTitle();
                 this.composeAtts = prefill.attachments ? [...prefill.attachments] : [];
-                this.composeReplyMeta = { threadId: prefill.threadId || null };
+                this.composeReplyMeta = {
+                    threadId: prefill.threadId || null,
+                    draftId: prefill.draftId || null,
+                    draftMessageId: prefill.draftMessageId || null,
+                    compositeKey: prefill.compositeKey || null,
+                    inReplyTo: prefill.inReplyTo || '',
+                    references: prefill.references || ''
+                };
+                this.updateComposeTitle();
 
                 const ed = document.getElementById('composeEditor');
                 ed.innerHTML = prefill.bodyHtml ?? `<p><br></p>${this.getSignatureBlockHtml(fromSel.value, 'new')}`;
                 this.renderCompAtts();
                 this.renderMinimizedDock();
-                setTimeout(() => document.getElementById('compTo').focus(), 40);
+                setTimeout(() => {
+                    const targetFocus = prefill.focusBody ? ed : document.getElementById('compTo');
+                    targetFocus?.focus();
+                }, 40);
             },
 
             refreshComposeSignature() {
@@ -8988,45 +9086,267 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderMinimizedDock();
             },
 
+            async syncAccountDraftIds(email) {
+                try {
+                    const res = await this.gmailReq(email, '/drafts?maxResults=500&includeSpamTrash=false');
+                    (res.drafts || []).forEach(d => {
+                        if (!d?.id) return;
+                        if (d.message?.id) this.draftIdMap.set(`${email}::msg::${d.message.id}`, d.id);
+                        if (d.message?.threadId) this.draftIdMap.set(`${email}::thread::${d.message.threadId}`, d.id);
+                    });
+                } catch (_) {}
+            },
+
+            async resolveGmailDraftId(email, messageId = null, threadId = null) {
+                if (messageId && this.draftIdMap.has(`${email}::msg::${messageId}`)) {
+                    return this.draftIdMap.get(`${email}::msg::${messageId}`);
+                }
+                if (threadId && this.draftIdMap.has(`${email}::thread::${threadId}`)) {
+                    return this.draftIdMap.get(`${email}::thread::${threadId}`);
+                }
+                await this.syncAccountDraftIds(email);
+                if (messageId && this.draftIdMap.has(`${email}::msg::${messageId}`)) {
+                    return this.draftIdMap.get(`${email}::msg::${messageId}`);
+                }
+                if (threadId && this.draftIdMap.has(`${email}::thread::${threadId}`)) {
+                    return this.draftIdMap.get(`${email}::thread::${threadId}`);
+                }
+                return null;
+            },
+
+            unwrapDraftBodyForEditor(rawBodyHtml) {
+                if (!rawBodyHtml) return '<p><br></p>';
+                try {
+                    const doc = new DOMParser().parseFromString(rawBodyHtml, 'text/html');
+                    const innerWrap = doc.querySelector('.gmail-html-body');
+                    const targetEl = innerWrap || doc.body;
+                    if (targetEl.children.length === 1 && targetEl.firstElementChild.classList.contains('whitespace-pre-wrap')) {
+                        const txt = targetEl.firstElementChild.textContent || '';
+                        return txt.split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('') || '<p><br></p>';
+                    }
+                    const htmlStr = targetEl.innerHTML.trim();
+                    if (!htmlStr || htmlStr === '<p class="italic text-slate-400">(No content)</p>') return '<p><br></p>';
+                    return htmlStr;
+                } catch (_) {
+                    return rawBodyHtml;
+                }
+            },
+
+            invalidateDraftCaches(email) {
+                ['ALL', email].forEach(sc => {
+                    this.completedViews.delete(this.getViewCacheKey(sc, 'drafts', 'ALL', ''));
+                    this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
+                });
+            },
+
             async saveComposeAsDraft() {
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
                 if (!acc) return;
+                const subjVal = document.getElementById('compSubject').value.trim();
                 const raw = buildMimeRaw({
                     fromEmail: acc.email,
                     fromName: acc.displayName,
                     to: document.getElementById('compTo').value.replace(/,\s*$/, '').trim(),
                     cc: document.getElementById('compCc').value.replace(/,\s*$/, '').trim(),
                     bcc: document.getElementById('compBcc').value.replace(/,\s*$/, '').trim(),
-                    subject: document.getElementById('compSubject').value.trim() || '(Draft)',
+                    subject: subjVal,
                     htmlBody: document.getElementById('composeEditor').innerHTML.trim(),
+                    inReplyTo: this.composeReplyMeta?.inReplyTo || '',
+                    references: this.composeReplyMeta?.references || '',
                     attachments: [...this.composeAtts]
                 });
                 try {
-                    await this.gmailReq(acc.email, '/drafts', {
-                        method: 'POST',
-                        body: JSON.stringify({ message: { raw, ...(this.composeReplyMeta?.threadId ? { threadId: this.composeReplyMeta.threadId } : {}) } })
-                    });
-                    this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'drafts', 'ALL', ''));
+                    let draftId = this.composeReplyMeta?.draftId || null;
+                    if (!draftId && (this.composeReplyMeta?.draftMessageId || this.composeReplyMeta?.threadId)) {
+                        draftId = await this.resolveGmailDraftId(acc.email, this.composeReplyMeta?.draftMessageId, this.composeReplyMeta?.threadId);
+                    }
+
+                    const msgObj = {
+                        raw,
+                        ...(this.composeReplyMeta?.threadId ? { threadId: this.composeReplyMeta.threadId } : {})
+                    };
+
+                    let savedResp = null;
+                    if (draftId) {
+                        savedResp = await this.gmailReq(acc.email, `/drafts/${encodeURIComponent(draftId)}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ id: draftId, message: msgObj })
+                        }).catch(async () => {
+                            return await this.gmailReq(acc.email, '/drafts', {
+                                method: 'POST',
+                                body: JSON.stringify({ message: msgObj })
+                            });
+                        });
+                    } else {
+                        savedResp = await this.gmailReq(acc.email, '/drafts', {
+                            method: 'POST',
+                            body: JSON.stringify({ message: msgObj })
+                        });
+                    }
+
+                    if (savedResp?.id) {
+                        if (savedResp.message?.id) this.draftIdMap.set(`${acc.email}::msg::${savedResp.message.id}`, savedResp.id);
+                        if (savedResp.message?.threadId) this.draftIdMap.set(`${acc.email}::thread::${savedResp.message.threadId}`, savedResp.id);
+                    }
+
+                    const updatedThreadId = savedResp?.message?.threadId || this.composeReplyMeta?.threadId;
+                    if (updatedThreadId) {
+                        this.threadCache.delete(`${acc.email}::${updatedThreadId}`);
+                    }
+                    this.invalidateDraftCaches(acc.email);
                     this.closeCompose();
-                    this.toast('Saved to Gmail Drafts');
-                    if (this.currentFolder === 'drafts') await this.loadCurrentMailbox(true);
+                    this.toast(draftId ? 'Draft updated in Gmail' : 'Saved to Gmail Drafts');
+                    if (this.currentFolder === 'drafts' || (updatedThreadId && this.activeKey === `${acc.email}::${updatedThreadId}`)) {
+                        await this.loadCurrentMailbox(true);
+                        if (updatedThreadId && this.activeKey === `${acc.email}::${updatedThreadId}`) {
+                            await this.openThread(`${acc.email}::${updatedThreadId}`);
+                        }
+                    }
                 } catch (err) { this.toast(`Save draft failed: ${err.message}`); }
             },
 
-            async resumeDraftFromReader() {
-                let t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+            async editDraftThread(compositeKey, specificMsgId = null) {
+                let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
-                if (!t.fullLoaded) t = await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => t);
-                const last = t.messages[t.messages.length - 1] || {};
+
+                if (!t.fullLoaded || t.schemaV !== 2) {
+                    this.toast('Loading draft into editor…');
+                }
+                const freshT = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => t);
+                if (freshT) t = freshT;
+
+                const draftMsg = (specificMsgId && t.messages.find(m => m.id === specificMsgId))
+                    || [...(t.messages || [])].reverse().find(m => m.isDraft)
+                    || t.messages[t.messages.length - 1]
+                    || {};
+
+                const draftId = await this.resolveGmailDraftId(t.accountEmail, draftMsg.id, t.id);
+
+                // Hydrate any non-inline file attachments on the draft so they remain attached when editing/sending
+                const hydratedAtts = [];
+                const rawAtts = (draftMsg.attachments || []).filter(a => !a.usedInline);
+                for (const a of rawAtts) {
+                    try {
+                        const fullA = await this.hydrateAttachmentBase64(t.accountEmail, a);
+                        if (fullA?.base64Data) {
+                            hydratedAtts.push({
+                                name: fullA.name,
+                                size: fullA.size,
+                                mimeType: fullA.mimeType,
+                                base64Data: fullA.base64Data
+                            });
+                        }
+                    } catch (_) {}
+                }
+
+                const rawSub = (draftMsg.subject || t.subject || '').trim();
+                const cleanSub = (rawSub === '(No Subject)' || rawSub === '(Draft)') ? '' : rawSub;
+                const cleanBodyHtml = this.unwrapDraftBodyForEditor(draftMsg.bodyHtml);
+
                 this.openCompose({
                     fromEmail: t.accountEmail,
-                    to: last.to || '',
-                    cc: last.cc || '',
-                    subject: t.subject === '(No Subject)' ? '' : t.subject,
-                    bodyHtml: last.bodyHtml,
-                    threadId: t.id
+                    to: draftMsg.to || '',
+                    cc: draftMsg.cc || '',
+                    bcc: draftMsg.bcc || '',
+                    subject: cleanSub,
+                    bodyHtml: cleanBodyHtml,
+                    attachments: hydratedAtts,
+                    threadId: t.id,
+                    draftId,
+                    draftMessageId: draftMsg.id || null,
+                    compositeKey: t.compositeKey,
+                    inReplyTo: draftMsg.inReplyToHeader || '',
+                    references: draftMsg.referencesHeader || '',
+                    focusBody: Boolean(draftMsg.to)
                 });
+            },
+
+            async resumeDraftFromReader() {
+                if (!this.activeKey) return;
+                await this.editDraftThread(this.activeKey);
+            },
+
+            async discardDraftThread(compositeKey, specificMsgId = null) {
+                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                if (!t) return;
+                const draftMsg = (specificMsgId && t.messages?.find(m => m.id === specificMsgId))
+                    || [...(t.messages || [])].reverse().find(m => m.isDraft)
+                    || t.messages?.[t.messages.length - 1];
+
+                this.confirm('Discard Draft?', `Permanently discard draft "${t.subject || '(No Subject)'}"?`, async () => {
+                    try {
+                        const draftId = await this.resolveGmailDraftId(t.accountEmail, draftMsg?.id, t.id);
+                        if (draftId) {
+                            await this.gmailReq(t.accountEmail, `/drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' });
+                            if (draftMsg?.id) this.draftIdMap.delete(`${t.accountEmail}::msg::${draftMsg.id}`);
+                            this.draftIdMap.delete(`${t.accountEmail}::thread::${t.id}`);
+                        } else if (draftMsg?.id && (t.messages?.length || 0) > 1) {
+                            await this.gmailReq(t.accountEmail, `/messages/${encodeURIComponent(draftMsg.id)}`, { method: 'DELETE' });
+                        } else {
+                            await this.gmailReq(t.accountEmail, `/threads/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
+                        }
+
+                        if (this.composeReplyMeta?.compositeKey === compositeKey) {
+                            this.closeCompose();
+                        }
+
+                        this.invalidateDraftCaches(t.accountEmail);
+                        if ((t.messages?.length || 0) <= 1 || this.currentFolder === 'drafts') {
+                            this.purgeThreadLocally(compositeKey);
+                            this.schedulePersistFastCache();
+                            this.renderAll();
+                        } else {
+                            const refreshed = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => null);
+                            if (refreshed) {
+                                const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
+                                if (idx >= 0) this.threads[idx] = refreshed;
+                            }
+                            this.renderAll();
+                        }
+                        this.toast('Draft discarded');
+                    } catch (err) {
+                        this.toast(`Discard draft failed: ${err.message}`);
+                    }
+                });
+            },
+
+            discardActiveDraftFromReader() {
+                if (this.activeKey) this.discardDraftThread(this.activeKey);
+            },
+
+            async discardComposeDraft() {
+                const draftId = this.composeReplyMeta?.draftId;
+                const draftMsgId = this.composeReplyMeta?.draftMessageId;
+                const ck = this.composeReplyMeta?.compositeKey;
+                const fromEmail = document.getElementById('compFrom')?.value || this.accounts[0]?.email;
+
+                if (draftId || draftMsgId) {
+                    this.confirm('Discard Draft?', 'Permanently delete this saved draft from Gmail?', async () => {
+                        try {
+                            const resolvedId = draftId || await this.resolveGmailDraftId(fromEmail, draftMsgId, this.composeReplyMeta?.threadId);
+                            if (resolvedId) {
+                                await this.gmailReq(fromEmail, `/drafts/${encodeURIComponent(resolvedId)}`, { method: 'DELETE' });
+                            } else if (draftMsgId) {
+                                await this.gmailReq(fromEmail, `/messages/${encodeURIComponent(draftMsgId)}`, { method: 'DELETE' });
+                            }
+                            this.invalidateDraftCaches(fromEmail);
+                            if (ck && (this.currentFolder === 'drafts' || (this.threadCache.get(ck)?.messages?.length || 0) <= 1)) {
+                                this.purgeThreadLocally(ck);
+                            } else if (ck && this.composeReplyMeta?.threadId) {
+                                this.threadCache.delete(ck);
+                            }
+                            this.closeCompose();
+                            this.renderAll();
+                            this.toast('Draft discarded');
+                        } catch (err) {
+                            this.toast(`Discard failed: ${err.message}`);
+                        }
+                    });
+                    return;
+                }
+                this.closeCompose();
+                this.toast('Draft discarded');
             },
 
             buildComposePayload() {
@@ -9043,7 +9363,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                     subject: document.getElementById('compSubject').value.trim() || '(No Subject)',
                     htmlBody: document.getElementById('composeEditor').innerHTML.trim(),
                     attachments: [...this.composeAtts],
-                    threadId: this.composeReplyMeta?.threadId || null
+                    threadId: this.composeReplyMeta?.threadId || null,
+                    draftId: this.composeReplyMeta?.draftId || null,
+                    draftMessageId: this.composeReplyMeta?.draftMessageId || null,
+                    compositeKey: this.composeReplyMeta?.compositeKey || null,
+                    inReplyTo: this.composeReplyMeta?.inReplyTo || '',
+                    references: this.composeReplyMeta?.references || ''
                 };
             },
 
@@ -9062,7 +9387,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                         fromEmail: payload.fromEmail,
                         to: payload.to, cc: payload.cc, bcc: payload.bcc,
                         subject: payload.subject, bodyHtml: payload.htmlBody,
-                        attachments: payload.attachments, threadId: payload.threadId
+                        attachments: payload.attachments, threadId: payload.threadId,
+                        draftId: payload.draftId, draftMessageId: payload.draftMessageId,
+                        compositeKey: payload.compositeKey, inReplyTo: payload.inReplyTo, references: payload.references
                     });
                 });
 
@@ -9075,12 +9402,43 @@ ${(first.snippet || '').slice(0, 110)}`;
             async dispatchRawEmail(payload) {
                 try {
                     const raw = buildMimeRaw(payload);
-                    const body = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
-                    await this.gmailReq(payload.fromEmail, '/messages/send', {
-                        method: 'POST', body: JSON.stringify(body)
-                    });
+                    const msgBody = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
+
+                    let resolvedDraftId = payload.draftId || null;
+                    if (!resolvedDraftId && payload.draftMessageId) {
+                        resolvedDraftId = await this.resolveGmailDraftId(payload.fromEmail, payload.draftMessageId, payload.threadId);
+                    }
+
+                    if (resolvedDraftId) {
+                        // Send draft via /drafts/send so Gmail atomically removes it from Drafts & places it in Sent
+                        let sentViaDraftApi = false;
+                        try {
+                            await this.gmailReq(payload.fromEmail, '/drafts/send', {
+                                method: 'POST',
+                                body: JSON.stringify({ id: resolvedDraftId, message: msgBody })
+                            });
+                            sentViaDraftApi = true;
+                        } catch (_) {
+                            await this.gmailReq(payload.fromEmail, '/messages/send', {
+                                method: 'POST', body: JSON.stringify(msgBody)
+                            });
+                            await this.gmailReq(payload.fromEmail, `/drafts/${encodeURIComponent(resolvedDraftId)}`, { method: 'DELETE' }).catch(() => {});
+                        }
+                        this.invalidateDraftCaches(payload.fromEmail);
+                        if (payload.compositeKey && this.currentFolder === 'drafts') {
+                            this.purgeThreadLocally(payload.compositeKey);
+                            this.renderAll();
+                        }
+                    } else {
+                        await this.gmailReq(payload.fromEmail, '/messages/send', {
+                            method: 'POST', body: JSON.stringify(msgBody)
+                        });
+                    }
+
                     this.toast(`Sent from ${payload.fromEmail}`);
-                    this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'sent', 'ALL', ''));
+                    ['ALL', payload.fromEmail].forEach(sc => {
+                        this.completedViews.delete(this.getViewCacheKey(sc, 'sent', 'ALL', ''));
+                    });
                     if (payload.threadId) {
                         const ck = `${payload.fromEmail}::${payload.threadId}`;
                         const refreshed = await this.fetchThreadSummary(payload.fromEmail, payload.threadId, 'full', true).catch(() => null);
