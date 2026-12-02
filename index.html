@@ -457,8 +457,8 @@
                                 <select id="asScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
                             <div>
-                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Accounts to Search</label>
-                                <select id="asAccountScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mail ID to Search</label>
+                                <select id="asAccountScope" onchange="app.renderScopeDropdownInSearch(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-4 pt-1">
@@ -2420,7 +2420,6 @@
             searchExactMatch: true,
             searchSortBy: 'relevance',    // 'relevance' | 'date'
             searchScopeMode: 'anywhere',  // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
-            searchAllAccounts: true,
             searchFallbackUsed: false,
             threads: [],
             threadCache: new Map(),
@@ -3156,8 +3155,8 @@
                         kind: 'search_exact',
                         query: fullInputVal
                     });
-                    // Match Custom Folders by name
-                    (this.meta.customFolders || []).forEach(cf => {
+                    // Match Custom Folders belonging to the active Mail ID
+                    this.getScopedCustomFolders().forEach(cf => {
                         if (cf.name.toLowerCase().includes(q)) {
                             items.push({
                                 kind: 'search_folder',
@@ -3231,8 +3230,8 @@
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <span class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0"><i class="ph-bold ph-magnifying-glass text-sm"></i></span>
                                     <div class="min-w-0">
-                                        <div class="font-bold text-slate-900 dark:text-white truncate">Search entire mail for &ldquo;${esc(it.query)}&rdquo;</div>
-                                        <div class="text-[10.5px] text-slate-400 truncate">Exact word &amp; relevance ranked across Inbox, Sent, Archive, Folders, Attachments &amp; Trash</div>
+                                        <div class="font-bold text-slate-900 dark:text-white truncate">Search ${this.accountScope === 'ALL' ? 'Unified Mail' : esc(this.accountScope)} for &ldquo;${esc(it.query)}&rdquo;</div>
+                                        <div class="text-[10.5px] text-slate-400 truncate">Exact word &amp; relevance ranked across ${this.accountScope === 'ALL' ? 'all connected accounts' : 'this mail ID only'} (Inbox, Sent, Archive, Folders &amp; Trash)</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -4795,9 +4794,8 @@
 
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
                 if (q) {
-                    const effAccScope = (this.searchAllAccounts && this.accounts.length > 1) ? 'ALL' : scope;
                     const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
-                    return `SEARCH::${effAccScope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${q}`;
+                    return `SEARCH::${scope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${q}`;
                 }
                 const effCat = folder === 'inbox' ? cat : 'ALL';
                 return `${scope}::${folder}::${effCat}::`;
@@ -5150,7 +5148,6 @@
             },
 
             getSearchTargetAccounts() {
-                if (this.searchAllAccounts && this.accounts.length > 1) return this.accounts;
                 return this.getTargetAccounts();
             },
 
@@ -5661,7 +5658,9 @@
 
                 if (this.currentFolder === 'snoozed' && !this.searchQuery) {
                     this.stopPagination();
-                    this.threads = Object.values(this.meta.snoozed || {});
+                    this.threads = Object.values(this.meta.snoozed || {}).filter(t =>
+                        this.accountScope === 'ALL' || t.accountEmail === this.accountScope
+                    );
                     this.renderAll();
                     return;
                 }
@@ -6393,6 +6392,12 @@ ${(first.snippet || '').slice(0, 110)}`;
             renderAccountControls() {
                 const chip = document.getElementById('activeScopeChip');
                 if (chip) chip.textContent = this.accountScope === 'ALL' ? `All Accounts (${this.accounts.length})` : this.accountScope;
+                const sInp = document.getElementById('searchInput');
+                if (sInp) {
+                    sInp.placeholder = this.accountScope === 'ALL'
+                        ? 'Search across all connected accounts (Unified)... Press /'
+                        : `Search mail in ${this.accountScope} (exact word, phrase, sender, file)... Press /`;
+                }
 
                 const headerStackHtml = this.accounts.slice(0, 4).map((a, i) =>
                     renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-5 h-5 text-[10px]', 'rounded-full ring-1 ring-white dark:ring-slate-900')
@@ -6619,11 +6624,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     <button type="button" onclick="app.setSearchPlace('nospamtrash')" class="${btnCls(this.searchScopeMode === 'nospamtrash')}">No Spam/Trash</button>
                                     <button type="button" onclick="app.setSearchPlace('folder')" class="${btnCls(this.searchScopeMode === 'folder')}">This Folder</button>
                                 </div>
-                                ${multiAcc ? `
-                                    <button type="button" onclick="app.toggleSearchAllAccounts()" class="px-2 py-0.5 rounded-lg border ${this.searchAllAccounts ? 'bg-emerald-600 text-white border-emerald-600 font-semibold' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'}" title="Search across all connected Gmail accounts">
-                                        ${this.searchAllAccounts ? `All ${this.accounts.length} Accounts` : '1 Account'}
-                                    </button>
-                                ` : ''}
+                                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold truncate max-w-[190px]" title="Results scoped to ${esc(this.accountScope === 'ALL' ? 'Unified Inbox (All Accounts)' : this.accountScope)}">
+                                    ${this.accountScope === 'ALL' ? `Unified (${this.accounts.length})` : esc(this.accountScope)}
+                                </span>
                                 <button type="button" onclick="app.clearSearch()" class="ml-auto text-[11px] text-rose-500 hover:underline font-semibold flex items-center gap-0.5">
                                     <i class="ph-bold ph-x text-[10px]"></i> Clear
                                 </button>
@@ -6651,7 +6654,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }).join('');
             },
 
-            renderScopeDropdownInSearch() {
+            renderScopeDropdownInSearch(overrideAccScope = null) {
+                const effAcc = overrideAccScope || this.accountScope || this.accounts[0]?.email || 'ALL';
+                const accSel = document.getElementById('asAccountScope');
+                if (accSel) {
+                    accSel.innerHTML = [
+                        ...this.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.displayName)} (${esc(a.email)})</option>`),
+                        ...(this.accounts.length > 1 ? [`<option value="ALL">Unified Inbox — All Connected Accounts (${this.accounts.length})</option>`] : [])
+                    ].join('');
+                    if ([...accSel.options].some(o => o.value === effAcc)) {
+                        accSel.value = effAcc;
+                    }
+                }
+
                 const sel = document.getElementById('asScope');
                 if (sel) {
                     const prevVal = sel.value;
@@ -6665,7 +6680,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         `<option value="is:important">Important</option>`,
                         `<option value="in:spam">Spam</option>`,
                         `<option value="in:trash">Trash</option>`,
-                        ...(this.meta.customFolders || []).map(cf => {
+                        ...this.getScopedCustomFolders(effAcc).map(cf => {
                             const lblVal = cf.name.includes(' ') ? `label:"${esc(cf.name)}"` : `label:${esc(cf.name)}`;
                             return `<option value="${lblVal}">Custom Folder: ${esc(cf.name)}</option>`;
                         })
@@ -6674,24 +6689,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                         sel.value = prevVal;
                     }
                 }
-
-                const accSel = document.getElementById('asAccountScope');
-                if (accSel) {
-                    const prevAcc = accSel.value;
-                    accSel.innerHTML = [
-                        `<option value="ALL">All Connected Accounts (${this.accounts.length})</option>`,
-                        ...this.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.displayName)} (${esc(a.email)})</option>`)
-                    ].join('');
-                    if (prevAcc && [...accSel.options].some(o => o.value === prevAcc)) {
-                        accSel.value = prevAcc;
-                    } else {
-                        accSel.value = (this.searchAllAccounts || this.accountScope === 'ALL') ? 'ALL' : (this.accountScope || 'ALL');
-                    }
-                }
             },
 
             getVisibleThreads() {
                 return this.threads.filter(t => {
+                    if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) return false;
                     if (this.quickTab === 'unread' && !t.unread) return false;
                     if (this.quickTab === 'attachments' && !t.hasAttachment) return false;
                     if (this.currentFolder === 'inbox' && !this.searchQuery && this.currentCategory !== 'ALL') {
@@ -6774,7 +6776,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const searchAst = isSearching ? parseSearchQueryAST(this.searchQuery) : null;
                 const hlTerms = searchAst ? [...searchAst.positiveTerms, ...searchAst.fromTerms] : [];
                 const effExactHl = this.searchExactMatch && !this.searchFallbackUsed;
-                const showAccBadge = (this.accountScope === 'ALL' || (isSearching && this.searchAllAccounts)) && this.accounts.length > 1;
+                const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
                 const sliced = visible.slice(0, this.renderLimit);
 
                 const rowsHtml = sliced.map(t => {
@@ -8465,12 +8467,6 @@ ${(first.snippet || '').slice(0, 110)}`;
                 await this.loadCurrentMailbox(true);
             },
 
-            async toggleSearchAllAccounts() {
-                this.searchAllAccounts = !this.searchAllAccounts;
-                this.resetListScroll();
-                await this.loadCurrentMailbox(true);
-            },
-
             async runSearchForm(e) {
                 e.preventDefault();
                 document.getElementById('acDropdown')?.classList.add('hidden');
@@ -8594,15 +8590,14 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope')?.value || 'in:anywhere';
-                const accScopeSel = document.getElementById('asAccountScope')?.value || 'ALL';
+                const accScopeSel = document.getElementById('asAccountScope')?.value || this.accountScope || this.accounts[0]?.email;
 
                 if (accScopeSel === 'ALL') {
-                    this.searchAllAccounts = true;
-                } else {
-                    this.searchAllAccounts = false;
-                    if (this.accounts.some(a => a.email === accScopeSel)) {
-                        this.accountScope = accScopeSel;
-                    }
+                    this.accountScope = 'ALL';
+                } else if (this.accounts.some(a => a.email === accScopeSel)) {
+                    this.accountScope = accScopeSel;
+                    this.prefs.lastSingleAccount = accScopeSel;
+                    this.savePrefs();
                 }
 
                 const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
