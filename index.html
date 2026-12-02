@@ -285,7 +285,8 @@
         html.dark #sigEditor *:not(a) {
             color: #f5f5f5 !important;
         }
-        .pane-smooth { transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease; }
+        .pane-smooth { will-change: auto; }
+        .email-row { contain: layout style; }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
         body.resizing-split #listPane > *, body.resizing-split #readingPane > * { pointer-events: none !important; }
@@ -617,7 +618,7 @@
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
 
             <!-- Left Sidebar: Minimizable Mailboxes + Custom Folders + Contacts & Mail Groups + Filter Rules -->
-            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-[65] lg:z-10 w-60 lg:w-56 xl:w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-all duration-200 shrink-0">
+            <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-[65] lg:z-10 w-60 lg:w-56 xl:w-60 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-150 shrink-0">
                 <div id="sidebarTopWrap" class="p-3 flex items-center gap-1.5">
                     <button id="sidebarComposeBtn" onclick="app.openCompose()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-md shadow-brand-600/20 flex items-center justify-center gap-2" title="Compose (C)">
                         <i class="ph-bold ph-pencil-simple text-sm"></i><span id="sidebarComposeLabel">Compose</span>
@@ -726,7 +727,7 @@
                 </section>
 
                 <!-- Dedicated Manual Split-View Resizer Bar -->
-                <div id="paneResizer" title="Drag to resize • Double-click to reset" class="hidden w-1.5 hover:w-2 cursor-col-resize bg-slate-200/80 dark:bg-slate-800 hover:bg-brand-500 active:bg-brand-600 items-center justify-center shrink-0 select-none z-20 transition-colors group">
+                <div id="paneResizer" title="Drag to resize split view" class="hidden w-1.5 hover:w-2 cursor-col-resize bg-slate-200/80 dark:bg-slate-800 hover:bg-brand-500 active:bg-brand-600 items-center justify-center shrink-0 select-none z-20 transition-colors group">
                     <div class="w-0.5 h-8 rounded-full bg-slate-400/70 dark:bg-slate-500 group-hover:bg-white"></div>
                 </div>
 
@@ -798,10 +799,6 @@
 
                                 <button onclick="app.pinActiveToTasks()" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1" title="Pin to Tasks">
                                     <i class="ph-bold ph-push-pin text-sm"></i>
-                                </button>
-
-                                <button id="wideReaderToggleBtn" onclick="app.resetSplitWidth()" class="hidden md:inline-flex p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Reset Split Width (390px)">
-                                    <i class="ph-bold ph-arrows-out-line-horizontal text-sm"></i>
                                 </button>
 
                                 <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
@@ -2692,7 +2689,10 @@
             },
 
             savePrefs() {
-                localStorage.setItem(KEYS.PREFS, JSON.stringify(this.prefs));
+                if (this._prefsSaveTimer) clearTimeout(this._prefsSaveTimer);
+                this._prefsSaveTimer = setTimeout(() => {
+                    try { localStorage.setItem(KEYS.PREFS, JSON.stringify(this.prefs)); } catch (_) {}
+                }, 80);
             },
 
             async hydrateFastCache() {
@@ -2701,6 +2701,7 @@
                     if (savedContacts) {
                         if (Array.isArray(savedContacts.harvested)) {
                             savedContacts.harvested.forEach(([k, v]) => this.harvestedContacts.set(k, v));
+                            this._contactsDirty = true;
                         }
                         if (Array.isArray(savedContacts.photos)) {
                             savedContacts.photos.forEach(([k, v]) => {
@@ -2785,8 +2786,15 @@
             },
 
             saveMeta() {
-                localStorage.setItem(KEYS.META, JSON.stringify(this.meta));
-                this.saveCloudMeta();
+                this._contactsDirty = true;
+                if (this._localMetaSaveTimer) clearTimeout(this._localMetaSaveTimer);
+                this._localMetaSaveTimer = setTimeout(() => {
+                    try { localStorage.setItem(KEYS.META, JSON.stringify(this.meta)); } catch (_) {}
+                }, 90);
+                if (this._cloudMetaSaveTimer) clearTimeout(this._cloudMetaSaveTimer);
+                this._cloudMetaSaveTimer = setTimeout(() => {
+                    this.saveCloudMeta();
+                }, 1600);
             },
 
             saveAccounts() {
@@ -2849,8 +2857,6 @@
                 const container = document.getElementById('splitContainer');
                 if (!resizer || !listPane || !container) return;
 
-                resizer.addEventListener('dblclick', () => this.resetSplitWidth());
-
                 resizer.addEventListener('pointerdown', (e) => {
                     if (!this.activeKey || window.innerWidth < 768) return;
                     e.preventDefault();
@@ -2882,13 +2888,6 @@
                     resizer.addEventListener('pointerup', onUp);
                     resizer.addEventListener('pointercancel', onUp);
                 });
-            },
-
-            resetSplitWidth() {
-                this.prefs.listPaneWidth = 390;
-                this.savePrefs();
-                this.updateSplitPaneLayout();
-                this.toast('Split view width reset to 390px');
             },
 
             updateSplitPaneLayout() {
@@ -2943,6 +2942,7 @@
                         });
                     });
                 });
+                this._contactsDirty = true;
                 this.schedulePersistContactsCache();
             },
 
@@ -3063,9 +3063,24 @@
                 }
             },
 
+            getUnifiedContactsCount() {
+                if (!this._contactsDirty && typeof this._cachedContactsCount === 'number') {
+                    return this._cachedContactsCount;
+                }
+                let extraSaved = 0;
+                (this.meta.contacts || []).forEach(c => {
+                    const em = c?.email?.toLowerCase()?.trim();
+                    if (em && !this.harvestedContacts.has(em)) extraSaved++;
+                });
+                this._cachedContactsCount = this.harvestedContacts.size + extraSaved;
+                return this._cachedContactsCount;
+            },
+
             getUnifiedContacts() {
+                if (!this._contactsDirty && Array.isArray(this._unifiedContactsCache)) {
+                    return this._unifiedContactsCache;
+                }
                 const map = new Map();
-                // 1. Saved contacts take highest priority
                 (this.meta.contacts || []).forEach(c => {
                     if (!c.email) return;
                     const em = c.email.toLowerCase().trim();
@@ -3080,7 +3095,6 @@
                         freq: 100 + (this.harvestedContacts.get(em)?.freq || 0)
                     });
                 });
-                // 2. Harvested mail contacts
                 this.harvestedContacts.forEach((hc, em) => {
                     if (!map.has(em)) {
                         map.set(em, {
@@ -3095,7 +3109,12 @@
                         });
                     }
                 });
-                return [...map.values()].sort((a, b) => (Number(b.saved) - Number(a.saved)) || (b.freq - a.freq) || a.name.localeCompare(b.name));
+                this._unifiedContactsCache = [...map.values()].sort((a, b) =>
+                    (Number(b.saved) - Number(a.saved)) || (b.freq - a.freq) || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))
+                );
+                this._cachedContactsCount = this._unifiedContactsCache.length;
+                this._contactsDirty = false;
+                return this._unifiedContactsCache;
             },
 
             isContactSaved(email) {
@@ -4478,6 +4497,12 @@
             async linkAccountToCustomFolder(folderId, email) {
                 const f = this.meta.customFolders.find(x => x.id === folderId);
                 if (!f) return;
+                f.gmailLabelIds = f.gmailLabelIds || {};
+                f.gmailLabelIds[email] = f.gmailLabelIds[email] || '__pending__';
+                this.renderFolderAccountsList();
+                this.renderSidebar();
+                this.toast(`Linking "${f.name}" to ${email}…`);
+                delete f.gmailLabelIds[email];
                 const gid = await this.ensureGmailLabelForFolder(f, email);
                 this.saveMeta();
                 this.renderFolderAccountsList();
@@ -4515,19 +4540,18 @@
                     existing.name = name;
                     existing.color = this.nfSelectedColor;
                     this.closeModal('newFolderModal');
-                    if (oldName !== name && existing.gmailLabelIds) {
-                        for (const [accEmail, lblId] of Object.entries(existing.gmailLabelIds)) {
-                            if (lblId) {
-                                await this.gmailReq(accEmail, `/labels/${lblId}`, {
-                                    method: 'PATCH',
-                                    body: JSON.stringify({ name })
-                                }).catch(() => {});
-                            }
-                        }
-                    }
                     this.saveMeta();
-                    this.renderAll();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
                     this.toast(`Updated folder "${name}"`);
+                    if (oldName !== name && existing.gmailLabelIds) {
+                        Promise.all(Object.entries(existing.gmailLabelIds).map(([accEmail, lblId]) =>
+                            (lblId && lblId !== '__pending__')
+                                ? this.gmailReq(accEmail, `/labels/${lblId}`, { method: 'PATCH', body: JSON.stringify({ name }) }).catch(() => {})
+                                : Promise.resolve()
+                        ));
+                    }
                     return;
                 }
 
@@ -4540,12 +4564,25 @@
                 const existingSameName = this.meta.customFolders.find(f => f.name.toLowerCase() === name.toLowerCase());
                 const folderObj = existingSameName || { id: 'cf_' + Date.now(), name, color: this.nfSelectedColor, gmailLabelIds: {} };
                 folderObj.color = this.nfSelectedColor;
+                folderObj.gmailLabelIds = folderObj.gmailLabelIds || {};
+                targetAccsForFolder.forEach(acc => {
+                    if (!folderObj.gmailLabelIds[acc.email]) folderObj.gmailLabelIds[acc.email] = '__pending__';
+                });
                 if (!existingSameName) this.meta.customFolders.push(folderObj);
+
                 this.closeModal('newFolderModal');
-                for (const acc of targetAccsForFolder) await this.ensureGmailLabelForFolder(folderObj, acc.email);
                 this.saveMeta();
-                this.renderAll();
+                this.renderSidebar();
+                this.renderScopeDropdownInSearch();
                 this.toast(`Created folder "${name}"`);
+
+                Promise.all(targetAccsForFolder.map(async (acc) => {
+                    if (folderObj.gmailLabelIds[acc.email] === '__pending__') delete folderObj.gmailLabelIds[acc.email];
+                    await this.ensureGmailLabelForFolder(folderObj, acc.email);
+                })).then(() => {
+                    this.saveMeta();
+                    this.renderSidebar();
+                });
             },
 
             getOrderedSystemFolders() {
@@ -4596,28 +4633,18 @@
                 });
             },
 
-            async assignThreadToCustomFolder(compositeKey, folderId, skipInbox = false) {
+            async assignThreadToCustomFolder(compositeKey, folderId, skipInbox = false, silent = false) {
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 const folder = this.meta.customFolders.find(f => f.id === folderId);
                 if (!t || !folder) return;
 
+                // 0ms Optimistic State & UI Update
                 const cur = new Set(this.meta.threadFolders[compositeKey] || []);
                 cur.add(folderId);
                 this.meta.threadFolders[compositeKey] = [...cur];
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, folderId, 'ALL', ''));
-
-                const labelId = await this.ensureGmailLabelForFolder(folder, t.accountEmail);
-                const addLabelIds = labelId ? [labelId] : [];
-                const removeLabelIds = skipInbox ? ['INBOX'] : [];
-
-                if (addLabelIds.length || removeLabelIds.length) {
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ addLabelIds, removeLabelIds })
-                        });
-                    } catch (_) {}
-                }
+                ['ALL', t.accountEmail].forEach(sc => {
+                    this.completedViews.delete(this.getViewCacheKey(sc, folderId, 'ALL', ''));
+                });
 
                 if (skipInbox) {
                     t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
@@ -4628,7 +4655,30 @@
                     }
                 }
                 this.saveMeta();
-                this.renderAll();
+                if (!silent) {
+                    this.closeAllPopovers();
+                    this.updateSplitPaneLayout();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                    this.toast(`${skipInbox ? 'Moved' : 'Tagged'} to "${folder.name}"`);
+                }
+
+                // Non-blocking background Gmail API sync
+                (async () => {
+                    const existingLbl = folder.gmailLabelIds?.[t.accountEmail];
+                    const labelId = (existingLbl && existingLbl !== '__pending__')
+                        ? existingLbl
+                        : await this.ensureGmailLabelForFolder(folder, t.accountEmail);
+                    const addLabelIds = labelId ? [labelId] : [];
+                    const removeLabelIds = skipInbox ? ['INBOX'] : [];
+                    if (addLabelIds.length || removeLabelIds.length) {
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ addLabelIds, removeLabelIds })
+                        }).catch(() => {});
+                    }
+                })();
             },
 
             async removeThreadFromCustomFolder(compositeKey, folderId) {
@@ -4636,20 +4686,24 @@
                 const folder = this.meta.customFolders.find(f => f.id === folderId);
                 this.meta.threadFolders[compositeKey] = (this.meta.threadFolders[compositeKey] || []).filter(id => id !== folderId);
                 this.removeThreadFromSessionViews(compositeKey, vk => vk.includes(`::${folderId}::`));
-                if (t && folder?.gmailLabelIds?.[t.accountEmail]) {
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ removeLabelIds: [folder.gmailLabelIds[t.accountEmail]] })
-                        });
-                    } catch (_) {}
-                }
                 if (this.currentFolder === folderId) {
                     this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
                     if (this.activeKey === compositeKey) this.activeKey = null;
                 }
+                this.closeAllPopovers();
                 this.saveMeta();
-                this.renderAll();
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+
+                const gid = folder?.gmailLabelIds?.[t?.accountEmail];
+                if (t && gid && gid !== '__pending__') {
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ removeLabelIds: [gid] })
+                    }).catch(() => {});
+                }
             },
 
             async setThreadCategory(compositeKey, catId) {
@@ -4658,22 +4712,24 @@
                 this.meta.threadCategories[compositeKey] = catId;
                 t.category = catId;
                 const catMeta = CATEGORIES.find(c => c.id === catId);
-                if (catMeta?.gmailLabel) {
-                    const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(l => l && l !== catMeta.gmailLabel);
-                    try {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST',
-                            body: JSON.stringify({ addLabelIds: [catMeta.gmailLabel], removeLabelIds: otherLabels })
-                        });
-                    } catch (_) {}
-                }
                 CATEGORIES.forEach(c => {
-                    if (c.id !== 'ALL') this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'inbox', c.id, ''));
+                    if (c.id !== 'ALL') {
+                        ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', c.id, '')));
+                    }
                 });
                 this.closeAllPopovers();
                 this.saveMeta();
-                this.renderAll();
+                this.renderThreadList();
+                if (this.activeKey === compositeKey) this.renderReader();
                 this.toast(`Categorized under ${catMeta?.name || catId}`);
+
+                if (catMeta?.gmailLabel) {
+                    const otherLabels = CATEGORIES.map(c => c.gmailLabel).filter(l => l && l !== catMeta.gmailLabel);
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify({ addLabelIds: [catMeta.gmailLabel], removeLabelIds: otherLabels })
+                    }).catch(() => {});
+                }
             },
 
             populateFilterFolderDropdown() {
@@ -4823,33 +4879,40 @@
                 this.saveMeta();
                 this.renderActiveFiltersList();
                 this.renderSidebar();
+                this.closeModal('filterModal');
 
-                if (applyNow) {
+                if (!applyNow) {
+                    this.toast('Filter rule saved for incoming mail');
+                    return;
+                }
+
+                this.toast('Filter saved — applying to matching conversations…');
+                (async () => {
                     let matchCount = 0;
                     const q = this.buildRuleGmailQuery(rule);
                     if (q) {
-                        for (const acc of this.getTargetAccounts()) {
+                        await Promise.all(this.getTargetAccounts().map(async (acc) => {
                             try {
                                 const res = await this.gmailReq(acc.email, `/threads?maxResults=40&q=${encodeURIComponent(q)}`);
-                                for (const item of (res.threads || [])) {
-                                    const ck = `${acc.email}::${item.id}`;
-                                    const th = this.threadCache.get(ck) || await this.fetchThreadSummary(acc.email, item.id);
+                                const items = res.threads || [];
+                                const hydrated = await this.fetchThreadsBatchMetadata(acc.email, items.map(x => x.id), false);
+                                await batchRun(hydrated, 8, async (th) => {
                                     if (th) { await this.applyRuleActionsToThread(th, rule); matchCount++; }
-                                }
+                                });
                             } catch (_) {}
-                        }
+                        }));
                     } else {
-                        for (const th of this.threads) {
-                            if (this.threadMatchesRule(th, rule)) { await this.applyRuleActionsToThread(th, rule); matchCount++; }
-                        }
+                        const matched = this.threads.filter(th => this.threadMatchesRule(th, rule));
+                        await batchRun(matched, 8, async (th) => {
+                            await this.applyRuleActionsToThread(th, rule);
+                            matchCount++;
+                        });
                     }
                     this.saveMeta();
-                    await this.loadCurrentMailbox(true);
-                    this.toast(`Filter saved & applied to ${matchCount} conversation(s)`);
-                } else {
-                    this.toast('Filter rule saved for incoming mail');
-                }
-                this.closeModal('filterModal');
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    this.toast(`Filter applied to ${matchCount} conversation(s)`);
+                })();
             },
 
             deleteFilterRule(id) {
@@ -5241,13 +5304,17 @@
                 }
             },
 
-            prefetchThreadOnHover(ck) {
+            prefetchThreadOnHover(ck, immediate = false) {
                 this.cancelHoverPrefetch();
                 const t = this.threadCache.get(ck);
                 if (!t || (t.fullLoaded && t.schemaV === 2)) return;
+                if (immediate) {
+                    this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
+                    return;
+                }
                 this.hoverTimer = setTimeout(() => {
                     this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
-                }, 125);
+                }, 65);
             },
 
             cancelHoverPrefetch() {
@@ -5875,23 +5942,26 @@
 
                 let pageNum = 0;
                 let hadFetchError = false;
+                let lastRenderedTopSignature = '';
 
                 while (this.loadReqId === reqId) {
                     pageNum++;
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
-                    // Fetch up to 500 thread IDs per page so the entire mailbox is retrieved in minimal round-trips
+                    // Stage 1 fetches newest 55 IDs for ~120ms instant first paint; Stage 2+ streams 250 IDs in background
+                    const pageSize = pageNum === 1 ? 55 : 250;
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
                         for (let attempt = 0; attempt < 2; attempt++) {
                             try {
-                                if (customF && !this.searchQuery && !customF.gmailLabelIds?.[acc.email]) {
+                                const cfLbl = customF?.gmailLabelIds?.[acc.email];
+                                if (customF && !this.searchQuery && (!cfLbl || cfLbl === '__pending__')) {
                                     pageTokens[acc.email] = null;
                                     return { email: acc.email, items: [] };
                                 }
                                 const listParams = this.buildThreadListParams(acc.email);
                                 const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
-                                const res = await this.gmailReq(acc.email, `/threads?maxResults=500&${listParams}${tokParam}`);
+                                const res = await this.gmailReq(acc.email, `/threads?maxResults=${pageSize}&${listParams}${tokParam}`);
                                 pageTokens[acc.email] = res.nextPageToken || null;
                                 const rawItems = res.threads || [];
                                 if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
@@ -5899,7 +5969,7 @@
                                 return { email: acc.email, items: rawItems };
                             } catch (_) {
                                 if (attempt === 0) {
-                                    await sleep(400);
+                                    await sleep(300);
                                     continue;
                                 }
                                 hadFetchError = true;
@@ -5911,44 +5981,43 @@
 
                     if (this.loadReqId !== reqId) return;
 
-                    // Hydrate all discovered threads per account in parallel via Gmail Batch Multipart API (80 per HTTP call)
                     await Promise.all(pageResponses.map(async (pr) => {
                         if (!pr.items.length || this.loadReqId !== reqId) return;
-                        const freshIds = pageNum === 1 ? pr.items.slice(0, 40).map(x => x.id) : [];
-                        const cachedOrRestIds = pageNum === 1 ? pr.items.slice(40).map(x => x.id) : pr.items.map(x => x.id);
+                        const refreshTopSlice = pageNum === 1 && forceReload;
+                        const ids = pr.items.map(x => x.id);
+                        const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice);
+                        fetched.forEach(th => collectedMap.set(th.compositeKey, th));
 
-                        if (freshIds.length) {
-                            const freshThreads = await this.fetchThreadsBatchMetadata(pr.email, freshIds, true);
-                            freshThreads.forEach(th => collectedMap.set(th.compositeKey, th));
-                            if (this.loadReqId === reqId && collectedMap.size > 0) {
-                                const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
-                                this.threads = mergedNow;
-                                this.viewMap.set(viewKey, mergedNow);
-                                this.saveQuickSnapshot(viewKey, mergedNow);
-                                statusChip.textContent = `Loading (${mergedNow.length})…`;
-                                statusChip.classList.remove('hidden');
-                                this.renderThreadList();
-                            }
-                        }
+                        if (this.loadReqId === reqId && collectedMap.size > 0) {
+                            const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                            this.threads = mergedNow;
+                            this.viewMap.set(viewKey, mergedNow);
+                            if (pageNum === 1) this.saveQuickSnapshot(viewKey, mergedNow);
 
-                        if (cachedOrRestIds.length && this.loadReqId === reqId) {
-                            const restThreads = await this.fetchThreadsBatchMetadata(pr.email, cachedOrRestIds, false);
-                            restThreads.forEach(th => collectedMap.set(th.compositeKey, th));
-                            if (this.loadReqId === reqId && collectedMap.size > 0) {
-                                const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
-                                this.threads = mergedNow;
-                                this.viewMap.set(viewKey, mergedNow);
-                                statusChip.textContent = `Loading (${mergedNow.length})…`;
-                                statusChip.classList.remove('hidden');
+                            statusChip.textContent = `Loading (${mergedNow.length})…`;
+                            statusChip.classList.remove('hidden');
+                            if (pageNum > 1) {
                                 pagFooterText.textContent = `Loaded ${mergedNow.length} conversations…`;
                                 pagFooter.classList.remove('hidden');
+                            }
+
+                            // Avoid full DOM rebuild during background pages if the currently visible top slice hasn't changed!
+                            const visibleNow = this.getVisibleThreads();
+                            const topSig = visibleNow.slice(0, this.renderLimit).map(x => `${x.compositeKey}:${x.unread ? 1 : 0}:${x.starred ? 1 : 0}`).join('|');
+                            if (topSig !== lastRenderedTopSignature) {
+                                lastRenderedTopSignature = topSig;
                                 this.renderThreadList();
+                            } else {
+                                const cntEl = document.getElementById('listCount');
+                                if (cntEl) cntEl.textContent = visibleNow.length;
                             }
                         }
                     }));
 
                     const anyMore = targetAccs.some(a => pageTokens[a.email] !== null);
                     if (!anyMore) break;
+                    // Yield to browser event loop between background pages so clicks execute with 0ms delay!
+                    await sleep(0);
                 }
 
                 if (this.loadReqId !== reqId) return;
@@ -6605,7 +6674,7 @@ ${(first.snippet || '').slice(0, 110)}`;
             renderSidebar() {
                 const totalUnread = this.getTargetAccounts().reduce((s, a) => s + (Number(a.unread) || 0), 0);
                 const orderedFolders = this.getOrderedSystemFolders();
-                document.getElementById('systemFolderList').innerHTML = orderedFolders.map((f, idx) => {
+                const sysFoldersHtml = orderedFolders.map((f, idx) => {
                     const active = this.currentFolder === f.id;
                     const isFirst = idx === 0;
                     const isLast = idx === orderedFolders.length - 1;
@@ -6631,12 +6700,21 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </li>
                     `;
                 }).join('');
+                this.setHtmlIfChanged(document.getElementById('systemFolderList'), sysFoldersHtml);
 
+                const folderCountMap = {};
+                Object.values(this.meta.threadFolders || {}).forEach(arr => {
+                    if (Array.isArray(arr)) {
+                        for (let i = 0; i < arr.length; i++) {
+                            folderCountMap[arr[i]] = (folderCountMap[arr[i]] || 0) + 1;
+                        }
+                    }
+                });
                 const scopedFolders = this.getScopedCustomFolders();
-                document.getElementById('customFolderList').innerHTML = scopedFolders.map(cf => {
+                const customFoldersHtml = scopedFolders.map(cf => {
                     const active = this.currentFolder === cf.id;
                     const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
-                    const count = Object.values(this.meta.threadFolders).filter(arr => (arr || []).includes(cf.id)).length;
+                    const count = folderCountMap[cf.id] || 0;
                     const menuId = `cfMenu_${cf.id}`;
                     const linkedAccs = Object.keys(cf.gmailLabelIds || {});
                     const accTag = (this.accountScope === 'ALL' && this.accounts.length > 1 && linkedAccs.length > 0)
@@ -6673,16 +6751,21 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </li>
                     `;
                 }).join('');
+                this.setHtmlIfChanged(document.getElementById('customFolderList'), customFoldersHtml);
 
-                // Contacts & Mail Groups in Sidebar
-                const allContactsCount = this.getUnifiedContacts().length;
+                // Contacts & Mail Groups in Sidebar (O(1) fast count — no 5,000-contact sort on click!)
+                const allContactsCount = this.getUnifiedContactsCount();
                 const scBadge = document.getElementById('sidebarContactsCount');
                 if (scBadge) scBadge.textContent = allContactsCount;
 
                 const sgList = document.getElementById('sidebarGroupsList');
                 if (sgList) {
-                    sgList.innerHTML = (this.meta.contactGroups || []).map(g => {
-                        const cnt = (this.meta.contacts || []).filter(c => (c.groups || []).includes(g.id)).length;
+                    const groupCountMap = {};
+                    (this.meta.contacts || []).forEach(c => {
+                        (c.groups || []).forEach(gid => { groupCountMap[gid] = (groupCountMap[gid] || 0) + 1; });
+                    });
+                    const sgHtml = (this.meta.contactGroups || []).map(g => {
+                        const cnt = groupCountMap[g.id] || 0;
                         return `
                             <li class="group flex items-center justify-between px-2.5 py-1 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                                 <button onclick="app.setContactGroupFilter('${esc(g.id)}');app.openContactsModal()" class="flex items-center gap-2 flex-1 text-left truncate">
@@ -6694,6 +6777,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </li>
                         `;
                     }).join('');
+                    this.setHtmlIfChanged(sgList, sgHtml);
                 }
 
                 document.getElementById('activeRulesCount').textContent = this.meta.filterRules.length;
@@ -6724,7 +6808,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         `;
                     }).join('');
 
-                    colNav.innerHTML = `
+                    this.setHtmlIfChanged(colNav, `
                         ${sysIcons}
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
                         ${cfIcons}
@@ -6741,7 +6825,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         <button onclick="app.toggleSidebar()" title="Expand Folder Panel" class="mt-auto w-10 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
                             <i class="ph-bold ph-caret-double-right text-sm"></i>
                         </button>
-                    `;
+                    `);
                 }
             },
 
@@ -6996,12 +7080,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ` : '';
 
                     return `
-                        <div onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                        <div data-ck="${esc(t.compositeKey)}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
-                                <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()">
-                                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
+                                <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+                                    <input type="checkbox" data-row-cb="1" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
                                     <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400">
-                                        <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
+                                        <i data-row-star="1" class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
                                     </button>
                                 </div>
                                 <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0 mt-0.5">
@@ -7049,7 +7133,52 @@ ${(first.snippet || '').slice(0, 110)}`;
                     </div>
                 ` : '';
 
-                listEl.innerHTML = rowsHtml + moreBtn;
+                this.setHtmlIfChanged(listEl, rowsHtml + moreBtn);
+            },
+
+            syncBulkBarUI() {
+                const bulkBar = document.getElementById('bulkBar');
+                if (!bulkBar) return;
+                if (this.selectedKeys.size > 0) {
+                    bulkBar.classList.remove('hidden');
+                    bulkBar.classList.add('flex');
+                    document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
+                    this.setHtmlIfChanged(document.getElementById('bulkMoveMenu'), this.getScopedCustomFolders().map(f => `
+                        <button onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
+                            <span>${esc(f.name)}</span>
+                        </button>
+                    `).join(''));
+                } else {
+                    bulkBar.classList.add('hidden');
+                    bulkBar.classList.remove('flex');
+                    const sa = document.getElementById('selectAllBox');
+                    if (sa) sa.checked = false;
+                }
+            },
+
+            updateActiveRowHighlight(prevKey, nextKey) {
+                const listEl = document.getElementById('threadListEl');
+                if (!listEl) return false;
+                const hadSplit = Boolean(prevKey);
+                const hasSplit = Boolean(nextKey);
+                // If split state changed (0 -> 1 or 1 -> 0), subject truncation class toggles once; if switching between two open emails (1 -> 1), update in 0ms without touching 80 rows!
+                if (hadSplit !== hasSplit) {
+                    this.renderThreadList();
+                    return true;
+                }
+                [prevKey, nextKey].filter(Boolean).forEach(ck => {
+                    const row = listEl.querySelector(`[data-ck="${CSS.escape(ck)}"]`);
+                    if (!row) return;
+                    const isAct = ck === nextKey;
+                    row.classList.toggle('bg-brand-50/90', isAct);
+                    row.classList.toggle('dark:bg-brand-500/15', isAct);
+                    row.classList.toggle('border-l-4', isAct);
+                    row.classList.toggle('border-l-brand-600', isAct);
+                    row.classList.toggle('hover:bg-slate-50', !isAct);
+                    row.classList.toggle('dark:hover:bg-slate-800/50', !isAct);
+                });
+                return true;
             },
 
             resetReaderScroll() {
@@ -7069,13 +7198,19 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             async openThread(compositeKey) {
+                const prevKey = this.activeKey;
                 this.activeKey = compositeKey;
-                this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
+                const wasDocked = this.minimizedThreads.includes(compositeKey);
+                if (wasDocked) {
+                    this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
+                }
                 this.hideContactHoverCardNow?.();
                 let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
 
+                let markedReadNow = false;
                 if (t.unread) {
+                    markedReadNow = true;
                     t.unread = false;
                     t.labelIds = (t.labelIds || []).filter(l => l !== 'UNREAD');
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
@@ -7090,11 +7225,14 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
 
                 this.updateSplitPaneLayout();
-                this.renderThreadList();
-                this.renderMinimizedDock();
+                if (markedReadNow || this.quickTab === 'unread') {
+                    this.renderThreadList();
+                } else {
+                    this.updateActiveRowHighlight(prevKey, compositeKey);
+                }
+                if (wasDocked) this.renderMinimizedDock();
                 this.renderReader();
                 this.resetReaderScroll();
-                requestAnimationFrame(() => this.resetReaderScroll());
 
                 if ((!t.fullLoaded || t.schemaV !== 2) && this.currentFolder !== 'snoozed') {
                     try {
@@ -7111,10 +7249,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             if (this.activeKey === compositeKey) {
                                 const userAlreadyScrolled = (document.getElementById('readerScroll')?.scrollTop || 0) > 40;
                                 this.renderReader();
-                                if (!userAlreadyScrolled) {
-                                    this.resetReaderScroll();
-                                    requestAnimationFrame(() => this.resetReaderScroll());
-                                }
+                                if (!userAlreadyScrolled) this.resetReaderScroll();
                                 this.setReplyMode(this.replyMode);
                             }
                         }
@@ -7643,7 +7778,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ? highlightTextWithTerms(t.subject || '(No Subject)', readerHlTerms, this.searchExactMatch && !this.searchFallbackUsed)
                     : esc(t.subject || '(No Subject)');
 
-                document.getElementById('threadHeadEl').innerHTML = `
+                this.setHtmlIfChanged(document.getElementById('threadHeadEl'), `
                     <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0">
@@ -7669,10 +7804,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </div>
                         </div>
                     </div>
-                `;
+                `);
 
                 const visibleMsgs = t.messages.filter(m => !hiddenSet.has(m.id));
-                document.getElementById('threadMsgsEl').innerHTML = visibleMsgs.map((m, mVisIdx) => {
+                const msgsHtml = visibleMsgs.map((m, mVisIdx) => {
                     const isCollapsed = collapsedSet.has(m.id);
                     const isDraftMsg = Boolean(m.isDraft || (isDraftView && !hasAnyDraftMsg && mVisIdx === visibleMsgs.length - 1));
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (m.senderEmail || '').toLowerCase());
@@ -7798,6 +7933,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </article>
                     `;
                 }).join('');
+                this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
                 const inlineReplyBox = document.getElementById('inlineReplyBox');
@@ -8313,8 +8449,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const to = document.getElementById('inlineFwdTo').value.replace(/,\s*$/, '').trim();
                     const cc = document.getElementById('inlineFwdCc').value.replace(/,\s*$/, '').trim();
                     if (!to) { this.toast('Enter a recipient in To: to forward'); return null; }
-                    const hydratedAtts = [];
-                    for (const a of this.inlineFwdAtts) hydratedAtts.push(await this.hydrateAttachmentBase64(t.accountEmail, a));
+                    const hydratedAtts = await Promise.all(this.inlineFwdAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a)));
                     return {
                         fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
                         subject: t.subject.toLowerCase().startsWith('fwd:') ? t.subject : `Fwd: ${t.subject}`,
@@ -8442,35 +8577,51 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!t) return;
 
                 if (this.currentFolder === 'trash' || t.inTrash) {
-                    this.confirm('Delete Forever?', `Permanently delete "${t.subject}" from Gmail? This cannot be undone.`, async () => {
-                        try {
-                            await this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' });
-                            this.purgeThreadLocally(ck);
-                            this.schedulePersistFastCache();
-                            this.renderAll();
-                            this.toast('Permanently deleted forever');
-                        } catch (err) { this.toast(`Permanent delete failed: ${err.message}`); }
+                    this.confirm('Delete Forever?', `Permanently delete "${t.subject}" from Gmail? This cannot be undone.`, () => {
+                        const accEmail = t.accountEmail;
+                        const tid = t.id;
+                        this.purgeThreadLocally(ck);
+                        this.updateSplitPaneLayout();
+                        this.renderThreadList();
+                        this.renderMinimizedDock();
+                        this.schedulePersistFastCache();
+                        this.toast('Permanently deleted forever');
+                        this.gmailReq(accEmail, `/threads/${tid}`, { method: 'DELETE' }).catch(err => {
+                            this.toast(`Permanent delete failed: ${err.message}`);
+                        });
                     });
                     return;
                 }
 
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) acc.unread--;
+                }
                 t.inTrash = true;
                 t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'trash', 'ALL', ''));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'trash', 'ALL', '')));
                 if (this.activeKey === ck) this.activeKey = null;
-                this.renderAll();
 
-                try {
-                    await this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' });
-                    this.schedulePersistFastCache();
-                    this.toast('Moved to Trash', async () => {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
-                        this.completedViews.clear();
-                        await this.loadCurrentMailbox(true);
-                    });
-                } catch (err) { this.toast(`Trash failed: ${err.message}`); }
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.schedulePersistFastCache();
+
+                this.toast('Moved to Trash', async () => {
+                    t.inTrash = false;
+                    t.labelIds = [...(t.labelIds || []).filter(l => l !== 'TRASH'), 'INBOX'];
+                    this.completedViews.clear();
+                    await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' }).catch(() => {});
+                    await this.loadCurrentMailbox(true);
+                });
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' }).catch(err => {
+                    this.toast(`Trash failed: ${err.message}`);
+                });
             },
 
             deleteActiveThread() { if (this.activeKey) this.quickDeleteThread(this.activeKey); },
@@ -8478,35 +8629,44 @@ ${(first.snippet || '').slice(0, 110)}`;
             emptyTrashNow() {
                 const trashItems = [...this.threads];
                 if (!trashItems.length) return;
-                this.confirm('Empty Trash Now?', `Permanently delete all ${trashItems.length} conversation(s) in Trash forever?`, async () => {
-                    await batchRun(trashItems, 4, async (t) => {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {});
-                        this.purgeThreadLocally(t.compositeKey);
-                    });
+                this.confirm('Empty Trash Now?', `Permanently delete all ${trashItems.length} conversation(s) in Trash forever?`, () => {
+                    trashItems.forEach(t => this.purgeThreadLocally(t.compositeKey));
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    this.renderMinimizedDock();
                     this.schedulePersistFastCache();
-                    this.renderAll();
                     this.toast('Trash emptied permanently');
+                    batchRun(trashItems, 8, (t) =>
+                        this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {})
+                    );
                 });
             },
 
             async restoreActiveThread() {
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                try {
-                    if (t.inTrash || this.currentFolder === 'trash') {
-                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
-                    }
-                    await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
-                    });
-                    t.inTrash = false; t.inSpam = false;
-                    t.labelIds = [...new Set([...(t.labelIds || []).filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
-                    this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
-                    this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'inbox', 'ALL', ''));
-                    this.activeKey = null;
-                    this.renderAll();
-                    this.toast('Restored to Inbox');
-                } catch (err) { this.toast(err.message); }
+                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash');
+                t.inTrash = false;
+                t.inSpam = false;
+                t.labelIds = [...new Set([...(t.labelIds || []).filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
+                this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
+                this.removeThreadFromSessionViews(t.compositeKey, vk => vk.includes('::trash::') || vk.includes('::spam::'));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
+                this.activeKey = null;
+
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast('Restored to Inbox');
+
+                (async () => {
+                    try {
+                        if (wasTrash) await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
+                        });
+                    } catch (err) { this.toast(err.message); }
+                })();
             },
 
             async unsnoozeActiveThread() {
@@ -8515,15 +8675,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!t) return;
                 delete t.snoozedUntil;
                 delete this.meta.snoozed[ck];
+                t.labelIds = [...new Set([...(t.labelIds || []), 'INBOX'])];
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
+                this.activeKey = null;
                 this.saveMeta();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast('Unsnoozed back to Inbox');
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'] })
                 }).catch(() => {});
-                this.threads = this.threads.filter(x => x.compositeKey !== ck);
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'inbox', 'ALL', ''));
-                this.activeKey = null;
-                this.renderAll();
-                this.toast('Unsnoozed back to Inbox');
             },
 
             async toggleImportantActive() {
@@ -8531,26 +8695,46 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!t) return;
                 t.important = !t.important;
                 t.labelIds = t.important ? [...new Set([...(t.labelIds || []), 'IMPORTANT'])] : (t.labelIds || []).filter(l => l !== 'IMPORTANT');
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'important', 'ALL', ''));
-                this.renderAll();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'important', 'ALL', '')));
+
+                const impBtn = document.getElementById('readerImportantBtn');
+                if (impBtn) impBtn.innerHTML = `<i class="${t.important ? 'ph-fill text-amber-500' : 'ph'} ph-bookmark-simple text-lg"></i>`;
+                if (this.currentFolder === 'important' && !t.important) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
+                    this.activeKey = null;
+                    this.updateSplitPaneLayout();
+                }
+                this.renderThreadList();
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify(t.important ? { addLabelIds: ['IMPORTANT'] } : { removeLabelIds: ['IMPORTANT'] })
                 }).catch(() => {});
             },
 
-            async quickArchiveThread(ck) {
+            async quickArchiveThread(ck, silent = false) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) acc.unread--;
+                }
                 t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::'));
                 if (this.activeKey === ck) this.activeKey = null;
-                this.renderAll();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+
+                if (!silent) {
+                    this.updateDocTitle();
+                    this.updateSplitPaneLayout();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    this.schedulePersistFastCache();
+                    this.toast('Conversation archived');
+                }
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify({ removeLabelIds: ['INBOX'] })
                 }).catch(() => {});
-                this.schedulePersistFastCache();
-                this.toast('Conversation archived');
             },
 
             archiveActiveThread() { if (this.activeKey) this.quickArchiveThread(this.activeKey); },
@@ -8559,16 +8743,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
                 const ck = t.compositeKey;
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) acc.unread--;
+                }
                 t.inSpam = true;
+                t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'SPAM'];
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck, vk => !vk.includes('::spam::'));
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'spam', 'ALL', ''));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'spam', 'ALL', '')));
                 this.activeKey = null;
-                this.renderAll();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast('Reported as Spam');
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify({ addLabelIds: ['SPAM'], removeLabelIds: ['INBOX'] })
                 }).catch(() => {});
-                this.toast('Reported as Spam');
             },
 
             async toggleStarThread(ck) {
@@ -8576,9 +8771,23 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!t) return;
                 t.starred = !t.starred;
                 t.labelIds = t.starred ? [...new Set([...(t.labelIds || []), 'STARRED'])] : (t.labelIds || []).filter(l => l !== 'STARRED');
-                this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'starred', 'ALL', ''));
-                this.renderAll();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'starred', 'ALL', '')));
+
+                // 0ms surgical DOM update without rebuilding list or reader!
+                if (this.currentFolder === 'starred' && !t.starred) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                    if (this.activeKey === ck) this.activeKey = null;
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                } else {
+                    const rowStar = document.querySelector(`#threadListEl [data-ck="${CSS.escape(ck)}"] [data-row-star="1"]`);
+                    if (rowStar) rowStar.className = `${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm`;
+                }
+                if (this.activeKey === ck) {
+                    this.renderReader();
+                }
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify(t.starred ? { addLabelIds: ['STARRED'] } : { removeLabelIds: ['STARRED'] })
                 }).catch(() => {});
             },
@@ -8587,11 +8796,17 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
                 t.unread = !t.unread;
+                t.labelIds = t.unread ? [...new Set([...(t.labelIds || []), 'UNREAD'])] : (t.labelIds || []).filter(l => l !== 'UNREAD');
                 const acc = this.accounts.find(a => a.email === t.accountEmail);
-                if (acc) acc.unread = Math.max(0, (acc.unread || 0) + (t.unread ? 1 : -1));
+                if (acc && (t.labelIds || []).includes('INBOX')) {
+                    acc.unread = Math.max(0, (acc.unread || 0) + (t.unread ? 1 : -1));
+                }
                 this.updateDocTitle();
-                this.renderAll();
-                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                     method: 'POST', body: JSON.stringify(t.unread ? { addLabelIds: ['UNREAD'] } : { removeLabelIds: ['UNREAD'] })
                 }).catch(() => {});
             },
@@ -8599,7 +8814,9 @@ ${(first.snippet || '').slice(0, 110)}`;
             markActiveUnread() {
                 if (!this.activeKey) return;
                 const ck = this.activeKey;
-                this.closeActiveThread();
+                this.activeKey = null;
+                this.resetReaderScroll();
+                this.updateSplitPaneLayout();
                 this.quickToggleUnread(ck);
             },
 
@@ -8610,77 +8827,142 @@ ${(first.snippet || '').slice(0, 110)}`;
                 t.snoozedUntil = untilLabel;
                 this.meta.snoozed[t.compositeKey] = t;
                 this.saveMeta();
-                this.quickArchiveThread(t.compositeKey);
+                this.quickArchiveThread(t.compositeKey, true);
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
                 this.toast(`Snoozed until ${untilLabel}`);
             },
 
             toggleSelectThread(ck, checked) {
                 if (checked) this.selectedKeys.add(ck);
                 else this.selectedKeys.delete(ck);
-                this.renderThreadList();
+                // 0ms surgical update — no 80-row list rebuild on checkbox click!
+                const rowCb = document.querySelector(`#threadListEl [data-ck="${CSS.escape(ck)}"] [data-row-cb="1"]`);
+                if (rowCb && rowCb.checked !== checked) rowCb.checked = checked;
+                this.syncBulkBarUI();
             },
 
             toggleSelectAll(checked) {
                 const vis = this.getVisibleThreads();
                 if (checked) vis.forEach(t => this.selectedKeys.add(t.compositeKey));
                 else this.selectedKeys.clear();
-                this.renderThreadList();
+                document.querySelectorAll('#threadListEl [data-row-cb="1"]').forEach(cb => { cb.checked = checked; });
+                this.syncBulkBarUI();
             },
 
             async bulkRead(markRead) {
                 const keys = [...this.selectedKeys];
+                if (!keys.length) return;
                 this.selectedKeys.clear();
+                const targets = [];
                 for (const ck of keys) {
-                    const t = this.threads.find(x => x.compositeKey === ck);
-                    if (!t) continue;
+                    const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                    if (!t || t.unread === !markRead) continue;
                     t.unread = !markRead;
+                    t.labelIds = t.unread ? [...new Set([...(t.labelIds || []), 'UNREAD'])] : (t.labelIds || []).filter(l => l !== 'UNREAD');
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && (t.labelIds || []).includes('INBOX')) {
+                        acc.unread = Math.max(0, (acc.unread || 0) + (t.unread ? 1 : -1));
+                    }
+                    targets.push(t);
+                }
+                this.updateDocTitle();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast(`Marked ${keys.length} conversation(s) as ${markRead ? 'read' : 'unread'}`);
+
+                batchRun(targets, 8, (t) =>
                     this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                         method: 'POST', body: JSON.stringify(markRead ? { removeLabelIds: ['UNREAD'] } : { addLabelIds: ['UNREAD'] })
-                    }).catch(() => {});
-                }
-                this.renderAll();
+                    }).catch(() => {})
+                );
             },
 
             async bulkMoveToFolder(folderId) {
                 this.closeAllPopovers();
                 const keys = [...this.selectedKeys];
+                if (!keys.length) return;
                 this.selectedKeys.clear();
-                for (const ck of keys) await this.assignThreadToCustomFolder(ck, folderId, this.currentFolder === 'inbox');
+                const skipInbox = this.currentFolder === 'inbox';
+                for (const ck of keys) {
+                    this.assignThreadToCustomFolder(ck, folderId, skipInbox, true);
+                }
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
                 const f = this.meta.customFolders.find(x => x.id === folderId);
                 this.toast(`Moved ${keys.length} conversation(s) to ${f?.name || 'folder'}`);
             },
 
             async bulkArchive() {
                 const keys = [...this.selectedKeys];
+                if (!keys.length) return;
                 this.selectedKeys.clear();
-                for (const ck of keys) await this.quickArchiveThread(ck);
+                for (const ck of keys) {
+                    this.quickArchiveThread(ck, true);
+                }
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.schedulePersistFastCache();
+                this.toast(`Archived ${keys.length} conversation(s)`);
             },
 
             async bulkDeleteAction() {
                 const keys = [...this.selectedKeys];
                 if (!keys.length) return;
                 if (this.currentFolder === 'trash') {
-                    this.confirm('Delete Selected Forever?', `Permanently delete ${keys.length} conversation(s)?`, async () => {
-                        for (const ck of keys) {
-                            const t = this.threads.find(x => x.compositeKey === ck);
-                            if (t) await this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {});
-                            this.purgeThreadLocally(ck);
-                        }
-                        this.renderAll();
-                        this.toast('Deleted forever');
+                    this.confirm('Delete Selected Forever?', `Permanently delete ${keys.length} conversation(s)?`, () => {
+                        const targets = keys.map(ck => this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck)).filter(Boolean);
+                        this.selectedKeys.clear();
+                        keys.forEach(ck => this.purgeThreadLocally(ck));
+                        this.updateSplitPaneLayout();
+                        this.renderThreadList();
+                        this.renderMinimizedDock();
+                        this.schedulePersistFastCache();
+                        this.toast(`Permanently deleted ${targets.length} conversation(s)`);
+                        batchRun(targets, 8, (t) =>
+                            this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {})
+                        );
                     });
                 } else {
+                    const keySet = new Set(keys);
+                    const targets = [];
                     this.selectedKeys.clear();
                     for (const ck of keys) {
-                        const t = this.threads.find(x => x.compositeKey === ck);
-                        if (t) this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' }).catch(() => {});
-                        this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                        const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                        if (t) {
+                            if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                                const acc = this.accounts.find(a => a.email === t.accountEmail);
+                                if (acc && acc.unread > 0) acc.unread--;
+                            }
+                            t.inTrash = true;
+                            t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
+                            targets.push(t);
+                        }
                         this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
                         if (this.activeKey === ck) this.activeKey = null;
                     }
+                    this.threads = this.threads.filter(x => !keySet.has(x.compositeKey));
                     this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'trash', 'ALL', ''));
-                    this.renderAll();
+                    this.updateDocTitle();
+                    this.updateSplitPaneLayout();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    this.schedulePersistFastCache();
                     this.toast(`Moved ${keys.length} conversation(s) to Trash`);
+
+                    batchRun(targets, 8, (t) =>
+                        this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' }).catch(() => {})
+                    );
                 }
             },
 
@@ -8723,6 +9005,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.activeKey = null;
                 this.resetListScroll();
                 this.resetReaderScroll();
+                const allInboxKey = this.getViewCacheKey(this.accountScope, 'inbox', 'ALL', '');
+                if (this.currentFolder === 'inbox' && !this.searchQuery && this.completedViews.has(allInboxKey) && this.viewMap.has(allInboxKey)) {
+                    const allInbox = this.viewMap.get(allInboxKey) || [];
+                    const filtered = catId === 'ALL' ? allInbox : allInbox.filter(t => t.category === catId);
+                    const catKey = this.getViewCacheKey();
+                    this.viewMap.set(catKey, filtered);
+                    this.completedViews.add(catKey);
+                    this.threads = filtered;
+                    this.updateSplitPaneLayout();
+                    this.renderCategoryTabs();
+                    this.renderThreadList();
+                    return;
+                }
                 await this.loadCurrentMailbox();
             },
 
@@ -9380,46 +9675,47 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
                 if (!acc) return;
+                const toVal = document.getElementById('compTo').value.replace(/,\s*$/, '').trim();
+                const ccVal = document.getElementById('compCc').value.replace(/,\s*$/, '').trim();
+                const bccVal = document.getElementById('compBcc').value.replace(/,\s*$/, '').trim();
                 const subjVal = document.getElementById('compSubject').value.trim();
+                const bodyHtmlVal = document.getElementById('composeEditor').innerHTML.trim();
+                const attsCopy = [...this.composeAtts];
+                const metaSnap = { ...(this.composeReplyMeta || {}) };
+
+                // 0ms Instant UI close & feedback
+                this.closeCompose();
+                this.toast(metaSnap.draftId || metaSnap.draftMessageId ? 'Updating draft…' : 'Saving draft…');
+
                 const raw = buildMimeRaw({
                     fromEmail: acc.email,
                     fromName: acc.displayName,
-                    to: document.getElementById('compTo').value.replace(/,\s*$/, '').trim(),
-                    cc: document.getElementById('compCc').value.replace(/,\s*$/, '').trim(),
-                    bcc: document.getElementById('compBcc').value.replace(/,\s*$/, '').trim(),
+                    to: toVal,
+                    cc: ccVal,
+                    bcc: bccVal,
                     subject: subjVal,
-                    htmlBody: document.getElementById('composeEditor').innerHTML.trim(),
-                    inReplyTo: this.composeReplyMeta?.inReplyTo || '',
-                    references: this.composeReplyMeta?.references || '',
-                    attachments: [...this.composeAtts]
+                    htmlBody: bodyHtmlVal,
+                    inReplyTo: metaSnap.inReplyTo || '',
+                    references: metaSnap.references || '',
+                    attachments: attsCopy
                 });
+
                 try {
-                    let draftId = this.composeReplyMeta?.draftId || null;
-                    if (!draftId && (this.composeReplyMeta?.draftMessageId || this.composeReplyMeta?.threadId)) {
-                        draftId = await this.resolveGmailDraftId(acc.email, this.composeReplyMeta?.draftMessageId, this.composeReplyMeta?.threadId);
+                    let draftId = metaSnap.draftId || null;
+                    if (!draftId && (metaSnap.draftMessageId || metaSnap.threadId)) {
+                        draftId = await this.resolveGmailDraftId(acc.email, metaSnap.draftMessageId, metaSnap.threadId);
                     }
-
-                    const msgObj = {
-                        raw,
-                        ...(this.composeReplyMeta?.threadId ? { threadId: this.composeReplyMeta.threadId } : {})
-                    };
-
+                    const msgObj = { raw, ...(metaSnap.threadId ? { threadId: metaSnap.threadId } : {}) };
                     let savedResp = null;
                     if (draftId) {
                         savedResp = await this.gmailReq(acc.email, `/drafts/${encodeURIComponent(draftId)}`, {
                             method: 'PUT',
                             body: JSON.stringify({ id: draftId, message: msgObj })
                         }).catch(async () => {
-                            return await this.gmailReq(acc.email, '/drafts', {
-                                method: 'POST',
-                                body: JSON.stringify({ message: msgObj })
-                            });
+                            return await this.gmailReq(acc.email, '/drafts', { method: 'POST', body: JSON.stringify({ message: msgObj }) });
                         });
                     } else {
-                        savedResp = await this.gmailReq(acc.email, '/drafts', {
-                            method: 'POST',
-                            body: JSON.stringify({ message: msgObj })
-                        });
+                        savedResp = await this.gmailReq(acc.email, '/drafts', { method: 'POST', body: JSON.stringify({ message: msgObj }) });
                     }
 
                     if (savedResp?.id) {
@@ -9427,17 +9723,21 @@ ${(first.snippet || '').slice(0, 110)}`;
                         if (savedResp.message?.threadId) this.draftIdMap.set(`${acc.email}::thread::${savedResp.message.threadId}`, savedResp.id);
                     }
 
-                    const updatedThreadId = savedResp?.message?.threadId || this.composeReplyMeta?.threadId;
-                    if (updatedThreadId) {
-                        this.threadCache.delete(`${acc.email}::${updatedThreadId}`);
-                    }
+                    const updatedThreadId = savedResp?.message?.threadId || metaSnap.threadId;
                     this.invalidateDraftCaches(acc.email);
-                    this.closeCompose();
                     this.toast(draftId ? 'Draft updated in Gmail' : 'Saved to Gmail Drafts');
-                    if (this.currentFolder === 'drafts' || (updatedThreadId && this.activeKey === `${acc.email}::${updatedThreadId}`)) {
-                        await this.loadCurrentMailbox(true);
-                        if (updatedThreadId && this.activeKey === `${acc.email}::${updatedThreadId}`) {
-                            await this.openThread(`${acc.email}::${updatedThreadId}`);
+
+                    if (updatedThreadId) {
+                        const refreshed = await this.fetchThreadSummary(acc.email, updatedThreadId, 'full', true).catch(() => null);
+                        if (refreshed) {
+                            if (this.currentFolder === 'drafts' && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
+                                const rest = this.threads.filter(x => x.compositeKey !== refreshed.compositeKey);
+                                this.threads = [refreshed, ...rest].sort((a, b) => b.lastDate - a.lastDate);
+                                this.renderThreadList();
+                            }
+                            if (this.activeKey === refreshed.compositeKey) {
+                                this.renderReader();
+                            }
                         }
                     }
                 } catch (err) { this.toast(`Save draft failed: ${err.message}`); }
@@ -9447,56 +9747,95 @@ ${(first.snippet || '').slice(0, 110)}`;
                 let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
 
-                if (!t.fullLoaded || t.schemaV !== 2) {
-                    this.toast('Loading draft into editor…');
-                }
-                const freshT = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => t);
-                if (freshT) t = freshT;
-
-                const draftMsg = (specificMsgId && t.messages.find(m => m.id === specificMsgId))
-                    || [...(t.messages || [])].reverse().find(m => m.isDraft)
-                    || t.messages[t.messages.length - 1]
+                const pickDraftMsg = (th) => (specificMsgId && th.messages?.find(m => m.id === specificMsgId))
+                    || [...(th.messages || [])].reverse().find(m => m.isDraft)
+                    || th.messages?.[th.messages.length - 1]
                     || {};
 
-                const draftId = await this.resolveGmailDraftId(t.accountEmail, draftMsg.id, t.id);
+                const cachedMsg = pickDraftMsg(t);
+                const cachedDraftId = this.draftIdMap.get(`${t.accountEmail}::msg::${cachedMsg.id}`)
+                    || this.draftIdMap.get(`${t.accountEmail}::thread::${t.id}`)
+                    || null;
+                const initRawSub = (cachedMsg.subject || t.subject || '').trim();
+                const initSub = (initRawSub === '(No Subject)' || initRawSub === '(Draft)') ? '' : initRawSub;
+                const initBodyHtml = (t.fullLoaded && t.schemaV === 2)
+                    ? this.unwrapDraftBodyForEditor(cachedMsg.bodyHtml)
+                    : (cachedMsg.snippet ? `<p>${esc(cachedMsg.snippet)}</p>` : '<p><br></p>');
 
-                // Hydrate any non-inline file attachments on the draft so they remain attached when editing/sending
-                const hydratedAtts = [];
-                const rawAtts = (draftMsg.attachments || []).filter(a => !a.usedInline);
-                for (const a of rawAtts) {
-                    try {
-                        const fullA = await this.hydrateAttachmentBase64(t.accountEmail, a);
-                        if (fullA?.base64Data) {
-                            hydratedAtts.push({
-                                name: fullA.name,
-                                size: fullA.size,
-                                mimeType: fullA.mimeType,
-                                base64Data: fullA.base64Data
-                            });
-                        }
-                    } catch (_) {}
-                }
-
-                const rawSub = (draftMsg.subject || t.subject || '').trim();
-                const cleanSub = (rawSub === '(No Subject)' || rawSub === '(Draft)') ? '' : rawSub;
-                const cleanBodyHtml = this.unwrapDraftBodyForEditor(draftMsg.bodyHtml);
-
+                // 0ms Instant Compose Open using cached draft metadata!
                 this.openCompose({
                     fromEmail: t.accountEmail,
-                    to: draftMsg.to || '',
-                    cc: draftMsg.cc || '',
-                    bcc: draftMsg.bcc || '',
-                    subject: cleanSub,
-                    bodyHtml: cleanBodyHtml,
-                    attachments: hydratedAtts,
+                    to: cachedMsg.to || '',
+                    cc: cachedMsg.cc || '',
+                    bcc: cachedMsg.bcc || '',
+                    subject: initSub,
+                    bodyHtml: initBodyHtml,
+                    attachments: [],
                     threadId: t.id,
-                    draftId,
-                    draftMessageId: draftMsg.id || null,
+                    draftId: cachedDraftId,
+                    draftMessageId: cachedMsg.id || null,
                     compositeKey: t.compositeKey,
-                    inReplyTo: draftMsg.inReplyToHeader || '',
-                    references: draftMsg.referencesHeader || '',
-                    focusBody: Boolean(draftMsg.to)
+                    inReplyTo: cachedMsg.inReplyToHeader || '',
+                    references: cachedMsg.referencesHeader || '',
+                    focusBody: Boolean(cachedMsg.to)
                 });
+                const openedSessId = this.activeComposeId;
+
+                // Hydrate full HTML body, Gmail draftId & attachments in parallel in the background
+                (async () => {
+                    const [freshT, resolvedId] = await Promise.all([
+                        (!t.fullLoaded || t.schemaV !== 2)
+                            ? this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => t)
+                            : Promise.resolve(t),
+                        cachedDraftId
+                            ? Promise.resolve(cachedDraftId)
+                            : this.resolveGmailDraftId(t.accountEmail, cachedMsg.id, t.id)
+                    ]);
+                    const fullT = freshT || t;
+                    const fullMsg = pickDraftMsg(fullT);
+                    const finalDraftId = resolvedId || this.draftIdMap.get(`${t.accountEmail}::msg::${fullMsg.id}`) || null;
+
+                    const rawAtts = (fullMsg.attachments || []).filter(a => !a.usedInline);
+                    const hydratedAtts = await Promise.all(rawAtts.map(async (a) => {
+                        try {
+                            const fullA = await this.hydrateAttachmentBase64(t.accountEmail, a);
+                            return fullA?.base64Data
+                                ? { name: fullA.name, size: fullA.size, mimeType: fullA.mimeType, base64Data: fullA.base64Data }
+                                : null;
+                        } catch (_) { return null; }
+                    }));
+                    const validAtts = hydratedAtts.filter(Boolean);
+                    const fullCleanBody = this.unwrapDraftBodyForEditor(fullMsg.bodyHtml);
+
+                    const sess = this.composeSessions.find(s => s.id === openedSessId);
+                    if (!sess) return;
+                    sess.replyMeta = {
+                        ...sess.replyMeta,
+                        draftId: finalDraftId,
+                        draftMessageId: fullMsg.id || sess.replyMeta?.draftMessageId || null,
+                        inReplyTo: fullMsg.inReplyToHeader || sess.replyMeta?.inReplyTo || '',
+                        references: fullMsg.referencesHeader || sess.replyMeta?.references || ''
+                    };
+                    if (validAtts.length && !sess.attachments?.length) sess.attachments = validAtts;
+
+                    if (this.activeComposeId === openedSessId) {
+                        this.composeReplyMeta = { ...sess.replyMeta };
+                        if (!t.fullLoaded || t.schemaV !== 2) {
+                            const ed = document.getElementById('composeEditor');
+                            if (ed && ed.innerHTML.trim() === initBodyHtml.trim()) {
+                                ed.innerHTML = fullCleanBody;
+                                sess.bodyHtml = fullCleanBody;
+                            }
+                        }
+                        if (validAtts.length && !this.composeAtts.length) {
+                            this.composeAtts = validAtts;
+                            this.renderCompAtts();
+                        }
+                        this.updateComposeTitle();
+                    } else {
+                        sess.bodyHtml = fullCleanBody;
+                    }
+                })();
             },
 
             async resumeDraftFromReader() {
@@ -9511,45 +9850,53 @@ ${(first.snippet || '').slice(0, 110)}`;
                     || [...(t.messages || [])].reverse().find(m => m.isDraft)
                     || t.messages?.[t.messages.length - 1];
 
-                this.confirm('Discard Draft?', `Permanently discard draft "${t.subject || '(No Subject)'}"?`, async () => {
-                    try {
-                        const draftId = await this.resolveGmailDraftId(t.accountEmail, draftMsg?.id, t.id);
-                        if (draftId) {
-                            await this.gmailReq(t.accountEmail, `/drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' });
-                            if (draftMsg?.id) this.draftIdMap.delete(`${t.accountEmail}::msg::${draftMsg.id}`);
-                            this.draftIdMap.delete(`${t.accountEmail}::thread::${t.id}`);
-                        } else if (draftMsg?.id && (t.messages?.length || 0) > 1) {
-                            await this.gmailReq(t.accountEmail, `/messages/${encodeURIComponent(draftMsg.id)}`, { method: 'DELETE' });
-                        } else {
-                            await this.gmailReq(t.accountEmail, `/threads/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
-                        }
+                this.confirm('Discard Draft?', `Permanently discard draft "${t.subject || '(No Subject)'}"?`, () => {
+                    const accEmail = t.accountEmail;
+                    const tid = t.id;
+                    const dMsgId = draftMsg?.id || null;
+                    const isMultiMsg = (t.messages?.length || 0) > 1 && this.currentFolder !== 'drafts';
 
-                        if (this.composeReplyMeta?.compositeKey === compositeKey) {
-                            this.closeCompose();
-                        }
-                        const dockedMatching = this.composeSessions.filter(s => s.replyMeta?.compositeKey === compositeKey).map(s => s.id);
-                        if (dockedMatching.length) {
-                            this.composeSessions = this.composeSessions.filter(s => !dockedMatching.includes(s.id));
-                            this.minimizedComposes = this.minimizedComposes.filter(id => !dockedMatching.includes(id));
-                        }
-
-                        this.invalidateDraftCaches(t.accountEmail);
-                        if ((t.messages?.length || 0) <= 1 || this.currentFolder === 'drafts') {
-                            this.purgeThreadLocally(compositeKey);
-                            this.schedulePersistFastCache();
-                            this.renderAll();
-                        } else {
-                            const refreshed = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => null);
-                            if (refreshed) {
-                                const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
-                                if (idx >= 0) this.threads[idx] = refreshed;
-                            }
-                            this.renderAll();
-                        }
-                        this.toast('Draft discarded');
-                    } catch (err) {
-                        this.toast(`Discard draft failed: ${err.message}`);
+                    // 0ms Instant UI removal
+                    if (this.composeReplyMeta?.compositeKey === compositeKey) {
+                        this.closeCompose();
                     }
+                    const dockedMatching = this.composeSessions.filter(s => s.replyMeta?.compositeKey === compositeKey).map(s => s.id);
+                    if (dockedMatching.length) {
+                        this.composeSessions = this.composeSessions.filter(s => !dockedMatching.includes(s.id));
+                        this.minimizedComposes = this.minimizedComposes.filter(id => !dockedMatching.includes(id));
+                    }
+
+                    this.invalidateDraftCaches(accEmail);
+                    if (!isMultiMsg) {
+                        this.purgeThreadLocally(compositeKey);
+                    } else if (dMsgId) {
+                        t.messages = t.messages.filter(m => m.id !== dMsgId);
+                        t.isDraft = t.messages.some(m => m.isDraft);
+                    }
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    this.renderMinimizedDock();
+                    if (this.activeKey) this.renderReader();
+                    this.schedulePersistFastCache();
+                    this.toast('Draft discarded');
+
+                    // Background Gmail API delete
+                    (async () => {
+                        try {
+                            const draftId = await this.resolveGmailDraftId(accEmail, dMsgId, tid);
+                            if (draftId) {
+                                await this.gmailReq(accEmail, `/drafts/${encodeURIComponent(draftId)}`, { method: 'DELETE' });
+                                if (dMsgId) this.draftIdMap.delete(`${accEmail}::msg::${dMsgId}`);
+                                this.draftIdMap.delete(`${accEmail}::thread::${tid}`);
+                            } else if (dMsgId && isMultiMsg) {
+                                await this.gmailReq(accEmail, `/messages/${encodeURIComponent(dMsgId)}`, { method: 'DELETE' });
+                            } else {
+                                await this.gmailReq(accEmail, `/threads/${encodeURIComponent(tid)}`, { method: 'DELETE' });
+                            }
+                        } catch (err) {
+                            this.toast(`Discard draft failed: ${err.message}`);
+                        }
+                    })();
                 });
             },
 
@@ -9560,30 +9907,36 @@ ${(first.snippet || '').slice(0, 110)}`;
             async discardComposeDraft() {
                 const draftId = this.composeReplyMeta?.draftId;
                 const draftMsgId = this.composeReplyMeta?.draftMessageId;
+                const threadId = this.composeReplyMeta?.threadId;
                 const ck = this.composeReplyMeta?.compositeKey;
                 const fromEmail = document.getElementById('compFrom')?.value || this.accounts[0]?.email;
 
                 if (draftId || draftMsgId) {
-                    this.confirm('Discard Draft?', 'Permanently delete this saved draft from Gmail?', async () => {
-                        try {
-                            const resolvedId = draftId || await this.resolveGmailDraftId(fromEmail, draftMsgId, this.composeReplyMeta?.threadId);
-                            if (resolvedId) {
-                                await this.gmailReq(fromEmail, `/drafts/${encodeURIComponent(resolvedId)}`, { method: 'DELETE' });
-                            } else if (draftMsgId) {
-                                await this.gmailReq(fromEmail, `/messages/${encodeURIComponent(draftMsgId)}`, { method: 'DELETE' });
-                            }
-                            this.invalidateDraftCaches(fromEmail);
-                            if (ck && (this.currentFolder === 'drafts' || (this.threadCache.get(ck)?.messages?.length || 0) <= 1)) {
-                                this.purgeThreadLocally(ck);
-                            } else if (ck && this.composeReplyMeta?.threadId) {
-                                this.threadCache.delete(ck);
-                            }
-                            this.closeCompose();
-                            this.renderAll();
-                            this.toast('Draft discarded');
-                        } catch (err) {
-                            this.toast(`Discard failed: ${err.message}`);
+                    this.confirm('Discard Draft?', 'Permanently delete this saved draft from Gmail?', () => {
+                        this.invalidateDraftCaches(fromEmail);
+                        if (ck && (this.currentFolder === 'drafts' || (this.threadCache.get(ck)?.messages?.length || 0) <= 1)) {
+                            this.purgeThreadLocally(ck);
+                        } else if (ck && threadId) {
+                            this.threadCache.delete(ck);
                         }
+                        this.closeCompose();
+                        this.updateSplitPaneLayout();
+                        this.renderThreadList();
+                        if (this.activeKey) this.renderReader();
+                        this.toast('Draft discarded');
+
+                        (async () => {
+                            try {
+                                const resolvedId = draftId || await this.resolveGmailDraftId(fromEmail, draftMsgId, threadId);
+                                if (resolvedId) {
+                                    await this.gmailReq(fromEmail, `/drafts/${encodeURIComponent(resolvedId)}`, { method: 'DELETE' });
+                                } else if (draftMsgId) {
+                                    await this.gmailReq(fromEmail, `/messages/${encodeURIComponent(draftMsgId)}`, { method: 'DELETE' });
+                                }
+                            } catch (err) {
+                                this.toast(`Discard failed: ${err.message}`);
+                            }
+                        })();
                     });
                     return;
                 }
