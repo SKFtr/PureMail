@@ -99,9 +99,42 @@
             display: list-item !important;
             margin: 0.15rem 0;
         }
-        .rich-editor *:not(img) {
+        .rich-editor *:not(img):not(.pm-fwd-ctrl) {
             background-color: transparent !important;
             background-image: none !important;
+        }
+        .rich-editor .pm-fwd-item {
+            position: relative;
+            transition: border-color 0.15s ease;
+        }
+        .rich-editor .pm-fwd-item:hover {
+            border-left-color: #6366f1 !important;
+        }
+        html.dark .rich-editor .pm-fwd-item:hover {
+            border-left-color: #34d399 !important;
+        }
+        .rich-editor .pm-fwd-ctrl {
+            background-color: #fff1f2 !important;
+            color: #e11d48 !important;
+            border: 1px solid #fecdd3 !important;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .rich-editor .pm-fwd-ctrl:hover {
+            background-color: #e11d48 !important;
+            color: #ffffff !important;
+            border-color: #e11d48 !important;
+        }
+        html.dark .rich-editor .pm-fwd-ctrl {
+            background-color: rgba(244, 63, 94, 0.18) !important;
+            color: #fda4af !important;
+            border: 1px solid rgba(244, 63, 94, 0.4) !important;
+        }
+        html.dark .rich-editor .pm-fwd-ctrl:hover {
+            background-color: #e11d48 !important;
+            color: #ffffff !important;
+            border-color: #e11d48 !important;
         }
         #composeEditor img, #inlineReplyEditor img, #sigEditor img {
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
@@ -313,10 +346,8 @@
         html.dark #sigEditor {
             color: #f5f5f5;
         }
-        html.dark #composeEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *),
-        html.dark #inlineReplyEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *),
-        html.dark #sigEditor *:not(a):not([data-pm-color]):not([color]):not([style*="color"]):not([data-pm-color] *):not(font[color] *):not([style*="color"] *) {
-            color: #f5f5f5 !important;
+        .rich-editor [data-pm-color] {
+            color: var(--pm-fg) !important;
         }
         .pane-smooth { will-change: auto; }
         .email-row { contain: layout style; }
@@ -424,18 +455,20 @@
             <!-- Search + Adjacent Fast Refresh + Gmail Advanced Filter Popover -->
             <div class="flex-1 max-w-2xl mx-auto relative dropdown-root">
                 <div class="flex items-center gap-1.5">
-                    <form onsubmit="app.runSearchForm(event)" class="relative flex-1 flex items-center min-w-0">
-                        <i class="ph ph-magnifying-glass absolute left-3 text-slate-400 text-base pointer-events-none"></i>
-                        <input id="searchInput" data-ac="search" autocomplete="off" type="text" placeholder="Search mail by exact word, phrase, or sender... (Press /)" class="w-full pl-9 pr-36 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 outline-none select-text">
-                        <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden absolute right-[5.8rem] p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear search">
-                            <i class="ph-bold ph-x text-xs"></i>
-                        </button>
-                        <button type="button" id="searchAttModeBtn" onclick="app.toggleSearchIncludeAttachments()" class="absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" title="Attachment Search OFF (Mail Text Only) — Click to also search inside attachments">
-                            <i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">No Attach</span>
-                        </button>
-                        <button type="button" onclick="app.openAdvSearchPopover()" class="absolute right-1.5 p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700" title="Advanced Search &amp; Filter Builder">
-                            <i class="ph-bold ph-sliders-horizontal text-sm"></i>
-                        </button>
+                    <form onsubmit="app.runSearchForm(event)" class="relative flex-1 flex items-center min-w-0 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus-within:bg-white dark:focus-within:bg-slate-900 focus-within:border-brand-500 transition-colors">
+                        <i class="ph ph-magnifying-glass pl-3 text-slate-400 text-base shrink-0 pointer-events-none"></i>
+                        <input id="searchInput" data-ac="search" oninput="app.syncSearchClearBtn()" autocomplete="off" type="text" placeholder="Search mail by exact word, phrase, or sender... (Press /)" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs sm:text-sm bg-transparent outline-none select-text">
+                        <div class="flex items-center gap-1 pr-1.5 shrink-0">
+                            <button type="button" id="searchAttModeBtn" onclick="app.toggleSearchIncludeAttachments()" class="px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" title="Attachment Search OFF (Mail Text Only) — Click to also search inside attachments">
+                                <i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">Mail Only</span>
+                            </button>
+                            <button type="button" onclick="app.openAdvSearchPopover()" class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors" title="Advanced Search &amp; Filter Builder">
+                                <i class="ph-bold ph-sliders-horizontal text-sm"></i>
+                            </button>
+                            <button type="button" id="clearSearchBtn" onclick="app.clearSearch()" class="hidden w-6 h-6 rounded-lg bg-slate-200/80 dark:bg-slate-700/90 text-slate-600 dark:text-slate-200 hover:bg-rose-500 hover:text-white dark:hover:bg-rose-600 dark:hover:text-white inline-flex items-center justify-center transition-colors shrink-0" title="Clear search">
+                                <i class="ph-bold ph-x text-xs"></i>
+                            </button>
+                        </div>
                     </form>
                     <button type="button" id="headerRefreshBtn" onclick="app.syncNow(true)" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-200 hover:text-brand-600 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors" title="Refresh Mailbox Now (U)">
                         <i id="syncSpinnerIcon" class="ph-bold ph-arrows-clockwise text-base"></i>
@@ -443,9 +476,14 @@
                 </div>
 
                 <div id="advSearchPopover" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter' && document.getElementById('acDropdown')?.classList.contains('hidden') && ['INPUT','SELECT'].includes(event.target.tagName)){event.preventDefault();app.applyAdvSearch();}" class="popover-panel hidden absolute left-0 right-0 sm:min-w-[560px] max-w-[95vw] max-h-[calc(100vh-4.5rem)] overflow-y-auto mt-2 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 p-4 z-[70] text-xs animate-slide-up select-text">
-                    <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                        <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><i class="ph-bold ph-sliders-horizontal text-brand-500"></i> Precision Advanced Search (Entire Mail)</span>
-                        <button type="button" onclick="app.resetAdvSearch()" class="text-[11px] text-slate-400 hover:text-rose-500">Reset</button>
+                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                        <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0 truncate"><i class="ph-bold ph-sliders-horizontal text-brand-500 shrink-0"></i> <span class="truncate">Precision Advanced Search (Entire Mail)</span></span>
+                        <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                            <button type="button" onclick="app.resetAdvSearch()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-300 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Reset</button>
+                            <button type="button" onclick="app.closeAdvSearchPopover()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 hover:bg-rose-500 hover:text-white dark:hover:bg-rose-600 dark:hover:text-white inline-flex items-center justify-center transition-colors shrink-0" title="Close Precision Advanced Search">
+                                <i class="ph-bold ph-x text-sm"></i>
+                            </button>
+                        </div>
                     </div>
                     <div id="advSearchChipsBar" class="py-2 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
                         <button type="button" data-adv-chip="is:unread" onclick="event.stopPropagation();app.quickChip('is:unread')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors">is:unread</button>
@@ -457,16 +495,16 @@
                     </div>
                     <div class="pt-3 space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">From</label><input id="asFrom" data-ac="single" autocomplete="off" type="text" placeholder="sender@domain.com or name" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">To / Cc</label><input id="asTo" data-ac="single" autocomplete="off" type="text" placeholder="recipient@domain.com" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">From</label><div class="relative flex items-center"><input id="asFrom" data-ac="single" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="sender@domain.com or name" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asFrom" onclick="app.clearAdvInput('asFrom')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">To / Cc</label><div class="relative flex items-center"><input id="asTo" data-ac="single" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="recipient@domain.com" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asTo" onclick="app.clearAdvInput('asTo')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Subject</label><input id="asSubject" type="text" placeholder="Exact subject words..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Has the words (Body / Subject / File)</label><input id="asHas" type="text" placeholder="invoice, contract, &quot;exact phrase&quot;..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Subject</label><div class="relative flex items-center"><input id="asSubject" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="Exact subject words..." class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asSubject" onclick="app.clearAdvInput('asSubject')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Has the words (Body / Subject / File)</label><div class="relative flex items-center"><input id="asHas" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="invoice, contract, &quot;exact phrase&quot;..." class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asHas" onclick="app.clearAdvInput('asHas')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Doesn't have (Exclude)</label><input id="asNot" type="text" placeholder="newsletter promo" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Attachment Filename / Type</label><input id="asFilename" type="text" placeholder="e.g. invoice.pdf, xlsx, report" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Doesn't have (Exclude)</label><div class="relative flex items-center"><input id="asNot" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="newsletter promo" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asNot" onclick="app.clearAdvInput('asNot')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
+                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Attachment Filename / Type</label><div class="relative flex items-center"><input id="asFilename" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="e.g. invoice.pdf, xlsx, report" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asFilename" onclick="app.clearAdvInput('asFilename')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                             <div>
@@ -848,17 +886,29 @@
                         <div id="readerScroll" class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4 select-text min-w-0">
                             <div id="threadHeadEl" class="space-y-2 min-w-0"></div>
                             <div id="threadMsgsEl" class="space-y-3.5 min-w-0"></div>
-                            <div id="smartRepliesEl" class="flex flex-wrap gap-1.5 pt-1"></div>
+                            <div id="convBottomActionsWrap" class="pt-1 pb-4 space-y-3 min-w-0">
+                                <div id="smartRepliesEl" class="flex flex-wrap gap-1.5 empty:hidden"></div>
+                                <div id="convActionButtonsBar" class="flex flex-wrap items-center gap-2.5 empty:hidden"></div>
+                                <div id="convReplySlot" class="min-w-0 empty:hidden"></div>
+                            </div>
+                        </div>
 
-                            <!-- Inline Reply / Reply All / Forward Box -->
-                            <div id="inlineReplyBox" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs min-w-0">
+                        <!-- On-Demand Inline Reply / Reply All / Forward Composer (Hidden until user clicks Reply / Reply all / Forward) -->
+                        <div id="inlineReplyParking" class="hidden">
+                            <div id="inlineReplyBox" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-brand-300 dark:border-slate-700 shadow-lg min-w-0 animate-slide-up">
                                 <div class="px-4 py-2 rounded-t-2xl bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <div class="flex items-center gap-1">
-                                        <button onclick="app.setReplyMode('reply')" data-rm="reply" class="rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white">Reply</button>
-                                        <button onclick="app.setReplyMode('replyAll')" data-rm="replyAll" class="rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300">Reply All</button>
-                                        <button onclick="app.setReplyMode('forward')" data-rm="forward" class="rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300">Forward</button>
+                                    <div class="flex items-center gap-1 flex-wrap">
+                                        <button type="button" onclick="app.setReplyMode('reply')" data-rm="reply" class="rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white inline-flex items-center gap-1"><i class="ph-bold ph-arrow-bend-up-left"></i><span>Reply</span></button>
+                                        <button type="button" onclick="app.setReplyMode('replyAll')" data-rm="replyAll" class="rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1"><i class="ph-bold ph-arrow-bend-double-up-left"></i><span>Reply all</span></button>
+                                        <button type="button" onclick="app.setReplyMode('forward')" data-rm="forward" class="rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1"><i class="ph-bold ph-arrow-bend-up-right"></i><span>Forward</span></button>
                                     </div>
-                                    <span id="inlineFromHint" class="text-[11px] text-slate-400 truncate"></span>
+                                    <div class="flex items-center gap-2 ml-auto min-w-0">
+                                        <span id="inlineReplyTargetHint" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[220px]"></span>
+                                        <span id="inlineFromHint" class="hidden sm:inline text-[11px] text-slate-400 truncate max-w-[160px]"></span>
+                                        <button type="button" onclick="app.closeInlineReplyBox()" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors" title="Close reply box">
+                                            <i class="ph-bold ph-x text-xs"></i>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div id="inlineFwdFields" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
                                     <div class="flex items-start gap-2">
@@ -885,16 +935,20 @@
                                         </div>
                                         <button type="button" onclick="app.openContactsModal('inlineFwdBcc')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
                                     </div>
+                                    <div id="inlineFwdChainBar" class="hidden pt-1.5 border-t border-slate-100 dark:border-slate-800"></div>
                                 </div>
 
                                 <div id="inlineToolbarWrap" class="px-3 py-1.5 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                                    <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
-                                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('inlineReplyEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
-                                        <button type="button" id="inlineReplyEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('inlineReplyEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
-                                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('inlineReplyEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                                    <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
+                                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.changeEditorFontSize('inlineReplyEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
+                                        <button type="button" id="inlineReplyEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.toggleFontSizeMenu('inlineReplyEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
+                                            <span id="inlineReplyEditorSizeLabel">14</span>
+                                            <i class="ph-bold ph-caret-down text-[8px] text-slate-400"></i>
+                                        </button>
+                                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.changeEditorFontSize('inlineReplyEditor', 1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Increase Text Size"><i class="ph-bold ph-plus text-[10px]"></i></button>
                                     </div>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
@@ -924,7 +978,7 @@
                                 </div>
 
                                 <div class="p-4">
-                                    <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply (Press R)... Select text or click any picture to insert a link!" class="rich-editor min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
+                                    <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply... Select text or click the size number to customize text!" class="rich-editor min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
                                     <div id="inlineFwdAtts" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
                                     <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                                         <div class="flex items-center gap-2">
@@ -935,13 +989,16 @@
                                             </label>
                                             <button type="button" onclick="app.popoutInlineReply()" class="text-xs text-slate-500 hover:text-brand-600 flex items-center gap-1"><i class="ph ph-arrows-out-simple"></i> Full editor</button>
                                         </div>
-                                        <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
-                                            <button onclick="app.sendInline()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
-                                                <i class="ph-bold ph-paper-plane-right"></i><span id="inlineSendLabel">Send Reply</span>
-                                            </button>
-                                            <button onclick="app.openScheduleModal('inline')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
-                                                <i class="ph-bold ph-clock"></i>
-                                            </button>
+                                        <div class="flex items-center gap-1.5">
+                                            <button type="button" onclick="app.closeInlineReplyBox()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors" title="Discard reply"><i class="ph ph-trash text-base"></i></button>
+                                            <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
+                                                <button type="button" onclick="app.sendInline()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                                                    <i class="ph-bold ph-paper-plane-right"></i><span id="inlineSendLabel">Send Reply</span>
+                                                </button>
+                                                <button type="button" onclick="app.openScheduleModal('inline')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
+                                                    <i class="ph-bold ph-clock"></i>
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1034,16 +1091,20 @@
                     </div>
                 </div>
                 <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
+                <div id="compFwdChainBar" class="hidden py-1.5"></div>
             </div>
 
             <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
-                    <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
-                    <button type="button" id="composeEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('composeEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
-                    <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('composeEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
+                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
+                    <button type="button" id="composeEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleFontSizeMenu('composeEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
+                        <span id="composeEditorSizeLabel">14</span>
+                        <i class="ph-bold ph-caret-down text-[8px] text-slate-400"></i>
+                    </button>
+                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', 1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Increase Text Size"><i class="ph-bold ph-plus text-[10px]"></i></button>
                 </div>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
@@ -1100,22 +1161,22 @@
     <!-- CONTACTS & MAIL GROUPS STUDIO MODAL (Gmail-Style Contacts + Group Labels) -->
     <div id="contactsModal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="app.closeModal('contactsModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl max-h-[92vh] flex flex-col text-xs select-text" onclick="event.stopPropagation()">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
                         <i class="ph-bold ph-address-book text-xl"></i>
                     </div>
-                    <div>
-                        <h3 class="font-bold text-base text-slate-900 dark:text-white">Contacts &amp; Mail Groups</h3>
-                        <p class="text-[11px] text-slate-400">Save contacts, organize Mail Groups, and type group names in Compose to email everyone at once</p>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-base text-slate-900 dark:text-white truncate">Contacts &amp; Mail Groups</h3>
+                        <p class="text-[11px] text-slate-400 line-clamp-2 sm:truncate">Save contacts, organize Mail Groups, and type group names in Compose to email everyone at once</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <span id="contactSyncStatusText" class="hidden sm:inline text-[11px] text-emerald-600 dark:text-emerald-400 font-medium"></span>
-                    <button type="button" onclick="app.importGoogleContacts()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold flex items-center gap-1.5">
+                <div class="flex items-center justify-end gap-2 shrink-0 ml-auto self-start">
+                    <span id="contactSyncStatusText" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap"></span>
+                    <button type="button" onclick="app.importGoogleContacts()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
                         <i class="ph-bold ph-google-logo text-brand-600"></i><span>Sync Mail Contacts</span>
                     </button>
-                    <button type="button" onclick="app.closeModal('contactsModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i class="ph-bold ph-x"></i></button>
+                    <button type="button" onclick="app.closeModal('contactsModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-rose-500 shrink-0" title="Close"><i class="ph-bold ph-x text-sm"></i></button>
                 </div>
             </div>
 
@@ -1178,6 +1239,9 @@
 
     <!-- FLOATING RICH TEXT COLOR PALETTE POPOVER -->
     <div id="editorColorPopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 text-xs space-y-2.5 select-none animate-slide-up"></div>
+
+    <!-- FLOATING RICH TEXT FONT SIZE PICKER POPOVER -->
+    <div id="editorSizePopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-2 text-xs select-none animate-slide-up flex flex-col overflow-hidden"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
     <div id="linkModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
@@ -1423,10 +1487,13 @@
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                    <div class="inline-flex items-center rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 p-0.5 mx-0.5" title="Decrease / Increase Text Size">
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('sigEditor', -1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11px] leading-none text-slate-700 dark:text-slate-200" title="Decrease Text Size">A&minus;</button>
-                        <button type="button" id="sigEditorSizeLabel" onmousedown="event.preventDefault()" onclick="app.resetEditorFontSize('sigEditor')" class="px-1 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-300 min-w-[28px] text-center" title="Current Text Size — Click to reset to 14px">14px</button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.changeEditorFontSize('sigEditor', 1)" class="px-1.5 py-0.5 rounded hover:bg-white dark:hover:bg-slate-700 font-bold text-[11.5px] leading-none text-slate-700 dark:text-slate-200" title="Increase Text Size">A+</button>
+                    <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
+                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.changeEditorFontSize('sigEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
+                        <button type="button" id="sigEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.toggleFontSizeMenu('sigEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
+                            <span id="sigEditorSizeLabel">14</span>
+                            <i class="ph-bold ph-caret-down text-[8px] text-slate-400"></i>
+                        </button>
+                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.changeEditorFontSize('sigEditor', 1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Increase Text Size"><i class="ph-bold ph-plus text-[10px]"></i></button>
                     </div>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
@@ -1615,6 +1682,13 @@
             const d = document.createElement('div');
             d.textContent = s ?? '';
             return d.innerHTML;
+        };
+
+        const decodeHtmlEntities = (s) => {
+            if (!s || !String(s).includes('&')) return s ?? '';
+            const txt = document.createElement('textarea');
+            txt.innerHTML = s;
+            return txt.value;
         };
 
         const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -2289,6 +2363,18 @@
             try {
                 const doc = new DOMParser().parseFromString(rawEditorHtml || '<p></p>', 'text/html');
                 doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+                doc.querySelectorAll('.pm-fwd-ctrl, [data-pm-remove-fwd], [data-pm-remove-nested-quote]').forEach(el => el.remove());
+                doc.querySelectorAll('.pm-fwd-history').forEach(hist => {
+                    if (!hist.querySelector('.pm-fwd-item') && !(hist.textContent || '').trim()) hist.remove();
+                });
+                doc.querySelectorAll('[contenteditable], [data-pm-fwd-id], [data-pm-fwd-order], [data-pm-fwd-sender], [data-pm-fwd-heading], .pm-fwd-item, .pm-fwd-nested-quote').forEach(el => {
+                    el.removeAttribute('contenteditable');
+                    el.removeAttribute('data-pm-fwd-id');
+                    el.removeAttribute('data-pm-fwd-order');
+                    el.removeAttribute('data-pm-fwd-sender');
+                    el.removeAttribute('data-pm-fwd-heading');
+                    el.classList.remove('pm-fwd-item', 'pm-fwd-nested-quote');
+                });
 
                 doc.querySelectorAll('*').forEach(el => {
                     el.removeAttribute('bgcolor');
@@ -2701,7 +2787,14 @@
             lastInlineThreadKey: null,
             recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [] },
             colorPopoverEditorId: 'composeEditor',
+            sizePopoverEditorId: 'composeEditor',
             editorLastColor: { composeEditor: '#4f46e5', inlineReplyEditor: '#4f46e5', sigEditor: '#4f46e5' },
+            editorActiveFontSize: { composeEditor: 14, inlineReplyEditor: 14, sigEditor: 14 },
+            inlineReplyState: { open: false, threadKey: null, msgId: null, scope: 'conv' },
+            inlineFwdChain: null,
+            composeFwdChain: null,
+            nextPageTokens: {},
+            loadingMorePage: false,
             sigStudioState: { activeScope: '', activeSlotId: 'sig_1', catalog: {}, defaults: {} },
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
@@ -3008,10 +3101,28 @@
             schedulePersistFastCache() {
                 if (this.idbSaveTimer) clearTimeout(this.idbSaveTimer);
                 this.idbSaveTimer = setTimeout(() => {
-                    const entries = [...this.threadCache.entries()].slice(-2500);
-                    FastDB.set('threadCache_v1', entries);
-                    FastDB.set('folderCache_v1', [...this.folderCache.entries()]);
-                }, 900);
+                    const runIdlePersist = () => {
+                        try {
+                            const liteEntries = [...this.threadCache.entries()].slice(-450).map(([k, t]) => [k, {
+                                ...t,
+                                fullLoaded: false,
+                                _searchBodyHydrated: false,
+                                schemaV: 1,
+                                attachments: [],
+                                messages: (t.messages || []).slice(-3).map(m => ({
+                                    ...m,
+                                    plainBodyText: '',
+                                    bodyHtml: `<p>${esc(m.snippet || '')}</p>`,
+                                    attachments: []
+                                }))
+                            }]);
+                            FastDB.set('threadCache_v1', liteEntries);
+                            FastDB.set('folderCache_v1', [...this.folderCache.entries()]);
+                        } catch (_) {}
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(runIdlePersist, { timeout: 3500 });
+                    else setTimeout(runIdlePersist, 60);
+                }, 2200);
             },
 
             saveMeta() {
@@ -3494,7 +3605,13 @@
                     const isChipBox = Boolean(inp.dataset.recipChip);
 
                     inp.addEventListener('input', () => {
-                        if (id === 'searchInput') document.getElementById('advSearchPopover')?.classList.add('hidden');
+                        if (id === 'searchInput') {
+                            document.getElementById('advSearchPopover')?.classList.add('hidden');
+                            this.syncSearchClearBtn();
+                        }
+                        if (inp.hasAttribute('oninput') && id.startsWith('as')) {
+                            this.syncAdvInputClearBtn(inp);
+                        }
                         if (isChipBox && /[,;]/.test(inp.value)) {
                             const parts = inp.value.split(/[,;]+/);
                             const completeParts = parts.slice(0, -1).join(',');
@@ -3857,6 +3974,7 @@
                 if (item.kind === 'search_folder') {
                     dd.classList.add('hidden');
                     inputEl.value = `${item.labelOp} `;
+                    this.syncSearchClearBtn();
                     inputEl.focus();
                     return;
                 }
@@ -3900,6 +4018,7 @@
                     inputEl.value = isMulti ? `${prefix}${item.email}, ${suffix.replace(/^,\s*/, '')}` : item.email;
                 }
 
+                if (inputEl.id?.startsWith('as')) this.syncAdvInputClearBtn(inputEl);
                 dd.classList.add('hidden');
                 inputEl.focus();
             },
@@ -3912,6 +4031,10 @@
                     this.editContact(editContactId);
                 } else {
                     this.resetContactForm();
+                }
+                const statusEl = document.getElementById('contactSyncStatusText');
+                if (statusEl && !this.contactSyncing) {
+                    statusEl.textContent = `Auto-synced (${this.getUnifiedContactsCount()})`;
                 }
                 this.renderContactsModal();
                 this.openModal('contactsModal');
@@ -4179,8 +4302,29 @@
                             } catch (_) {}
                         }
                     });
+                    ed.addEventListener('mousedown', (e) => {
+                        const fwdCtrl = e.target.closest('[data-pm-remove-fwd], [data-pm-remove-nested-quote]');
+                        if (fwdCtrl && ed.contains(fwdCtrl)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }
+                    });
                     ed.addEventListener('click', (e) => {
                         this.activeEditorId = editorId;
+                        const rmFwdBtn = e.target.closest('[data-pm-remove-fwd]');
+                        if (rmFwdBtn && ed.contains(rmFwdBtn)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            this.removeForwardedChainMessage(editorId, rmFwdBtn.getAttribute('data-pm-remove-fwd'));
+                            return;
+                        }
+                        const rmNestedBtn = e.target.closest('[data-pm-remove-nested-quote]');
+                        if (rmNestedBtn && ed.contains(rmNestedBtn)) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            this.removeNestedQuoteBlock(editorId, rmNestedBtn);
+                            return;
+                        }
                         const img = e.target.closest('img');
                         if (img && ed.contains(img)) {
                             e.preventDefault(); e.stopPropagation();
@@ -4554,104 +4698,206 @@
             },
 
             syncEditorContentBuffer(editorId) {
-                if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
-                else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
+                if (editorId === 'composeEditor') {
+                    this.syncActiveComposeSessionFromDOM();
+                    if (this.composeFwdChain) this.renderForwardChainBar('composeEditor');
+                } else if (editorId === 'inlineReplyEditor') {
+                    if (this.inlineFwdChain) this.renderForwardChainBar('inlineReplyEditor');
+                } else if (editorId === 'sigEditor') {
+                    this.syncSigStudioEditorBuffer(true);
+                }
             },
 
             detectEditorFontSizePx(editorId) {
                 const ed = document.getElementById(editorId);
-                if (!ed) return 14;
+                if (!ed) return this.editorActiveFontSize[editorId] || 14;
                 const sel = window.getSelection();
-                let node = null;
+                let range = null;
                 if (sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
-                    node = sel.anchorNode;
+                    range = sel.getRangeAt(0);
                 } else if (this.savedRanges[editorId] && ed.contains(this.savedRanges[editorId].startContainer)) {
-                    node = this.savedRanges[editorId].startContainer;
+                    range = this.savedRanges[editorId];
                 }
-                const el = node ? (node.nodeType === 1 ? node : node.parentElement) : ed;
+                if (!range) return this.editorActiveFontSize[editorId] || 14;
+
+                let node = range.startContainer;
+                if (!range.collapsed && node.nodeType === 1 && node.childNodes[range.startOffset]) {
+                    node = node.childNodes[range.startOffset];
+                }
+                const el = node.nodeType === 1 ? node : node.parentElement;
                 if (el && ed.contains(el)) {
                     const explicitSpan = el.closest?.('[data-pm-fontsize]');
-                    if (explicitSpan?.dataset?.pmFontsize) {
-                        const parsed = parseInt(explicitSpan.dataset.pmFontsize, 10);
-                        if (parsed >= 8 && parsed <= 72) return parsed;
+                    if (explicitSpan && ed.contains(explicitSpan)) {
+                        const parsed = parseInt(explicitSpan.getAttribute('data-pm-fontsize'), 10);
+                        if (parsed >= 8 && parsed <= 96) return parsed;
                     }
                     const computed = parseFloat(window.getComputedStyle(el).fontSize);
-                    if (!isNaN(computed) && computed >= 8 && computed <= 72) return Math.round(computed);
+                    if (!isNaN(computed) && computed >= 8 && computed <= 96) return Math.round(computed);
                 }
-                return 14;
+                return this.editorActiveFontSize[editorId] || 14;
             },
 
             refreshEditorToolbarReadout(editorId) {
+                const px = this.detectEditorFontSizePx(editorId);
+                this.editorActiveFontSize[editorId] = px;
                 const lbl = document.getElementById(`${editorId}SizeLabel`);
-                if (lbl) {
-                    const px = this.detectEditorFontSizePx(editorId);
-                    lbl.textContent = `${px}px`;
-                }
+                if (lbl) lbl.textContent = String(px);
+            },
+
+            toggleFontSizeMenu(editorId, btnEl) {
+                const pop = document.getElementById('editorSizePopover');
+                if (!pop) return;
+                const isSameOpen = !pop.classList.contains('hidden') && this.sizePopoverEditorId === editorId;
+                this.closeAllPopovers();
+                if (isSameOpen) return;
+
+                this.sizePopoverEditorId = editorId;
+                const curPx = this.detectEditorFontSizePx(editorId);
+                const presets = [
+                    { px: 8, tag: '' }, { px: 9, tag: '' }, { px: 10, tag: 'Small' },
+                    { px: 11, tag: '' }, { px: 12, tag: '' }, { px: 13, tag: '' },
+                    { px: 14, tag: 'Normal' }, { px: 16, tag: '' }, { px: 18, tag: 'Medium' },
+                    { px: 20, tag: '' }, { px: 22, tag: '' }, { px: 24, tag: 'Large' },
+                    { px: 28, tag: '' }, { px: 32, tag: 'Huge' }, { px: 36, tag: '' },
+                    { px: 48, tag: '' }, { px: 72, tag: '' }
+                ];
+
+                pop.innerHTML = `
+                    <div class="px-2.5 pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Text Size (px)</div>
+                        <div class="flex items-center gap-1">
+                            <input id="customFontSizeInput" type="number" min="8" max="96" value="${curPx}" onkeydown="if(event.key==='Enter'){event.preventDefault();app.applyEditorFontSize('${editorId}', this.value, true);}" class="w-full px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs outline-none focus:border-brand-500 select-text">
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.applyEditorFontSize('${editorId}', document.getElementById('customFontSizeInput')?.value, true)" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold shrink-0">Set</button>
+                        </div>
+                    </div>
+                    <div class="max-h-52 overflow-y-auto overscroll-contain py-0.5">
+                        ${presets.map(p => {
+                            const active = p.px === curPx;
+                            return `
+                                <button type="button" data-size-opt="${p.px}" onmousedown="event.preventDefault()" onclick="app.applyEditorFontSize('${editorId}', ${p.px}, true)" class="w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/20 text-brand-700 dark:text-emerald-300 font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'}">
+                                    <span class="font-mono text-xs">${p.px}px</span>
+                                    <span class="text-[10px] text-slate-400 ml-auto">${p.tag}</span>
+                                    ${active ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400"></i>' : '<span class="w-3"></span>'}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                this.positionFloatingPopover(pop, btnEl || document.getElementById(`${editorId}SizeBtn`), false, 290);
+                requestAnimationFrame(() => {
+                    pop.querySelector(`[data-size-opt="${curPx}"]`)?.scrollIntoView({ block: 'nearest' });
+                });
             },
 
             changeEditorFontSize(editorId, stepDelta) {
-                const ed = document.getElementById(editorId);
-                if (!ed) return;
-                const steps = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36];
-                const curPx = this.detectEditorFontSizePx(editorId);
-                let closestIdx = 0;
-                let bestDiff = Infinity;
-                steps.forEach((s, idx) => {
-                    const d = Math.abs(s - curPx);
-                    if (d < bestDiff) { bestDiff = d; closestIdx = idx; }
-                });
-                const nextIdx = Math.max(0, Math.min(steps.length - 1, closestIdx + (stepDelta > 0 ? 1 : -1)));
-                const nextPx = steps[nextIdx];
+                const steps = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48, 72];
+                const curPx = this.editorActiveFontSize[editorId] || this.detectEditorFontSizePx(editorId);
+                let idx = steps.findIndex(s => s >= curPx);
+                if (idx === -1) idx = steps.length - 1;
+                else if (steps[idx] > curPx && stepDelta > 0) idx = Math.max(0, idx - 1);
+                const nextPx = steps[Math.max(0, Math.min(steps.length - 1, idx + (stepDelta > 0 ? 1 : -1)))];
+                this.applyEditorFontSize(editorId, nextPx, false);
+            },
 
-                const range = this.restoreEditorSelection(editorId);
+            resetEditorFontSize(editorId) {
+                this.applyEditorFontSize(editorId, 14, true);
+            },
+
+            applyEditorFontSize(editorId, rawPx, closeMenu = true) {
+                const ed = document.getElementById(editorId);
+                const px = Math.max(8, Math.min(96, Math.round(Number(rawPx) || 14)));
+                if (!ed) return;
+
+                this.editorActiveFontSize[editorId] = px;
+                const lbl = document.getElementById(`${editorId}SizeLabel`);
+                if (lbl) lbl.textContent = String(px);
+
+                let range = this.restoreEditorSelection(editorId);
                 const sel = window.getSelection();
                 if (!range || !sel) return;
 
-                if (!range.collapsed) {
-                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
-                    document.execCommand('fontSize', false, '7');
-                    const createdFonts = [...ed.querySelectorAll('font[size="7"]')];
-                    const convertedSpans = [];
-                    createdFonts.forEach(fn => {
-                        const sp = document.createElement('span');
-                        sp.setAttribute('data-pm-fontsize', String(nextPx));
-                        sp.style.fontSize = `${nextPx}px`;
-                        sp.style.lineHeight = '1.45';
-                        if (fn.getAttribute('color')) {
-                            sp.setAttribute('data-pm-color', '1');
-                            sp.style.color = fn.getAttribute('color');
-                        }
-                        while (fn.firstChild) sp.appendChild(fn.firstChild);
-                        sp.querySelectorAll('[style*="font-size"], [data-pm-fontsize], font[size]').forEach(inner => {
-                            inner.style.fontSize = '';
-                            inner.removeAttribute('data-pm-fontsize');
-                            if (inner.tagName === 'FONT') inner.removeAttribute('size');
-                        });
-                        fn.replaceWith(sp);
-                        convertedSpans.push(sp);
-                    });
-                    if (convertedSpans.length) {
-                        const newRange = document.createRange();
-                        newRange.setStartBefore(convertedSpans[0]);
-                        newRange.setEndAfter(convertedSpans[convertedSpans.length - 1]);
+                if (range.collapsed && editorId !== 'sigEditor') {
+                    const anc = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                    if (anc?.closest?.('[data-pm-sig], .pm-fwd-history')) {
+                        range = this.ensureEditableBodyRange(ed);
                         sel.removeAllRanges();
-                        sel.addRange(newRange);
-                        this.savedRanges[editorId] = newRange.cloneRange();
+                        sel.addRange(range);
+                    }
+                }
+
+                if (!range.collapsed) {
+                    if (range.endContainer.nodeType === 3 && range.endOffset < range.endContainer.nodeValue.length) {
+                        range.endContainer.splitText(range.endOffset);
+                    }
+                    if (range.startContainer.nodeType === 3 && range.startOffset > 0) {
+                        const sameNode = range.endContainer === range.startContainer;
+                        const origEnd = range.endOffset;
+                        const origStart = range.startOffset;
+                        const mid = range.startContainer.splitText(origStart);
+                        range.setStartBefore(mid);
+                        if (sameNode) range.setEnd(mid, Math.max(0, origEnd - origStart));
+                    }
+
+                    const textNodes = [];
+                    const walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null);
+                    let tn;
+                    while ((tn = walker.nextNode())) {
+                        if (!tn.nodeValue) continue;
+                        if (editorId !== 'sigEditor' && tn.parentElement?.closest?.('[data-pm-sig], .pm-fwd-history')) continue;
+                        if (!/\S/.test(tn.nodeValue) && ['DIV', 'UL', 'OL', 'TR', 'TBODY', 'TABLE'].includes(tn.parentElement?.tagName)) continue;
+                        try {
+                            if (range.comparePoint(tn, 0) >= 0 && range.comparePoint(tn, tn.nodeValue.length) <= 0) {
+                                textNodes.push(tn);
+                            }
+                        } catch (_) {}
+                    }
+
+                    if (textNodes.length) {
+                        textNodes.forEach(node => {
+                            const parent = node.parentElement;
+                            if (parent && parent.tagName === 'SPAN' && parent.hasAttribute('data-pm-fontsize') && parent.childNodes.length === 1) {
+                                parent.setAttribute('data-pm-fontsize', String(px));
+                                parent.style.fontSize = `${px}px`;
+                                parent.style.lineHeight = '1.45';
+                            } else {
+                                const sp = document.createElement('span');
+                                sp.setAttribute('data-pm-fontsize', String(px));
+                                sp.style.fontSize = `${px}px`;
+                                sp.style.lineHeight = '1.45';
+                                node.parentNode.insertBefore(sp, node);
+                                sp.appendChild(node);
+                            }
+                            const li = node.parentElement?.closest?.('li');
+                            if (li && ed.contains(li)) li.style.fontSize = `${px}px`;
+                        });
+
+                        const firstT = textNodes[0];
+                        const lastT = textNodes[textNodes.length - 1];
+                        const nr = document.createRange();
+                        nr.setStart(firstT, 0);
+                        nr.setEnd(lastT, lastT.nodeValue.length);
+                        sel.removeAllRanges();
+                        sel.addRange(nr);
+                        this.savedRanges[editorId] = nr.cloneRange();
                     }
                 } else {
                     const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
                     const existingSized = anchorEl?.closest?.('span[data-pm-fontsize]');
                     if (existingSized && ed.contains(existingSized) && (existingSized.textContent || '').replace(/\u200B/g, '') === '') {
-                        existingSized.setAttribute('data-pm-fontsize', String(nextPx));
-                        existingSized.style.fontSize = `${nextPx}px`;
+                        existingSized.setAttribute('data-pm-fontsize', String(px));
+                        existingSized.style.fontSize = `${px}px`;
                     } else {
                         const sp = document.createElement('span');
-                        sp.setAttribute('data-pm-fontsize', String(nextPx));
-                        sp.style.fontSize = `${nextPx}px`;
+                        sp.setAttribute('data-pm-fontsize', String(px));
+                        sp.style.fontSize = `${px}px`;
                         sp.style.lineHeight = '1.45';
                         const zwsp = document.createTextNode('\u200B');
                         sp.appendChild(zwsp);
-                        range.insertNode(sp);
+                        if (existingSized && ed.contains(existingSized) && range.endOffset === (range.endContainer.nodeValue?.length ?? range.endContainer.childNodes.length)) {
+                            existingSized.after(sp);
+                        } else {
+                            range.insertNode(sp);
+                        }
                         const caret = document.createRange();
                         caret.setStart(zwsp, 1);
                         caret.collapse(true);
@@ -4661,59 +4907,8 @@
                     }
                 }
 
-                const lbl = document.getElementById(`${editorId}SizeLabel`);
-                if (lbl) lbl.textContent = `${nextPx}px`;
                 this.syncEditorContentBuffer(editorId);
-            },
-
-            resetEditorFontSize(editorId) {
-                const ed = document.getElementById(editorId);
-                if (!ed) return;
-                const range = this.restoreEditorSelection(editorId);
-                const sel = window.getSelection();
-                if (range && !range.collapsed && sel) {
-                    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
-                    document.execCommand('fontSize', false, '7');
-                    const createdFonts = [...ed.querySelectorAll('font[size="7"]')];
-                    const converted = [];
-                    createdFonts.forEach(fn => {
-                        const sp = document.createElement('span');
-                        sp.setAttribute('data-pm-fontsize', '14');
-                        sp.style.fontSize = '14px';
-                        while (fn.firstChild) sp.appendChild(fn.firstChild);
-                        sp.querySelectorAll('[style*="font-size"], [data-pm-fontsize], font[size]').forEach(inner => {
-                            inner.style.fontSize = '';
-                            inner.removeAttribute('data-pm-fontsize');
-                            if (inner.tagName === 'FONT') inner.removeAttribute('size');
-                        });
-                        fn.replaceWith(sp);
-                        converted.push(sp);
-                    });
-                    if (converted.length) {
-                        const nr = document.createRange();
-                        nr.setStartBefore(converted[0]);
-                        nr.setEndAfter(converted[converted.length - 1]);
-                        sel.removeAllRanges();
-                        sel.addRange(nr);
-                        this.savedRanges[editorId] = nr.cloneRange();
-                    }
-                } else if (range && sel) {
-                    const sp = document.createElement('span');
-                    sp.setAttribute('data-pm-fontsize', '14');
-                    sp.style.fontSize = '14px';
-                    const zwsp = document.createTextNode('\u200B');
-                    sp.appendChild(zwsp);
-                    range.insertNode(sp);
-                    const caret = document.createRange();
-                    caret.setStart(zwsp, 1);
-                    caret.collapse(true);
-                    sel.removeAllRanges();
-                    sel.addRange(caret);
-                    this.savedRanges[editorId] = caret.cloneRange();
-                }
-                const lbl = document.getElementById(`${editorId}SizeLabel`);
-                if (lbl) lbl.textContent = '14px';
-                this.syncEditorContentBuffer(editorId);
+                if (closeMenu) document.getElementById('editorSizePopover')?.classList.add('hidden');
             },
 
             toggleColorPickerMenu(editorId, btnEl) {
@@ -4789,9 +4984,11 @@
                         const sp = document.createElement('span');
                         sp.setAttribute('data-pm-color', '1');
                         sp.style.color = hexColor;
+                        sp.style.setProperty('--pm-fg', hexColor);
                         while (fn.firstChild) sp.appendChild(fn.firstChild);
                         sp.querySelectorAll('[data-pm-color], [style*="color"], font[color]').forEach(inner => {
                             inner.style.color = '';
+                            inner.style.removeProperty('--pm-fg');
                             inner.removeAttribute('data-pm-color');
                             if (inner.tagName === 'FONT') inner.removeAttribute('color');
                         });
@@ -4811,10 +5008,12 @@
                     const existingColored = anchorEl?.closest?.('span[data-pm-color]');
                     if (existingColored && ed.contains(existingColored) && (existingColored.textContent || '').replace(/\u200B/g, '') === '') {
                         existingColored.style.color = hexColor;
+                        existingColored.style.setProperty('--pm-fg', hexColor);
                     } else {
                         const sp = document.createElement('span');
                         sp.setAttribute('data-pm-color', '1');
                         sp.style.color = hexColor;
+                        sp.style.setProperty('--pm-fg', hexColor);
                         const zwsp = document.createTextNode('\u200B');
                         sp.appendChild(zwsp);
                         range.insertNode(sp);
@@ -5913,7 +6112,7 @@
                         referencesHeader: hdr('References'),
                         internalDate: dt,
                         timestamp: new Date(dt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-                        snippet: m.snippet || '',
+                        snippet: decodeHtmlEntities(m.snippet || ''),
                         plainBodyText,
                         attNames: mAtts.length ? mAtts.map(a => a.name) : attNamesFromMime,
                         hasBinaryDoc: docFlagObj.hasBinaryDoc || mAtts.length > 0,
@@ -6113,7 +6312,59 @@
                     if (this.renderLimit < visibleTotal) {
                         this.renderLimit += 80;
                         this.renderThreadList();
+                    } else if (!this.searchQuery && !this.isPaginating && !this.loadingMorePage) {
+                        const viewKey = this.getViewCacheKey();
+                        const tokens = this.nextPageTokens[viewKey];
+                        if (tokens && Object.values(tokens).some(tok => Boolean(tok))) {
+                            this.loadNextMailboxPage(viewKey);
+                        }
                     }
+                }
+            },
+
+            async loadNextMailboxPage(viewKey) {
+                if (this.loadingMorePage || this.isPaginating) return;
+                const tokens = this.nextPageTokens[viewKey];
+                if (!tokens) return;
+                const activeAccs = this.getTargetAccounts().filter(a => Boolean(tokens[a.email]));
+                if (!activeAccs.length) return;
+
+                this.loadingMorePage = true;
+                const pagFooter = document.getElementById('paginationFooter');
+                const pagFooterText = document.getElementById('paginationFooterText');
+                if (pagFooter && pagFooterText) {
+                    pagFooterText.textContent = 'Loading older conversations…';
+                    pagFooter.classList.remove('hidden');
+                }
+
+                try {
+                    const collected = new Map(this.threads.map(t => [t.compositeKey, t]));
+                    await Promise.all(activeAccs.map(async (acc) => {
+                        const tok = tokens[acc.email];
+                        if (!tok) return;
+                        try {
+                            const listParams = this.buildThreadListParams(acc.email);
+                            const res = await this.gmailReq(acc.email, `/threads?maxResults=120&${listParams}&pageToken=${encodeURIComponent(tok)}`);
+                            tokens[acc.email] = res.nextPageToken || null;
+                            const ids = (res.threads || []).map(x => x.id);
+                            const fetched = await this.fetchThreadsBatchMetadata(acc.email, ids, false);
+                            fetched.forEach(th => collected.set(th.compositeKey, th));
+                        } catch (_) {
+                            tokens[acc.email] = null;
+                        }
+                    }));
+                    if (this.getViewCacheKey() === viewKey) {
+                        const merged = [...collected.values()].sort((a, b) => b.lastDate - a.lastDate);
+                        this.threads = merged;
+                        this.viewMap.set(viewKey, merged);
+                        this.folderCache.set(viewKey, merged.map(x => x.compositeKey));
+                        this.renderLimit += 80;
+                        this.renderThreadList();
+                        this.schedulePersistFastCache();
+                    }
+                } finally {
+                    this.loadingMorePage = false;
+                    pagFooter?.classList.add('hidden');
                 }
             },
 
@@ -6127,7 +6378,7 @@
                 }
                 this.hoverTimer = setTimeout(() => {
                     this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
-                }, 65);
+                }, 280);
             },
 
             cancelHoverPrefetch() {
@@ -6135,15 +6386,24 @@
             },
 
             saveQuickSnapshot(viewKey, threadsArr) {
-                try {
-                    const snap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
-                    snap[viewKey] = (threadsArr || []).slice(0, 35).map(t => ({
-                        ...t,
-                        fullLoaded: false,
-                        messages: (t.messages || []).slice(-1).map(m => ({ ...m, bodyHtml: `<p>${esc(m.snippet || '')}</p>` }))
-                    }));
-                    localStorage.setItem('pm_quick_snap_v1', JSON.stringify(snap));
-                } catch (_) {}
+                if (this._snapTimer) clearTimeout(this._snapTimer);
+                const slice = (threadsArr || []).slice(0, 30);
+                this._snapTimer = setTimeout(() => {
+                    const writeSnap = () => {
+                        try {
+                            const snap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
+                            snap[viewKey] = slice.map(t => ({
+                                ...t,
+                                fullLoaded: false,
+                                attachments: [],
+                                messages: (t.messages || []).slice(-1).map(m => ({ ...m, plainBodyText: '', bodyHtml: `<p>${esc(m.snippet || '')}</p>`, attachments: [] }))
+                            }));
+                            localStorage.setItem('pm_quick_snap_v1', JSON.stringify(snap));
+                        } catch (_) {}
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(writeSnap, { timeout: 2000 });
+                    else writeSnap();
+                }, 400);
             },
 
             getSearchTargetAccounts() {
@@ -6757,13 +7017,13 @@
                 let hadFetchError = false;
                 let lastRenderedTopSignature = '';
 
-                while (this.loadReqId === reqId) {
+                while (this.loadReqId === reqId && pageNum < 2) {
                     pageNum++;
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
-                    // Stage 1 fetches newest 55 IDs for ~120ms instant first paint; Stage 2+ streams 250 IDs in background
-                    const pageSize = pageNum === 1 ? 55 : 250;
+                    // Stage 1 fetches newest 50 IDs for ~100ms instant first paint; Stage 2 fetches 100 more, then pauses cleanly until user scrolls!
+                    const pageSize = pageNum === 1 ? 50 : 100;
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
                         for (let attempt = 0; attempt < 2; attempt++) {
                             try {
@@ -6834,6 +7094,7 @@
                 }
 
                 if (this.loadReqId !== reqId) return;
+                this.nextPageTokens[viewKey] = { ...pageTokens };
 
                 // Merge locally tagged Custom Folder threads if applicable (only when not searching)
                 if (customF && !this.searchQuery) {
@@ -6917,8 +7178,10 @@
                     } catch (_) {}
                 }
 
-                // Fallback standard timer
-                this.syncTimer = setInterval(runTick, intervalMs);
+                // Fallback standard timer only if Web Worker could not be created
+                if (!this.syncWorker) {
+                    this.syncTimer = setInterval(runTick, intervalMs);
+                }
 
                 if (!this._syncEventsBound) {
                     this._syncEventsBound = true;
@@ -7412,8 +7675,8 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             setHtmlIfChanged(el, nextHtml) {
                 if (!el) return;
-                if (el.dataset.lastHtml !== nextHtml) {
-                    el.dataset.lastHtml = nextHtml;
+                if (el._pmLastHtml !== nextHtml) {
+                    el._pmLastHtml = nextHtml;
                     el.innerHTML = nextHtml;
                 }
             },
@@ -8010,25 +8273,73 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
             },
 
+            parkInlineReplyBox() {
+                const inlineBoxEl = document.getElementById('inlineReplyBox');
+                const parkingEl = document.getElementById('inlineReplyParking');
+                if (inlineBoxEl && parkingEl && inlineBoxEl.parentElement !== parkingEl) {
+                    inlineBoxEl.classList.add('hidden');
+                    parkingEl.appendChild(inlineBoxEl);
+                }
+            },
+
             resetInlineReplyDOM() {
                 const ed = document.getElementById('inlineReplyEditor');
                 if (ed) ed.innerHTML = '';
                 delete this.savedRanges['inlineReplyEditor'];
                 this.activeInlineSigId = null;
+                this.editorActiveFontSize.inlineReplyEditor = 14;
                 this.setRecipientFieldValue('inlineFwdTo', '');
                 this.setRecipientFieldValue('inlineFwdCc', '');
                 this.setRecipientFieldValue('inlineFwdBcc', '');
                 const szLbl = document.getElementById('inlineReplyEditorSizeLabel');
-                if (szLbl) szLbl.textContent = '14px';
+                if (szLbl) szLbl.textContent = '14';
+                this.inlineFwdChain = null;
+                const fwdBar = document.getElementById('inlineFwdChainBar');
+                if (fwdBar) { fwdBar.innerHTML = ''; fwdBar.classList.add('hidden'); }
                 this.inlineAtts = [];
                 this.inlineFwdAtts = [];
                 this.renderInlineFwdAtts();
             },
 
+            closeInlineReplyBox(reRender = true) {
+                this.parkInlineReplyBox();
+                this.inlineReplyState = { open: false, threadKey: null, msgId: null, scope: 'conv' };
+                this.resetInlineReplyDOM();
+                if (reRender && this.activeKey) this.renderReader();
+            },
+
+            startThreadReply(mode = 'reply', msgId = null, prefillText = '') {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                const targetMsgId = msgId || t.messages[t.messages.length - 1]?.id || null;
+                if (msgId && this.collapsedMsgIds[t.compositeKey]?.has(msgId)) {
+                    this.collapsedMsgIds[t.compositeKey].delete(msgId);
+                }
+                this.parkInlineReplyBox();
+                this.resetInlineReplyDOM();
+                this.inlineReplyState = {
+                    open: true,
+                    threadKey: t.compositeKey,
+                    msgId: targetMsgId,
+                    scope: msgId ? 'msg' : 'conv'
+                };
+                this.renderReader();
+                this.setReplyMode(mode);
+                const ed = document.getElementById('inlineReplyEditor');
+                if (prefillText && ed) {
+                    ed.innerHTML = `<p>${esc(prefillText)}</p>` + this.getSignatureBlockHtml(t.accountEmail, 'reply');
+                }
+                requestAnimationFrame(() => {
+                    document.getElementById('inlineReplyBox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    if (mode === 'forward') document.getElementById('inlineFwdTo')?.focus();
+                    else ed?.focus({ preventScroll: true });
+                });
+            },
+
             async openThread(compositeKey) {
                 const prevKey = this.activeKey;
                 if (prevKey !== compositeKey) {
-                    this.resetInlineReplyDOM();
+                    this.closeInlineReplyBox(false);
                 }
                 this.activeKey = compositeKey;
                 const wasDocked = this.minimizedThreads.includes(compositeKey);
@@ -8056,7 +8367,16 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
 
                 this.updateSplitPaneLayout();
-                if (markedReadNow || this.quickTab === 'unread') {
+                if (markedReadNow && this.quickTab !== 'unread') {
+                    // Surgical unread style update on the clicked row without rebuilding 80 rows!
+                    this.updateActiveRowHighlight(prevKey, compositeKey);
+                    const row = document.querySelector(`#threadListEl [data-ck="${CSS.escape(compositeKey)}"]`);
+                    if (row) {
+                        row.classList.remove('bg-white', 'dark:bg-slate-900');
+                        row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
+                        row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
+                    }
+                } else if (markedReadNow || this.quickTab === 'unread') {
                     this.renderThreadList();
                 } else {
                     this.updateActiveRowHighlight(prevKey, compositeKey);
@@ -8072,7 +8392,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             full.unread = false;
                             const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
                             if (idx >= 0) this.threads[idx] = full;
-                            this.viewMap.forEach((arr, vk) => {
+                            this.viewMap.forEach((arr) => {
                                 const vIdx = arr.findIndex(x => x.compositeKey === compositeKey);
                                 if (vIdx >= 0) arr[vIdx] = full;
                             });
@@ -8080,18 +8400,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                             if (this.activeKey === compositeKey) {
                                 const userAlreadyScrolled = (document.getElementById('readerScroll')?.scrollTop || 0) > 40;
                                 this.renderReader();
-                                if (!userAlreadyScrolled) this.resetReaderScroll();
-                                this.setReplyMode(this.replyMode);
+                                if (!userAlreadyScrolled && !this.inlineReplyState.open) this.resetReaderScroll();
+                                if (this.inlineReplyState.open && this.inlineReplyState.threadKey === compositeKey && this.replyMode === 'forward') {
+                                    this.setReplyMode('forward');
+                                }
                             }
                         }
                     } catch (_) {}
-                } else {
-                    this.setReplyMode('reply');
                 }
             },
 
             minimizeActiveThread() {
                 if (!this.activeKey) return;
+                this.closeInlineReplyBox(false);
                 if (!this.minimizedThreads.includes(this.activeKey)) {
                     this.minimizedThreads.push(this.activeKey);
                 }
@@ -8105,9 +8426,9 @@ ${(first.snippet || '').slice(0, 110)}`;
             closeActiveThread() {
                 if (!this.activeKey) return;
                 const closingKey = this.activeKey;
+                this.closeInlineReplyBox(false);
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
                 this.activeKey = null;
-                this.resetInlineReplyDOM();
                 this.resetReaderScroll();
                 this.updateSplitPaneLayout();
                 this.renderThreadList();
@@ -8135,12 +8456,16 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (subEl) subEl.value = '';
                 const ed = document.getElementById('composeEditor');
                 if (ed) ed.innerHTML = '';
+                this.editorActiveFontSize.composeEditor = 14;
                 const compSzLbl = document.getElementById('composeEditorSizeLabel');
-                if (compSzLbl) compSzLbl.textContent = '14px';
+                if (compSzLbl) compSzLbl.textContent = '14';
                 const attEl = document.getElementById('compAttList');
                 if (attEl) attEl.innerHTML = '';
                 this.composeAtts = [];
                 this.composeReplyMeta = {};
+                this.composeFwdChain = null;
+                const cFwdBar = document.getElementById('compFwdChainBar');
+                if (cFwdBar) { cFwdBar.innerHTML = ''; cFwdBar.classList.add('hidden'); }
                 this.activeComposeSigId = null;
             },
 
@@ -8184,6 +8509,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 sess.sigId = this.activeComposeSigId;
                 sess.attachments = [...this.composeAtts];
                 sess.replyMeta = { ...this.composeReplyMeta };
+                sess.fwdChain = this.composeFwdChain ? {
+                    threadKey: this.composeFwdChain.threadKey,
+                    items: this.composeFwdChain.items.map(it => ({ ...it })),
+                    removedIds: [...this.composeFwdChain.removedIds],
+                    cachedHtml: { ...this.composeFwdChain.cachedHtml }
+                } : null;
                 return sess;
             },
 
@@ -8208,6 +8539,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 document.getElementById('compSubject').value = sess.subject || '';
                 this.composeAtts = sess.attachments ? [...sess.attachments] : [];
                 this.composeReplyMeta = { ...(sess.replyMeta || {}) };
+                this.composeFwdChain = sess.fwdChain ? {
+                    threadKey: sess.fwdChain.threadKey,
+                    items: (sess.fwdChain.items || []).map(it => ({ ...it })),
+                    removedIds: new Set(sess.fwdChain.removedIds || []),
+                    cachedHtml: { ...(sess.fwdChain.cachedHtml || {}) }
+                } : null;
                 this.activeComposeSigId = sess.sigId ?? null;
 
                 const ed = document.getElementById('composeEditor');
@@ -8219,6 +8556,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.updateComposeSigButtonLabel();
                 this.updateComposeTitle();
                 this.renderCompAtts();
+                this.renderForwardChainBar('composeEditor');
                 this.syncComposeModalLayout();
                 this.renderMinimizedDock();
                 setTimeout(() => {
@@ -8355,8 +8693,14 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             toggleCollapseMsgCard(ck, msgId) {
                 const set = this.collapsedMsgIds[ck] || new Set();
-                if (set.has(msgId)) set.delete(msgId);
-                else set.add(msgId);
+                if (set.has(msgId)) {
+                    set.delete(msgId);
+                } else {
+                    set.add(msgId);
+                    if (this.inlineReplyState.open && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === msgId) {
+                        this.closeInlineReplyBox(false);
+                    }
+                }
                 this.collapsedMsgIds[ck] = set;
                 this.renderReader();
             },
@@ -8572,6 +8916,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
+                        document.getElementById('editorSizePopover')?.classList.add('hidden');
                     }, { passive: true });
                 });
 
@@ -8595,6 +8940,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!this.activeKey) return;
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
+                this.parkInlineReplyBox();
 
                 const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam;
                 const isSnoozed = this.currentFolder === 'snoozed' || Boolean(t.snoozedUntil);
@@ -8804,15 +9150,23 @@ ${(first.snippet || '').slice(0, 110)}`;
                                                 ${savedContact ? '✓ Saved Contact' : '+ Save Contact'}
                                             </button>
                                         </div>
-                                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 break-words whitespace-normal leading-snug">
-                                            <span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject || t.subject || '(No Subject)')}
-                                        </div>
-                                        <div class="space-y-1 pt-0.5">
-                                            ${m.to ? toRowHtml : (isDraftMsg ? '<div class="text-[11px] italic text-slate-400">To: (No recipient added yet)</div>' : toRowHtml)}
-                                            ${ccRowHtml}
-                                            ${bccRowHtml}
-                                        </div>
-                                        ${isCollapsed ? `<div class="text-xs text-slate-500 truncate pt-0.5">${esc(m.snippet)}</div>` : ''}
+                                        ${isCollapsed ? (() => {
+                                            const rawPreview = (m.snippet || m.plainBodyText || extractPlainVisibleTextFromHtml(m.bodyHtml) || '').replace(/\s+/g, ' ').trim();
+                                            const cleanPreview = rawPreview ? rawPreview.replace(/\.{2,}$|…$/g, '').trim() : 'Click to view message content';
+                                            return `<div class="flex items-center gap-1.5 pt-0.5 min-w-0 max-w-full overflow-hidden text-xs text-slate-500 dark:text-slate-400 group/see">
+                                                <span class="min-w-0 truncate">${esc(cleanPreview)}</span>
+                                                <span class="inline-flex items-center px-1.5 py-0.2 rounded-md bg-brand-50/90 dark:bg-emerald-500/15 text-brand-600 dark:text-emerald-400 font-semibold text-[11px] whitespace-nowrap shrink-0 group-hover/see:underline">&hellip;see more</span>
+                                            </div>`;
+                                        })() : `
+                                            <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 break-words whitespace-normal leading-snug">
+                                                <span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject || t.subject || '(No Subject)')}
+                                            </div>
+                                            <div class="space-y-1 pt-0.5">
+                                                ${m.to ? toRowHtml : (isDraftMsg ? '<div class="text-[11px] italic text-slate-400">To: (No recipient added yet)</div>' : toRowHtml)}
+                                                ${ccRowHtml}
+                                                ${bccRowHtml}
+                                            </div>
+                                        `}
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -8834,35 +9188,71 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 ${m.bodyHtml}
                                 ${imgPreviewsHtml}
                                 ${attsHtml}
+                                ${(!isDraftMsg && visibleMsgs.length > 1) ? `
+                                    <div class="${(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === m.id) ? 'hidden' : 'flex'} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex-wrap items-center gap-2">
+                                        <button type="button" onclick="app.startThreadReply('reply', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                            <i class="ph-bold ph-arrow-bend-up-left text-brand-600 dark:text-brand-400"></i><span>Reply</span>
+                                        </button>
+                                        <button type="button" onclick="app.startThreadReply('replyAll', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                            <i class="ph-bold ph-arrow-bend-double-up-left text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
+                                        </button>
+                                        <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                            <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
+                                        </button>
+                                    </div>
+                                    <div id="msgReplySlot_${esc(m.id)}" class="mt-3 empty:hidden"></div>
+                                ` : ''}
                             </div>
                         </article>
                     `;
                 }).join('');
-                this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
+                document.getElementById('threadMsgsEl').innerHTML = msgsHtml;
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
+                const convBar = document.getElementById('convActionButtonsBar');
                 const inlineReplyBox = document.getElementById('inlineReplyBox');
-                if (allMsgsAreDrafts) {
+                const convComposerOpen = Boolean(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'conv');
+
+                if (allMsgsAreDrafts || convComposerOpen) {
                     smartRepliesEl.innerHTML = '';
-                    inlineReplyBox?.classList.add('hidden');
+                    if (convBar) convBar.innerHTML = '';
                 } else {
-                    inlineReplyBox?.classList.remove('hidden');
                     const smartChips = [
                         'Received, thank you! Will review shortly.',
                         'Approved from my side — please proceed.',
                         'Let us schedule a quick sync tomorrow to align.'
                     ];
                     smartRepliesEl.innerHTML = smartChips.map(txt => `
-                        <button onclick="app.useSmartReply('${esc(txt)}')" class="px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-xs text-brand-600 dark:text-brand-400 font-medium shadow-2xs">${esc(txt)}</button>
+                        <button type="button" onclick="app.useSmartReply('${esc(txt)}')" class="px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-xs text-brand-600 dark:text-brand-400 font-medium shadow-2xs transition-colors">${esc(txt)}</button>
                     `).join('');
+                    if (convBar) {
+                        convBar.innerHTML = `
+                            <button type="button" onclick="app.startThreadReply('reply', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
+                                <i class="ph-bold ph-arrow-bend-up-left text-sm text-brand-600 dark:text-brand-400"></i><span>Reply</span>
+                            </button>
+                            <button type="button" onclick="app.startThreadReply('replyAll', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
+                                <i class="ph-bold ph-arrow-bend-double-up-left text-sm text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
+                            </button>
+                            <button type="button" onclick="app.startThreadReply('forward', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
+                                <i class="ph-bold ph-arrow-bend-up-right text-sm text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
+                            </button>
+                        `;
+                    }
+                }
+
+                if (this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && inlineReplyBox) {
+                    const targetSlot = (this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId)
+                        ? (document.getElementById(`msgReplySlot_${this.inlineReplyState.msgId}`) || document.getElementById('convReplySlot'))
+                        : document.getElementById('convReplySlot');
+                    if (targetSlot) {
+                        targetSlot.appendChild(inlineReplyBox);
+                        inlineReplyBox.classList.remove('hidden');
+                    }
                 }
             },
 
             useSmartReply(txt) {
-                this.setReplyMode('reply');
-                const ed = document.getElementById('inlineReplyEditor');
-                ed.innerHTML = `<p>${esc(txt)}</p>` + this.getSignatureBlockHtml(this.getActiveThreadAccountEmail(), 'reply');
-                ed.focus();
+                this.startThreadReply('reply', null, txt);
             },
 
             getActiveThreadAccountEmail() {
@@ -8873,21 +9263,387 @@ ${(first.snippet || '').slice(0, 110)}`;
             // =====================================================================
             // REPLY, FORWARD, DRAFTS, SIGNATURES & SEND PIPELINE
             // =====================================================================
-            buildForwardedThreadHtml(t) {
-                const blocks = t.messages.map(m => `
-                    <div style="margin-top:14px;padding-left:12px;border-left:2px solid #cbd5e1;">
+            getInlineTargetMessage(t) {
+                if (!t?.messages?.length) return {};
+                if (this.inlineReplyState?.msgId) {
+                    const found = t.messages.find(m => m.id === this.inlineReplyState.msgId);
+                    if (found) return found;
+                }
+                return t.messages[t.messages.length - 1] || {};
+            },
+
+            extractOwnReplyBodyHtml(rawBodyHtml, stripTrailingThreadQuotes = false) {
+                if (!rawBodyHtml) return '<p></p>';
+                try {
+                    const doc = new DOMParser().parseFromString(rawBodyHtml, 'text/html');
+                    const root = doc.querySelector('.gmail-html-body') || doc.body;
+                    if (stripTrailingThreadQuotes) {
+                        const clone = root.cloneNode(true);
+
+                        // 0. Plain-text email quote tail stripping (e.g. "On ... wrote:\n> ..." or "-----Original Message-----")
+                        const plainPre = clone.children.length === 1 && clone.firstElementChild?.classList?.contains('whitespace-pre-wrap')
+                            ? clone.firstElementChild
+                            : null;
+                        if (plainPre) {
+                            let txt = plainPre.textContent || '';
+                            const patterns = [
+                                /\r?\n\s*On\s+[\s\S]{3,240}?wrote:\s*\r?\n\s*>[\s\S]*$/i,
+                                /\r?\n\s*-{4,}\s*Original Message\s*-{4,}[\s\S]*$/i,
+                                /\r?\n\s*_{8,}\s*\r?\n\s*From:\s+[\s\S]*$/i
+                            ];
+                            for (const rx of patterns) {
+                                const stripped = txt.replace(rx, '').trimEnd();
+                                if (stripped.trim().length > 0 && stripped.length < txt.length) {
+                                    txt = stripped;
+                                    break;
+                                }
+                            }
+                            plainPre.textContent = txt;
+                            return clone.innerHTML;
+                        }
+
+                        // 1. Remove standard Gmail, Yahoo, ProtonMail, Zoho & PureMail trailing thread-quote containers
+                        clone.querySelectorAll('.gmail_quote, .gmail_quote_container, .gmail_extra, .yahoo_quoted, .protonmail_quote, .zoho_quote, blockquote.iosymail, .pm-fwd-history').forEach(q => q.remove());
+
+                        // 2. Remove Outlook #appendonsend / #divRplyFwdMsg / Word MSO border-top From:/Sent: trailing thread history
+                        let outlookMarker = clone.querySelector('#divRplyFwdMsg, #appendonsend');
+                        if (!outlookMarker) {
+                            outlookMarker = [...clone.querySelectorAll('div[style*="border-top"], hr')].find(el => {
+                                const checkTxt = ((el.tagName === 'HR' ? el.nextElementSibling?.textContent : el.textContent) || '').trim();
+                                return /^From:\s+.+(Sent|Date):\s+/is.test(checkTxt);
+                            }) || null;
+                        }
+                        if (outlookMarker && outlookMarker.parentElement) {
+                            let cur = outlookMarker;
+                            if (cur.previousElementSibling?.tagName === 'HR') cur.previousElementSibling.remove();
+                            while (cur) {
+                                const nxt = cur.nextSibling;
+                                cur.remove();
+                                cur = nxt;
+                            }
+                        }
+
+                        // 3. Remove trailing Apple Mail / Thunderbird blockquote[type="cite"] OR blockquote preceded by "On ... wrote:"
+                        [...clone.querySelectorAll('blockquote')].forEach(bq => {
+                            const isCite = bq.getAttribute('type') === 'cite';
+                            const prev = bq.previousElementSibling;
+                            const prevTxt = (prev?.textContent || '').trim();
+                            const hasWroteIntro = /wrote:\s*$/i.test(prevTxt) && prevTxt.length < 260;
+                            if (isCite || hasWroteIntro) {
+                                if (hasWroteIntro && prev) prev.remove();
+                                bq.remove();
+                            }
+                        });
+
+                        // Trim trailing empty <br> or empty wrapper divs left behind
+                        while (clone.lastElementChild && (clone.lastElementChild.tagName === 'BR' || (!(clone.lastElementChild.textContent || '').trim() && !clone.lastElementChild.querySelector('img, table, hr')))) {
+                            clone.lastElementChild.remove();
+                        }
+                        const hasOwnVisibleContent = (clone.textContent || '').replace(/\u00a0/g, ' ').trim().length > 0 || Boolean(clone.querySelector('img, table, hr'));
+                        if (hasOwnVisibleContent) {
+                            return clone.innerHTML;
+                        }
+                    }
+
+                    // For single-message threads or messages whose only content is a quoted chain, make nested quote blocks individually crossable too!
+                    root.querySelectorAll('.gmail_quote, blockquote[type="cite"]').forEach(qEl => {
+                        if (qEl.tagName === 'BLOCKQUOTE' && qEl.parentElement?.classList?.contains('gmail_quote')) return;
+                        qEl.classList.add('pm-fwd-nested-quote');
+                        if (!qEl.style.position) qEl.style.position = 'relative';
+                        if (!qEl.querySelector(':scope > [data-pm-remove-nested-quote]')) {
+                            const btn = doc.createElement('span');
+                            btn.className = 'pm-fwd-ctrl';
+                            btn.setAttribute('contenteditable', 'false');
+                            btn.setAttribute('data-pm-remove-nested-quote', '1');
+                            btn.setAttribute('title', 'Cross out this quoted reply from forward');
+                            btn.style.cssText = 'float:right;margin:0 0 4px 8px;padding:1px 7px;border-radius:9999px;font-size:10.5px;font-weight:600;line-height:1.4;display:inline-flex;align-items:center;gap:3px;';
+                            btn.innerHTML = '&times; Remove quote';
+                            qEl.insertBefore(btn, qEl.firstChild);
+                        }
+                    });
+                    return root.innerHTML;
+                } catch (_) {
+                    return rawBodyHtml;
+                }
+            },
+
+            buildSingleForwardItemHtml(t, m, orderIdx, isFirstInChain, totalInChain) {
+                const stripQuotes = totalInChain > 1 && orderIdx > 0;
+                const cleanMsgHtml = this.extractOwnReplyBodyHtml(m.bodyHtml, stripQuotes);
+                const senderLabel = m.senderName || m.senderEmail || 'Sender';
+                const headingText = isFirstInChain
+                    ? '---------- Forwarded message ---------'
+                    : `---------- Reply from ${senderLabel} ---------`;
+                const removeBtnHtml = `
+                    <span class="pm-fwd-ctrl" contenteditable="false" data-pm-remove-fwd="${esc(m.id)}" title="Cross out &amp; remove this reply from the forwarded message" style="float:right;margin:0 0 4px 8px;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.35;display:inline-flex;align-items:center;gap:4px;">
+                        <span style="font-size:13px;line-height:1;">&times;</span><span>Remove</span>
+                    </span>
+                `;
+                return `
+                    <div class="pm-fwd-item" data-pm-fwd-id="${esc(m.id)}" data-pm-fwd-order="${orderIdx}" data-pm-fwd-sender="${esc(senderLabel)}" style="margin-top:${isFirstInChain ? '8px' : '14px'};padding-left:12px;border-left:2px solid #cbd5e1;">
                         <div style="font-size:12px;color:#64748b;margin-bottom:6px;">
-                            <strong>---------- Forwarded message ---------</strong><br>
+                            ${removeBtnHtml}
+                            <strong data-pm-fwd-heading="1">${esc(headingText)}</strong><br>
                             From: <strong>${esc(m.senderName)}</strong> &lt;${esc(m.senderEmail)}&gt;<br>
                             Date: ${esc(m.timestamp)}<br>
                             Subject: ${esc(m.subject || t.subject)}<br>
                             To: ${esc(m.to || t.accountEmail)}
                             ${m.cc ? `<br>Cc: ${esc(m.cc)}` : ''}
                         </div>
-                        <div>${m.bodyHtml}</div>
+                        <div class="pm-fwd-item-body" style="clear:both;">${cleanMsgHtml}</div>
                     </div>
-                `).join('');
+                `;
+            },
+
+            buildForwardedThreadHtml(t, upToMsg = null) {
+                const fullList = (t.messages || []).filter(m => !m.isDraft);
+                const list = fullList.length ? fullList : (t.messages || []);
+                const targetIdx = upToMsg ? list.findIndex(m => m.id === upToMsg.id) : -1;
+                const initialRemoved = new Set();
+                if (targetIdx >= 0 && targetIdx < list.length - 1) {
+                    // When Forward is clicked on an earlier message in a multi-message thread, keep chain #1..#targetIdx and pre-cross later replies (still restorable in Chain Bar!)
+                    list.slice(targetIdx + 1).forEach(laterM => initialRemoved.add(laterM.id));
+                }
+
+                const cachedHtml = {};
+                let keptVisibleIdx = 0;
+                const itemsMeta = list.map((m, idx) => {
+                    const isInitiallyKept = !initialRemoved.has(m.id);
+                    const isFirstKept = isInitiallyKept && keptVisibleIdx === 0;
+                    if (isInitiallyKept) keptVisibleIdx++;
+                    const itemHtml = this.buildSingleForwardItemHtml(t, m, idx, isFirstKept, list.length);
+                    cachedHtml[m.id] = itemHtml;
+                    return {
+                        id: m.id,
+                        order: idx,
+                        sender: m.senderName || m.senderEmail || `Message ${idx + 1}`,
+                        timestamp: m.timestamp || '',
+                        attachments: [...(m.attachments || [])]
+                    };
+                });
+                this.inlineFwdChain = {
+                    threadKey: t.compositeKey,
+                    items: itemsMeta,
+                    removedIds: initialRemoved,
+                    cachedHtml
+                };
+                const blocks = itemsMeta.filter(it => !initialRemoved.has(it.id)).map(it => cachedHtml[it.id]).join('');
                 return `<p><br></p>${this.getSignatureBlockHtml(t.accountEmail, 'reply')}<div class="pm-fwd-history" style="margin-top:16px;">${blocks}</div>`;
+            },
+
+            getFwdChainStateForEditor(editorId) {
+                return editorId === 'composeEditor' ? this.composeFwdChain : this.inlineFwdChain;
+            },
+
+            refreshForwardedChainHeaders(editorEl) {
+                if (!editorEl) return;
+                const hist = editorEl.querySelector('.pm-fwd-history');
+                if (!hist) return;
+                const remaining = [...hist.querySelectorAll(':scope > .pm-fwd-item')];
+                if (remaining.length === 0) {
+                    hist.style.display = 'none';
+                    return;
+                }
+                hist.style.display = '';
+                remaining.forEach((itemEl, idx) => {
+                    itemEl.style.marginTop = idx === 0 ? '8px' : '14px';
+                    const headingEl = itemEl.querySelector('[data-pm-fwd-heading]');
+                    if (headingEl) {
+                        const sender = itemEl.getAttribute('data-pm-fwd-sender') || 'Sender';
+                        headingEl.textContent = idx === 0
+                            ? '---------- Forwarded message ---------'
+                            : `---------- Reply from ${sender} ---------`;
+                    }
+                });
+            },
+
+            syncFwdAttachmentsAfterChainChange(editorId) {
+                const chain = this.getFwdChainStateForEditor(editorId);
+                if (!chain) return;
+                const keptAttKeys = new Set();
+                const allChainAttKeys = new Set();
+                chain.items.forEach(it => {
+                    (it.attachments || []).forEach(a => {
+                        const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                        allChainAttKeys.add(key);
+                        if (!chain.removedIds.has(it.id)) keptAttKeys.add(key);
+                    });
+                });
+                if (editorId === 'inlineReplyEditor') {
+                    this.inlineFwdAtts = this.inlineFwdAtts.filter(a => {
+                        const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                        return !allChainAttKeys.has(key) || keptAttKeys.has(key);
+                    });
+                    // Re-add any restored message attachments not currently in inlineFwdAtts
+                    const existingKeys = new Set(this.inlineFwdAtts.map(a => `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`));
+                    chain.items.forEach(it => {
+                        if (!chain.removedIds.has(it.id)) {
+                            (it.attachments || []).forEach(a => {
+                                const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                                if (!existingKeys.has(key)) {
+                                    existingKeys.add(key);
+                                    this.inlineFwdAtts.push(a);
+                                }
+                            });
+                        }
+                    });
+                    this.renderInlineFwdAtts();
+                } else if (editorId === 'composeEditor') {
+                    this.composeAtts = this.composeAtts.filter(a => {
+                        const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                        return !allChainAttKeys.has(key) || keptAttKeys.has(key);
+                    });
+                    const existingCompKeys = new Set(this.composeAtts.map(a => `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`));
+                    chain.items.forEach(it => {
+                        if (!chain.removedIds.has(it.id)) {
+                            (it.attachments || []).forEach(a => {
+                                const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                                if (!existingCompKeys.has(key)) {
+                                    existingCompKeys.add(key);
+                                    this.composeAtts.push(a);
+                                }
+                            });
+                        }
+                    });
+                    this.renderCompAtts();
+                }
+            },
+
+            removeForwardedChainMessage(editorId, msgId) {
+                const ed = document.getElementById(editorId);
+                if (!ed || !msgId) return;
+                const chain = this.getFwdChainStateForEditor(editorId);
+                const itemEl = ed.querySelector(`.pm-fwd-item[data-pm-fwd-id="${CSS.escape(msgId)}"]`);
+                if (itemEl) {
+                    if (chain) {
+                        chain.cachedHtml[msgId] = itemEl.outerHTML;
+                        chain.removedIds.add(msgId);
+                    }
+                    itemEl.remove();
+                } else if (chain) {
+                    chain.removedIds.add(msgId);
+                }
+                this.refreshForwardedChainHeaders(ed);
+                this.syncFwdAttachmentsAfterChainChange(editorId);
+                this.renderForwardChainBar(editorId);
+                this.syncEditorContentBuffer(editorId);
+                this.toast('Removed reply from forwarded chain');
+            },
+
+            restoreForwardedChainMessage(editorId, msgId) {
+                const ed = document.getElementById(editorId);
+                const chain = this.getFwdChainStateForEditor(editorId);
+                if (!ed || !chain || !msgId) return;
+                const meta = chain.items.find(it => it.id === msgId);
+                const html = chain.cachedHtml[msgId];
+                if (!meta || !html) return;
+
+                let hist = ed.querySelector('.pm-fwd-history');
+                if (!hist) {
+                    hist = document.createElement('div');
+                    hist.className = 'pm-fwd-history';
+                    hist.style.marginTop = '16px';
+                    ed.appendChild(hist);
+                }
+                hist.style.display = '';
+
+                if (!hist.querySelector(`.pm-fwd-item[data-pm-fwd-id="${CSS.escape(msgId)}"]`)) {
+                    const temp = document.createElement('div');
+                    temp.innerHTML = html.trim();
+                    const newNode = temp.firstElementChild;
+                    if (newNode) {
+                        const nextSiblingNode = [...hist.querySelectorAll(':scope > .pm-fwd-item')].find(el => {
+                            const ord = Number(el.getAttribute('data-pm-fwd-order') || 0);
+                            return ord > meta.order;
+                        });
+                        if (nextSiblingNode) hist.insertBefore(newNode, nextSiblingNode);
+                        else hist.appendChild(newNode);
+                    }
+                }
+
+                chain.removedIds.delete(msgId);
+                this.refreshForwardedChainHeaders(ed);
+                this.syncFwdAttachmentsAfterChainChange(editorId);
+                this.renderForwardChainBar(editorId);
+                this.syncEditorContentBuffer(editorId);
+                this.toast(`Restored reply from ${meta.sender}`);
+            },
+
+            restoreAllForwardedChainMessages(editorId) {
+                const chain = this.getFwdChainStateForEditor(editorId);
+                if (!chain) return;
+                [...chain.removedIds].forEach(mid => this.restoreForwardedChainMessage(editorId, mid));
+            },
+
+            removeNestedQuoteBlock(editorId, btnEl) {
+                const ed = document.getElementById(editorId);
+                const quoteWrap = btnEl?.closest?.('.pm-fwd-nested-quote, .gmail_quote, blockquote');
+                if (!ed || !quoteWrap || !ed.contains(quoteWrap)) return;
+                const prev = quoteWrap.previousElementSibling;
+                if (prev && /wrote:\s*$/i.test((prev.textContent || '').trim()) && (prev.textContent || '').length < 220) {
+                    prev.remove();
+                }
+                quoteWrap.remove();
+                this.syncEditorContentBuffer(editorId);
+                this.toast('Removed quoted reply from forward');
+            },
+
+            renderForwardChainBar(editorId) {
+                const isComp = editorId === 'composeEditor';
+                const barEl = document.getElementById(isComp ? 'compFwdChainBar' : 'inlineFwdChainBar');
+                const chain = this.getFwdChainStateForEditor(editorId);
+                if (!barEl) return;
+
+                if (!chain || !chain.items?.length || (chain.items.length <= 1 && chain.removedIds.size === 0)) {
+                    barEl.innerHTML = '';
+                    barEl.classList.add('hidden');
+                    return;
+                }
+
+                const ed = document.getElementById(editorId);
+                // Reconcile removedIds in case user deleted a block manually with Backspace
+                if (ed) {
+                    chain.items.forEach(it => {
+                        const present = Boolean(ed.querySelector(`.pm-fwd-item[data-pm-fwd-id="${CSS.escape(it.id)}"]`));
+                        if (!present && chain.cachedHtml[it.id]) chain.removedIds.add(it.id);
+                    });
+                }
+
+                const keptCount = chain.items.filter(it => !chain.removedIds.has(it.id)).length;
+                const hasRemoved = chain.removedIds.size > 0;
+
+                const pillsHtml = chain.items.map((it, idx) => {
+                    const removed = chain.removedIds.has(it.id);
+                    const shortSender = (it.sender || '').split('@')[0].slice(0, 18);
+                    if (removed) {
+                        return `
+                            <button type="button" onclick="app.restoreForwardedChainMessage('${editorId}', '${esc(it.id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-500/15 border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors" title="Removed from forward — click to restore">
+                                <span class="line-through">#${idx + 1} ${esc(shortSender)}</span>
+                                <i class="ph-bold ph-arrow-counter-clockwise text-[10px] text-emerald-600 dark:text-emerald-400"></i>
+                            </button>
+                        `;
+                    }
+                    return `
+                        <span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-indigo-50/80 dark:bg-emerald-500/15 border border-indigo-200/80 dark:border-emerald-500/30 text-[11px] font-medium text-brand-700 dark:text-emerald-300">
+                            <span>#${idx + 1} ${esc(shortSender)}</span>
+                            <button type="button" onclick="app.removeForwardedChainMessage('${editorId}', '${esc(it.id)}')" class="w-4 h-4 rounded-full hover:bg-rose-500 hover:text-white text-slate-400 inline-flex items-center justify-center transition-colors" title="Cross out this reply from forward">
+                                <i class="ph-bold ph-x text-[9px]"></i>
+                            </button>
+                        </span>
+                    `;
+                }).join('');
+
+                barEl.innerHTML = `
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span class="font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1 mr-0.5">
+                            <i class="ph-bold ph-git-commit text-brand-600 dark:text-brand-400"></i>
+                            <span>Chain (${keptCount}/${chain.items.length}):</span>
+                        </span>
+                        ${pillsHtml}
+                        ${hasRemoved ? `<button type="button" onclick="app.restoreAllForwardedChainMessages('${editorId}')" class="ml-auto text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline">Restore all</button>` : ''}
+                    </div>
+                `;
+                barEl.classList.remove('hidden');
             },
 
             setReplyMode(mode) {
@@ -8895,26 +9651,35 @@ ${(first.snippet || '').slice(0, 110)}`;
                 document.querySelectorAll('.rm-btn').forEach(b => {
                     const on = b.dataset.rm === mode;
                     b.className = on
-                        ? 'rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white'
-                        : 'rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700';
+                        ? 'rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white inline-flex items-center gap-1'
+                        : 'rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 inline-flex items-center gap-1';
                 });
 
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
+                const targetMsg = this.getInlineTargetMessage(t);
+                const isMsgScoped = this.inlineReplyState?.scope === 'msg' && Boolean(targetMsg?.id);
                 const fwdFields = document.getElementById('inlineFwdFields');
                 const ed = document.getElementById('inlineReplyEditor');
                 const sendLbl = document.getElementById('inlineSendLabel');
-                document.getElementById('inlineFromHint').textContent = t.accountEmail;
+                const targetHint = document.getElementById('inlineReplyTargetHint');
+                document.getElementById('inlineFromHint').textContent = `From: ${t.accountEmail}`;
 
                 if (mode === 'forward') {
                     fwdFields.classList.remove('hidden');
-                    sendLbl.textContent = 'Forward Conversation';
-                    ed.innerHTML = this.buildForwardedThreadHtml(t);
-                    this.inlineFwdAtts = [...(t.attachments || [])];
-                    this.renderInlineFwdAtts();
+                    sendLbl.textContent = isMsgScoped ? 'Forward Message' : 'Forward Conversation';
+                    if (targetHint) targetHint.textContent = isMsgScoped ? `Forwarding message from ${targetMsg.senderName || targetMsg.senderEmail}` : 'Forwarding conversation';
+                    ed.innerHTML = this.buildForwardedThreadHtml(t, isMsgScoped ? targetMsg : null);
+                    this.inlineFwdAtts = [];
+                    this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                    this.renderForwardChainBar('inlineReplyEditor');
                 } else {
                     fwdFields.classList.add('hidden');
+                    this.inlineFwdChain = null;
+                    this.renderForwardChainBar('inlineReplyEditor');
                     sendLbl.textContent = mode === 'replyAll' ? 'Send Reply All' : 'Send Reply';
+                    const recipPreview = targetMsg.senderEmail === t.accountEmail ? (targetMsg.to || targetMsg.senderEmail) : (targetMsg.senderName || targetMsg.senderEmail || '');
+                    if (targetHint) targetHint.textContent = recipPreview ? `To: ${recipPreview}` : '';
                     this.inlineFwdAtts = [];
                     this.renderInlineFwdAtts();
                     if (!ed.innerText.trim() || ed.querySelector('.pm-fwd-history')) {
@@ -9347,7 +10112,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return null;
                 const acc = this.accounts.find(a => a.email === t.accountEmail);
-                const last = t.messages[t.messages.length - 1] || {};
+                const targetMsg = this.getInlineTargetMessage(t);
                 const htmlBody = document.getElementById('inlineReplyEditor').innerHTML.trim();
 
                 if (this.replyMode === 'forward') {
@@ -9356,22 +10121,29 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const bcc = this.getRecipientFieldValue('inlineFwdBcc');
                     if (!to && !cc && !bcc) { this.toast('Enter a recipient in To, Cc, or Bcc to forward'); return null; }
                     const hydratedAtts = await Promise.all(this.inlineFwdAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a)));
+                    const baseSub = targetMsg.subject || t.subject || '';
                     return {
                         fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc,
-                        subject: t.subject.toLowerCase().startsWith('fwd:') ? t.subject : `Fwd: ${t.subject}`,
+                        subject: baseSub.toLowerCase().startsWith('fwd:') ? baseSub : `Fwd: ${baseSub}`,
                         htmlBody, attachments: [...hydratedAtts, ...this.inlineAtts], threadId: null
                     };
                 }
 
-                const rawTo = last.senderEmail === acc.email ? (last.to || last.senderEmail) : last.senderEmail;
+                const rawTo = targetMsg.senderEmail === acc.email ? (targetMsg.to || targetMsg.senderEmail) : targetMsg.senderEmail;
                 const to = formatEmailsOnly(rawTo) || rawTo;
-                const cc = this.replyMode === 'replyAll' ? formatEmailsOnly(last.cc || '') : '';
+                let cc = '';
+                if (this.replyMode === 'replyAll') {
+                    const allRecips = extractCleanEmailList(`${targetMsg.to || ''}, ${targetMsg.cc || ''}`)
+                        .filter(em => em !== acc.email.toLowerCase() && !extractCleanEmailList(to).includes(em));
+                    cc = allRecips.join(', ');
+                }
+                const baseSub = targetMsg.subject || t.subject || '';
                 return {
                     fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
-                    subject: t.subject.toLowerCase().startsWith('re:') ? t.subject : `Re: ${t.subject}`,
+                    subject: baseSub.toLowerCase().startsWith('re:') ? baseSub : `Re: ${baseSub}`,
                     htmlBody,
-                    inReplyTo: last.messageIdHeader || '',
-                    references: [last.referencesHeader, last.messageIdHeader].filter(Boolean).join(' '),
+                    inReplyTo: targetMsg.messageIdHeader || '',
+                    references: [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
                     attachments: [...this.inlineAtts], threadId: t.id
                 };
             },
@@ -9379,29 +10151,47 @@ ${(first.snippet || '').slice(0, 110)}`;
             async sendInline() {
                 const payload = await this.buildInlinePayload();
                 if (!payload) return;
-                this.resetInlineReplyDOM();
+                this.closeInlineReplyBox(true);
                 this.queueSendWithUndo(payload);
             },
 
             popoutInlineReply() {
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                const last = t.messages[t.messages.length - 1] || {};
+                const targetMsg = this.getInlineTargetMessage(t);
                 const edHtml = document.getElementById('inlineReplyEditor').innerHTML;
                 const carriedAtts = [...this.inlineFwdAtts, ...this.inlineAtts];
                 const fwdToVal = this.getRecipientFieldValue('inlineFwdTo');
                 const fwdCcVal = this.getRecipientFieldValue('inlineFwdCc');
                 const fwdBccVal = this.getRecipientFieldValue('inlineFwdBcc');
-                this.resetInlineReplyDOM();
+                const mode = this.replyMode;
+                const carriedFwdChain = (mode === 'forward' && this.inlineFwdChain) ? {
+                    threadKey: this.inlineFwdChain.threadKey,
+                    items: this.inlineFwdChain.items.map(it => ({ ...it })),
+                    removedIds: [...this.inlineFwdChain.removedIds],
+                    cachedHtml: { ...this.inlineFwdChain.cachedHtml }
+                } : null;
+                this.closeInlineReplyBox(true);
+
+                const rawReplyTo = targetMsg.senderEmail === t.accountEmail ? (targetMsg.to || targetMsg.senderEmail) : targetMsg.senderEmail;
+                let replyAllCc = '';
+                if (mode === 'replyAll') {
+                    replyAllCc = extractCleanEmailList(`${targetMsg.to || ''}, ${targetMsg.cc || ''}`)
+                        .filter(em => em !== t.accountEmail.toLowerCase() && !extractCleanEmailList(rawReplyTo).includes(em))
+                        .join(', ');
+                }
                 this.openCompose({
                     fromEmail: t.accountEmail,
-                    to: this.replyMode === 'forward' ? fwdToVal : formatEmailsOnly(last.senderEmail),
-                    cc: this.replyMode === 'forward' ? fwdCcVal : (this.replyMode === 'replyAll' ? formatEmailsOnly(last.cc || '') : ''),
-                    bcc: this.replyMode === 'forward' ? fwdBccVal : '',
-                    subject: `${this.replyMode === 'forward' ? 'Fwd' : 'Re'}: ${t.subject}`,
+                    to: mode === 'forward' ? fwdToVal : formatEmailsOnly(rawReplyTo),
+                    cc: mode === 'forward' ? fwdCcVal : replyAllCc,
+                    bcc: mode === 'forward' ? fwdBccVal : '',
+                    subject: `${mode === 'forward' ? 'Fwd' : 'Re'}: ${targetMsg.subject || t.subject}`,
                     bodyHtml: edHtml,
                     attachments: carriedAtts,
-                    threadId: this.replyMode === 'forward' ? null : t.id
+                    fwdChain: carriedFwdChain,
+                    threadId: mode === 'forward' ? null : t.id,
+                    inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
+                    references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' ')
                 });
             },
 
@@ -9467,6 +10257,36 @@ ${(first.snippet || '').slice(0, 110)}`;
             // =====================================================================
             // MAIL ACTIONS: DELETE, ARCHIVE, SPAM, SNOOZE, IMPORTANT & BULK
             // =====================================================================
+            surgicallyRemoveThreadRow(ck, splitLayoutChanged = false) {
+                const listEl = document.getElementById('threadListEl');
+                const visible = this.getVisibleThreads();
+                const cntEl = document.getElementById('listCount');
+                if (cntEl) cntEl.textContent = visible.length;
+
+                if (!listEl || visible.length === 0) {
+                    this.renderThreadList();
+                    return;
+                }
+                const rowEl = listEl.querySelector(`[data-ck="${CSS.escape(ck)}"]`);
+                if (rowEl) {
+                    rowEl.remove();
+                    listEl._pmLastHtml = null;
+                    if (splitLayoutChanged) {
+                        // Update subject line clamping class in-place without regenerating 80 DOM rows!
+                        listEl.querySelectorAll('.email-row [title]').forEach(subEl => {
+                            subEl.classList.remove('line-clamp-2', 'break-words');
+                            subEl.classList.add('truncate');
+                        });
+                    }
+                    if (this.selectedKeys.has(ck)) {
+                        this.selectedKeys.delete(ck);
+                        this.syncBulkBarUI();
+                    }
+                } else {
+                    this.renderThreadList();
+                }
+            },
+
             purgeThreadLocally(ck) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 this.purgeComposeSessionsForThread(ck, t?.id || null);
@@ -9477,8 +10297,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
                 if (t) this.knownIds[t.accountEmail]?.delete(t.id);
                 if (this.activeKey === ck) {
+                    this.closeInlineReplyBox(false);
                     this.activeKey = null;
-                    this.resetInlineReplyDOM();
                 }
             },
 
@@ -9490,9 +10310,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.confirm('Delete Forever?', `Permanently delete "${t.subject}" from Gmail? This cannot be undone.`, () => {
                         const accEmail = t.accountEmail;
                         const tid = t.id;
+                        const wasActive = this.activeKey === ck;
                         this.purgeThreadLocally(ck);
-                        this.updateSplitPaneLayout();
-                        this.renderThreadList();
+                        if (wasActive) this.updateSplitPaneLayout();
+                        this.surgicallyRemoveThreadRow(ck, wasActive);
                         this.renderMinimizedDock();
                         this.schedulePersistFastCache();
                         this.toast('Permanently deleted forever');
@@ -9503,26 +10324,36 @@ ${(first.snippet || '').slice(0, 110)}`;
                     return;
                 }
 
+                let unreadChanged = false;
                 if (t.unread && (t.labelIds || []).includes('INBOX')) {
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
-                    if (acc && acc.unread > 0) acc.unread--;
+                    if (acc && acc.unread > 0) { acc.unread--; unreadChanged = true; }
                 }
+                const wasActive = this.activeKey === ck;
+                const hadDocked = this.minimizedThreads.includes(ck);
+
                 this.purgeComposeSessionsForThread(ck, t.id);
                 t.inTrash = true;
                 t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.selectedKeys.delete(ck);
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
                 this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
                 ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'trash', 'ALL', '')));
-                if (this.activeKey === ck) {
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
                     this.activeKey = null;
-                    this.resetInlineReplyDOM();
+                    this.updateSplitPaneLayout();
                 }
 
-                this.updateDocTitle();
-                this.updateSplitPaneLayout();
-                this.renderAccountControls();
-                this.renderSidebar();
-                this.renderThreadList();
+                this.surgicallyRemoveThreadRow(ck, wasActive);
+                this.syncBulkBarUI();
+                if (hadDocked) this.renderMinimizedDock();
+                if (unreadChanged) {
+                    this.updateDocTitle();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                }
                 this.schedulePersistFastCache();
 
                 this.toast('Moved to Trash', async () => {
@@ -9628,21 +10459,28 @@ ${(first.snippet || '').slice(0, 110)}`;
             async quickArchiveThread(ck, silent = false) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
+                let unreadChanged = false;
                 if (t.unread && (t.labelIds || []).includes('INBOX')) {
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
-                    if (acc && acc.unread > 0) acc.unread--;
+                    if (acc && acc.unread > 0) { acc.unread--; unreadChanged = true; }
                 }
+                const wasActive = this.activeKey === ck;
                 t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
                 this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::'));
-                if (this.activeKey === ck) this.activeKey = null;
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                }
 
                 if (!silent) {
-                    this.updateDocTitle();
-                    this.updateSplitPaneLayout();
-                    this.renderAccountControls();
-                    this.renderSidebar();
-                    this.renderThreadList();
+                    if (wasActive) this.updateSplitPaneLayout();
+                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    if (unreadChanged) {
+                        this.updateDocTitle();
+                        this.renderAccountControls();
+                        this.renderSidebar();
+                    }
                     this.schedulePersistFastCache();
                     this.toast('Conversation archived');
                 }
@@ -9954,15 +10792,43 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.renderThreadList();
             },
 
+            syncSearchClearBtn() {
+                const inp = document.getElementById('searchInput');
+                const clearBtn = document.getElementById('clearSearchBtn');
+                if (!clearBtn) return;
+                const hasText = Boolean((inp?.value || '').length > 0 || this.searchQuery);
+                clearBtn.classList.toggle('hidden', !hasText);
+            },
+
+            syncAdvInputClearBtn(inp) {
+                if (!inp?.id) return;
+                const btn = document.querySelector(`[data-adv-clear="${CSS.escape(inp.id)}"]`);
+                if (btn) btn.classList.toggle('hidden', !(inp.value || '').length);
+            },
+
+            clearAdvInput(inputId) {
+                const inp = document.getElementById(inputId);
+                if (!inp) return;
+                inp.value = '';
+                this.syncAdvInputClearBtn(inp);
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                inp.focus();
+            },
+
+            closeAdvSearchPopover() {
+                document.getElementById('advSearchPopover')?.classList.add('hidden');
+                document.getElementById('acDropdown')?.classList.add('hidden');
+            },
+
             syncSearchAttModeButtonUI() {
                 const btn = document.getElementById('searchAttModeBtn');
                 if (btn) {
                     if (this.searchIncludeAttachments) {
-                        btn.className = 'absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-emerald-600 text-white shadow-2xs';
+                        btn.className = 'px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-emerald-600 text-white shadow-2xs shrink-0';
                         btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">+ Attach</span>';
                         btn.title = 'Attachment Search ON (Searching Mail + Inside Attachments) — Click for Mail Text Only';
                     } else {
-                        btn.className = 'absolute right-8 px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+                        btn.className = 'px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0';
                         btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs opacity-60"></i><span class="hidden sm:inline">Mail Only</span>';
                         btn.title = 'Attachment Search OFF (Mail Text Only — Excludes words inside attachments) — Click to include attachments';
                     }
@@ -10031,6 +10897,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (exactEl) exactEl.checked = this.searchExactMatch !== false;
                 const searchInAttEl = document.getElementById('asSearchInAtt');
                 if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
+                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) this.syncAdvInputClearBtn(el);
+                });
                 this.syncAdvChipHighlights();
                 this.togglePopover('advSearchPopover');
             },
@@ -10090,13 +10960,19 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             async clearSearch() {
+                const hadActiveSearch = Boolean(this.searchQuery);
                 this.searchQuery = '';
                 this.searchFallbackUsed = false;
-                this.activeKey = null;
-                document.getElementById('searchInput').value = '';
-                document.getElementById('clearSearchBtn').classList.add('hidden');
+                const sInp = document.getElementById('searchInput');
+                if (sInp) sInp.value = '';
+                this.syncSearchClearBtn();
                 document.getElementById('acDropdown')?.classList.add('hidden');
                 this.resetAdvSearch();
+                if (!hadActiveSearch) {
+                    sInp?.focus();
+                    return;
+                }
+                this.activeKey = null;
                 this.resetListScroll();
                 this.resetReaderScroll();
                 await this.loadCurrentMailbox();
@@ -10167,7 +11043,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.advSelectedChips = new Set();
                 ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename', 'asSizeVal', 'asDateWithin', 'asDateAfter', 'asDateBefore'].forEach(id => {
                     const el = document.getElementById(id);
-                    if (el) el.value = '';
+                    if (el) {
+                        el.value = '';
+                        this.syncAdvInputClearBtn(el);
+                    }
                 });
                 const scopeEl = document.getElementById('asScope');
                 if (scopeEl) scopeEl.value = 'in:anywhere';
@@ -10771,7 +11650,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
 
                 // Live-refresh Inline Reply editor if open
-                if (this.activeKey) {
+                if (this.activeKey && this.inlineReplyState?.open) {
                     const inlineEd = document.getElementById('inlineReplyEditor');
                     if (inlineEd && (inlineEd.querySelector('[data-pm-sig]') || !inlineEd.innerText.trim())) {
                         const replyEmail = this.getActiveThreadAccountEmail();
@@ -10899,6 +11778,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ed.querySelectorAll('[data-pm-color], [data-pm-fontsize], [style*="color"], [style*="font-size"]').forEach(el => {
                             if (r.intersectsNode(el)) {
                                 el.style.color = '';
+                                el.style.removeProperty('--pm-fg');
                                 el.style.fontSize = '';
                                 el.removeAttribute('data-pm-color');
                                 el.removeAttribute('data-pm-fontsize');
@@ -10977,6 +11857,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     sigId: resolvedDefaultSig?.id || null,
                     bodyHtml: prefill.bodyHtml ?? `<p><br></p>${freshSigHtml}`,
                     attachments: prefill.attachments ? [...prefill.attachments] : [],
+                    fwdChain: prefill.fwdChain || null,
                     replyMeta: {
                         threadId: prefill.threadId || null,
                         draftId: prefill.draftId || null,
@@ -11527,7 +12408,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.saveMeta();
                 this.closeModal('scheduleModal');
                 if (this.scheduleTarget === 'compose') this.closeCompose();
-                else document.getElementById('inlineReplyEditor').innerHTML = '';
+                else this.closeInlineReplyBox(true);
                 this.toast(`Scheduled for ${new Date(sendAtMs).toLocaleString()}`);
             },
 
@@ -11980,7 +12861,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     if (k === 'c' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); this.openCompose(); }
                     else if (e.key === '/') { e.preventDefault(); document.getElementById('searchInput').focus(); }
                     else if (k === 'e' && this.activeKey) { e.preventDefault(); this.archiveActiveThread(); }
-                    else if (k === 'r' && this.activeKey) { e.preventDefault(); document.getElementById('inlineReplyEditor').focus(); }
+                    else if (k === 'r' && this.activeKey) { e.preventDefault(); this.startThreadReply('reply', null); }
                     else if (k === 'u') { e.preventDefault(); this.syncNow(true); }
                 });
             }
