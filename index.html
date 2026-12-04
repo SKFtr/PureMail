@@ -62,16 +62,27 @@
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]),
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) th,
         html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) td {
-            border-color: #525252;
+            border-color: #cbd5e1;
         }
         .rich-editor hr, .gmail-html-body hr {
             border: 0;
             border-top: 1px solid #94a3b8;
             margin: 8px 0;
         }
+        /* Gmail-Standard White Paper Compose & Reply Canvas (100% WYSIWYG with Recipient White Page Mode) */
         .rich-editor {
             user-select: text;
             -webkit-user-select: text;
+            background-color: #ffffff !important;
+            color: #202124 !important;
+            caret-color: #202124 !important;
+            color-scheme: light;
+            font-family: Arial, Helvetica, 'Inter', system-ui, sans-serif;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+        .rich-editor[contenteditable="true"]:empty:before {
+            color: #94a3b8 !important;
         }
         .rich-editor ul,
         .gmail-html-body ul {
@@ -100,9 +111,27 @@
             display: list-item !important;
             margin: 0.15rem 0;
         }
-        .rich-editor *:not(img):not(.pm-fwd-ctrl) {
-            background-color: transparent !important;
-            background-image: none !important;
+        .rich-editor pre {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-family: Consolas, Menlo, Monaco, monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #0f172a;
+            margin: 8px 0;
+        }
+        .rich-editor code {
+            font-family: Consolas, Menlo, Monaco, monospace;
+            font-size: 0.92em;
+        }
+        .rich-editor blockquote {
+            border-left: 3px solid #cbd5e1;
+            padding-left: 12px;
+            margin: 8px 0;
+            color: #334155;
         }
         .rich-editor .pm-fwd-item {
             position: relative;
@@ -141,8 +170,9 @@
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
             transition: box-shadow 0.15s ease;
         }
-        #composeEditor a, #inlineReplyEditor a, #sigEditor a, .gmail-html-body a { color: #4f46e5; text-decoration: underline; }
-        .dark #composeEditor a, .dark #inlineReplyEditor a, .dark #sigEditor a, .dark .gmail-html-body a { color: #34d399 !important; text-decoration: underline; }
+        #composeEditor a, #inlineReplyEditor a, #sigEditor a { color: #1a73e8 !important; text-decoration: underline; }
+        .gmail-html-body a { color: #1a73e8; text-decoration: underline; }
+        .dark .gmail-html-body a { color: #34d399 !important; text-decoration: underline; }
         .pm-selected-img { outline: 2px solid #10b981 !important; outline-offset: 2px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); }
         mark.pm-hl {
             background-color: #fde047;
@@ -345,7 +375,20 @@
         html.dark #composeEditor,
         html.dark #inlineReplyEditor,
         html.dark #sigEditor {
-            color: #f5f5f5;
+            background-color: #ffffff !important;
+            color: #202124 !important;
+            caret-color: #202124 !important;
+            color-scheme: light;
+        }
+        html.dark .rich-editor .pm-fwd-ctrl {
+            background-color: #fff1f2 !important;
+            color: #e11d48 !important;
+            border: 1px solid #fecdd3 !important;
+        }
+        html.dark .rich-editor .pm-fwd-ctrl:hover {
+            background-color: #e11d48 !important;
+            color: #ffffff !important;
+            border-color: #e11d48 !important;
         }
         .rich-editor [data-pm-color] {
             color: var(--pm-fg) !important;
@@ -1093,6 +1136,7 @@
                                         <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'inlineReplyEditor')" class="hidden">
                                     </label>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.pasteAsPlainTextBtn('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                                     <div class="relative dropdown-root">
                                         <button type="button" id="inlineSigPickerBtn" onclick="app.toggleSignaturePickerMenu('inline', this)" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
@@ -1104,7 +1148,7 @@
                                 </div>
 
                                 <div class="p-4">
-                                    <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply... Select text or click the size number to customize text!" class="rich-editor min-h-[100px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed"></div>
+                                    <div id="inlineReplyEditor" contenteditable="true" data-placeholder="Write your reply... Paste from any source (Ctrl+V keeps clean formatting, Ctrl+Shift+V pastes plain text)" class="rich-editor rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 min-h-[115px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed shadow-inner"></div>
                                     <div id="inlineFwdAtts" class="mt-2 flex flex-wrap gap-1.5 empty:hidden"></div>
                                     <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                                         <div class="flex items-center gap-2">
@@ -1262,6 +1306,7 @@
                     <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'composeEditor')" class="hidden">
                 </label>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.pasteAsPlainTextBtn('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                 <div class="ml-auto relative dropdown-root">
                     <button type="button" id="compSigPickerBtn" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
@@ -1375,6 +1420,9 @@
 
     <!-- FLOATING GMAIL-STYLE IMAGE & LINK ACTION BUBBLE -->
     <div id="editorMediaBubble" class="hidden fixed z-[78] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
+
+    <!-- FLOATING POST-PASTE QUICK SWITCHER PILL (Keep Clean Formatting vs. Match Plain Text) -->
+    <div id="pasteModePill" onclick="event.stopPropagation()" class="hidden fixed z-[88] bg-slate-900 text-white border border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-[11px] flex items-center gap-2 select-none animate-slide-up"></div>
 
     <!-- FLOATING RICH TEXT COLOR PALETTE POPOVER -->
     <div id="editorColorPopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 text-xs space-y-2.5 select-none animate-slide-up"></div>
@@ -1651,7 +1699,8 @@
                         <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'sigEditor')" class="hidden">
                     </label>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('sigEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture from URL"><i class="ph-bold ph-file-image"></i></button>
-                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 ml-auto" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
+                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.pasteAsPlainTextBtn('sigEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600 ml-auto" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                 </div>
                 <div id="sigEditor" contenteditable="true" data-placeholder="Write signature text or insert logo... Click any picture or select text to add a clickable link!" class="rich-editor p-3.5 min-h-[130px] max-h-[220px] overflow-y-auto text-sm outline-none"></div>
             </div>
@@ -1810,7 +1859,8 @@
             PROFILES: 'pm_profiles_v3',
             META: 'pm_meta_v3',
             PREFS: 'pm_prefs_v3',
-            THEME: 'pm_theme_v3'
+            THEME: 'pm_theme_v3',
+            VIEW_STATE: 'pm_view_state_v1'
         };
 
         const GMAIL_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -2165,6 +2215,32 @@
                     if (a.name.toLowerCase().startsWith('on')) el.removeAttribute(a.name);
                 });
                 if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+                // Rescue incoming emails that arrived with white/near-white text & no dark background (prevents invisible text in White Page Mode)
+                if (el.style?.color || el.hasAttribute('color')) {
+                    const fgRgba = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
+                    if (fgRgba && fgRgba.a > 0) {
+                        const er = Math.round(fgRgba.r * fgRgba.a + 255 * (1 - fgRgba.a));
+                        const eg = Math.round(fgRgba.g * fgRgba.a + 255 * (1 - fgRgba.a));
+                        const eb = Math.round(fgRgba.b * fgRgba.a + 255 * (1 - fgRgba.a));
+                        const fgLum = relativeLuminanceRgb(er, eg, eb);
+                        if (fgLum > 0.72) {
+                            let hasDarkAncBg = false;
+                            let cur = el;
+                            while (cur && cur !== docP.body) {
+                                const bgRgba = parseCssColorToRgba(extractBackgroundColorToken(cur));
+                                if (bgRgba && bgRgba.a >= 0.25 && relativeLuminanceRgb(bgRgba.r, bgRgba.g, bgRgba.b) < 0.48) {
+                                    hasDarkAncBg = true;
+                                    break;
+                                }
+                                cur = cur.parentElement;
+                            }
+                            if (!hasDarkAncBg) {
+                                if (el.style) el.style.color = '#202124';
+                                el.removeAttribute('color');
+                            }
+                        }
+                    }
+                }
                 if (el.tagName === 'SOURCE' && el.hasAttribute('srcset')) {
                     const ss = (el.getAttribute('srcset') || '').trim();
                     if (/^cid:/i.test(ss)) el.removeAttribute('srcset');
@@ -2361,65 +2437,413 @@
             return '<p class="italic text-slate-400">(No content)</p>';
         }
 
+        // =====================================================================
+        // GLOBAL STANDARD GMAIL-GRADE CLIPBOARD PASTE & EMAIL CONTRAST ENGINE
+        // =====================================================================
+        const cssColorParseCache = new Map();
+        let sharedColorCanvasCtx = null;
+
+        function parseCssColorToRgba(rawVal) {
+            if (!rawVal) return null;
+            const s = String(rawVal).replace(/!important/gi, '').trim().toLowerCase();
+            if (!s || s === 'transparent' || s === 'none' || s === 'inherit' || s === 'initial' || s === 'unset' || s === 'currentcolor' || s === 'auto') {
+                return s === 'transparent' ? { r: 0, g: 0, b: 0, a: 0 } : null;
+            }
+            if (s === 'windowtext') return { r: 32, g: 33, b: 36, a: 1 };
+            if (cssColorParseCache.has(s)) return cssColorParseCache.get(s);
+
+            let out = null;
+            const hexMatch = s.match(/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+            if (hexMatch) {
+                const h = hexMatch[1];
+                if (h.length === 3 || h.length === 4) {
+                    out = {
+                        r: parseInt(h[0] + h[0], 16),
+                        g: parseInt(h[1] + h[1], 16),
+                        b: parseInt(h[2] + h[2], 16),
+                        a: h.length === 4 ? parseInt(h[3] + h[3], 16) / 255 : 1
+                    };
+                } else {
+                    out = {
+                        r: parseInt(h.slice(0, 2), 16),
+                        g: parseInt(h.slice(2, 4), 16),
+                        b: parseInt(h.slice(4, 6), 16),
+                        a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1
+                    };
+                }
+            } else {
+                const rgbMatch = s.match(/^rgba?\(\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)\s*[,\s]\s*([0-9.]+)(?:\s*[,/]\s*([0-9.%]+))?\s*\)$/);
+                if (rgbMatch) {
+                    let alpha = 1;
+                    if (rgbMatch[4] !== undefined) {
+                        alpha = rgbMatch[4].endsWith('%') ? parseFloat(rgbMatch[4]) / 100 : parseFloat(rgbMatch[4]);
+                    }
+                    out = {
+                        r: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[1])))),
+                        g: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[2])))),
+                        b: Math.max(0, Math.min(255, Math.round(parseFloat(rgbMatch[3])))),
+                        a: Math.max(0, Math.min(1, isNaN(alpha) ? 1 : alpha))
+                    };
+                }
+            }
+
+            if (!out) {
+                try {
+                    if (!sharedColorCanvasCtx) {
+                        const c = document.createElement('canvas');
+                        c.width = 1;
+                        c.height = 1;
+                        sharedColorCanvasCtx = c.getContext('2d', { willReadFrequently: true });
+                    }
+                    const ctx = sharedColorCanvasCtx;
+                    ctx.fillStyle = '#010203';
+                    ctx.fillStyle = s;
+                    const norm = ctx.fillStyle;
+                    if (norm !== '#010203' || s === '#010203' || s === 'rgb(1, 2, 3)') {
+                        if (norm.startsWith('#') && norm.length === 7) {
+                            out = {
+                                r: parseInt(norm.slice(1, 3), 16),
+                                g: parseInt(norm.slice(3, 5), 16),
+                                b: parseInt(norm.slice(5, 7), 16),
+                                a: 1
+                            };
+                        } else {
+                            ctx.clearRect(0, 0, 1, 1);
+                            ctx.fillRect(0, 0, 1, 1);
+                            const px = ctx.getImageData(0, 0, 1, 1).data;
+                            out = { r: px[0], g: px[1], b: px[2], a: +(px[3] / 255).toFixed(3) };
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (cssColorParseCache.size > 1500) cssColorParseCache.clear();
+            cssColorParseCache.set(s, out);
+            return out;
+        }
+
+        function srgbChannelToLin(c) {
+            const v = c / 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+
+        function relativeLuminanceRgb(r, g, b) {
+            return 0.2126 * srgbChannelToLin(r) + 0.7152 * srgbChannelToLin(g) + 0.0722 * srgbChannelToLin(b);
+        }
+
+        function wcagContrastRatio(lum1, lum2) {
+            const hi = Math.max(lum1, lum2);
+            const lo = Math.min(lum1, lum2);
+            return (hi + 0.05) / (lo + 0.05);
+        }
+
+        function rgbToHslObj(r, g, b) {
+            const rn = r / 255, gn = g / 255, bn = b / 255;
+            const mx = Math.max(rn, gn, bn), mn = Math.min(rn, gn, bn);
+            const l = (mx + mn) / 2;
+            const d = mx - mn;
+            if (d === 0) return { h: 0, s: 0, l };
+            const s = d / (1 - Math.abs(2 * l - 1));
+            let h = 0;
+            if (mx === rn) h = ((gn - bn) / d) % 6;
+            else if (mx === gn) h = (bn - rn) / d + 2;
+            else h = (rn - gn) / d + 4;
+            h = (h * 60 + 360) % 360;
+            return { h, s, l };
+        }
+
+        function hslToRgbObj(h, s, l) {
+            const c = (1 - Math.abs(2 * l - 1)) * s;
+            const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+            const m = l - c / 2;
+            let rp = 0, gp = 0, bp = 0;
+            if (h < 60) { rp = c; gp = x; }
+            else if (h < 120) { rp = x; gp = c; }
+            else if (h < 180) { gp = c; bp = x; }
+            else if (h < 240) { gp = x; bp = c; }
+            else if (h < 300) { rp = x; bp = c; }
+            else { rp = c; bp = x; }
+            return {
+                r: Math.max(0, Math.min(255, Math.round((rp + m) * 255))),
+                g: Math.max(0, Math.min(255, Math.round((gp + m) * 255))),
+                b: Math.max(0, Math.min(255, Math.round((bp + m) * 255)))
+            };
+        }
+
+        function rgbToHexStr(r, g, b) {
+            return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        }
+
+        function extractBackgroundColorToken(el) {
+            const bgCol = el.style?.backgroundColor || '';
+            if (bgCol && bgCol !== 'initial' && bgCol !== 'inherit') return bgCol;
+            const bgAttr = el.getAttribute?.('bgcolor') || '';
+            if (bgAttr) return bgAttr;
+            const bgShort = el.style?.background || '';
+            if (bgShort && !/url\(|gradient\(/i.test(bgShort)) {
+                const tokens = bgShort.trim().split(/\s+/);
+                for (const tok of tokens) {
+                    const parsed = parseCssColorToRgba(tok);
+                    if (parsed) return tok;
+                }
+            }
+            return '';
+        }
+
+        function resolveCleanEmailBackground(el, rawBgStr, allowHighlightAndCellFill = true) {
+            const rgba = parseCssColorToRgba(rawBgStr);
+            if (!rgba || rgba.a < 0.08) return { keepHex: null, hadDarkBg: false, effectiveBg: null };
+
+            const er = Math.round(rgba.r * rgba.a + 255 * (1 - rgba.a));
+            const eg = Math.round(rgba.g * rgba.a + 255 * (1 - rgba.a));
+            const eb = Math.round(rgba.b * rgba.a + 255 * (1 - rgba.a));
+            const lum = relativeLuminanceRgb(er, eg, eb);
+            const { s } = rgbToHslObj(er, eg, eb);
+
+            // 1. Dark-mode website / terminal / dark-theme container backgrounds -> strip to transparent & flag dark ancestor
+            if (lum < 0.42) {
+                return { keepHex: null, hadDarkBg: true, effectiveBg: null };
+            }
+            // 2. Redundant white / near-white page backgrounds -> strip to transparent so no white boxes appear
+            if (lum > 0.945) {
+                return { keepHex: null, hadDarkBg: false, effectiveBg: null };
+            }
+            if (!allowHighlightAndCellFill) {
+                return { keepHex: null, hadDarkBg: false, effectiveBg: null };
+            }
+
+            const tag = el.tagName;
+            const isTableCellOrRow = ['TH', 'TD', 'TR', 'THEAD'].includes(tag);
+            const isHighlightInline = tag === 'MARK' || ((tag === 'SPAN' || tag === 'FONT') && s >= 0.16 && lum >= 0.48);
+            const isCodeInline = tag === 'CODE' || tag === 'KBD';
+
+            if (isTableCellOrRow || isHighlightInline || isCodeInline) {
+                return {
+                    keepHex: rgbToHexStr(er, eg, eb),
+                    hadDarkBg: false,
+                    effectiveBg: { r: er, g: eg, b: eb }
+                };
+            }
+            return { keepHex: null, hadDarkBg: false, effectiveBg: null };
+        }
+
+        function resolveCleanEmailTextColor(tagName, rawFgStr, effectiveBgRgb, hadDarkBg = false, isExplicitUserColor = false) {
+            const rgba = parseCssColorToRgba(rawFgStr);
+            if (!rgba || rgba.a < 0.08) return null;
+
+            const bg = effectiveBgRgb || { r: 255, g: 255, b: 255 };
+            let er = Math.round(rgba.r * rgba.a + bg.r * (1 - rgba.a));
+            let eg = Math.round(rgba.g * rgba.a + bg.g * (1 - rgba.a));
+            let eb = Math.round(rgba.b * rgba.a + bg.b * (1 - rgba.a));
+
+            const bgLum = relativeLuminanceRgb(bg.r, bg.g, bg.b);
+            let fgLum = relativeLuminanceRgb(er, eg, eb);
+            let cr = wcagContrastRatio(fgLum, bgLum);
+            const hsl = rgbToHslObj(er, eg, eb);
+            const rgbSpread = Math.max(er, eg, eb) - Math.min(er, eg, eb);
+
+            // Links: guarantee clear readable link blue (#1a73e8) or high-contrast chromatic link color
+            if (tagName === 'A') {
+                if (hsl.s < 0.22 || rgbSpread < 38 || (hadDarkBg && fgLum > 0.38)) {
+                    return '#1a73e8';
+                }
+                let l = hsl.l;
+                while (cr < 4.5 && l > 0.12) {
+                    l = Math.max(0.10, l - 0.03);
+                    const adj = hslToRgbObj(hsl.h, hsl.s, l);
+                    er = adj.r; eg = adj.g; eb = adj.b;
+                    cr = wcagContrastRatio(relativeLuminanceRgb(er, eg, eb), bgLum);
+                }
+                return rgbToHexStr(er, eg, eb);
+            }
+
+            // Explicit color chosen by user inside PureMail's own color palette ([data-pm-color="1"])
+            if (isExplicitUserColor) {
+                if (cr >= 3.2) return rgbToHexStr(er, eg, eb);
+                let l = hsl.l;
+                while (cr < 4.5 && l > 0.10) {
+                    l = Math.max(0.08, l - 0.04);
+                    const adj = hslToRgbObj(hsl.h, hsl.s, l);
+                    er = adj.r; eg = adj.g; eb = adj.b;
+                    cr = wcagContrastRatio(relativeLuminanceRgb(er, eg, eb), bgLum);
+                }
+                return rgbToHexStr(er, eg, eb);
+            }
+
+            // Neutral / Gray / Muted Slate / Dark-Mode Near-White / Black text -> strip inline color so it uses crisp #202124 email ink!
+            if (hsl.s < 0.24 || rgbSpread < 42) {
+                return null;
+            }
+
+            // Intentional chromatic color (Red, Blue, Green, Orange, Purple, etc.): preserve hue & saturation, guarantee >= 4.5:1 contrast on white!
+            let l = hsl.l;
+            while (cr < 4.5 && l > 0.12) {
+                l = Math.max(0.10, l - 0.03);
+                const adj = hslToRgbObj(hsl.h, hsl.s, l);
+                er = adj.r; eg = adj.g; eb = adj.b;
+                cr = wcagContrastRatio(relativeLuminanceRgb(er, eg, eb), bgLum);
+            }
+            return rgbToHexStr(er, eg, eb);
+        }
+
         function normalizeMsoAndColorTokens(cssStr) {
             if (!cssStr) return '';
             let out = cssStr
-                .replace(/windowtext/gi, '#334155')
+                .replace(/windowtext/gi, '#202124')
                 .replace(/mso-border-alt:\s*([^;]+)/gi, (_, val) => {
-                    const cleanVal = val.replace(/windowtext/gi, '#334155').trim();
+                    const cleanVal = val.replace(/windowtext/gi, '#94a3b8').trim();
                     return `border: ${cleanVal}`;
                 })
                 .replace(/mso-border-(top|right|bottom|left)-alt:\s*([^;]+)/gi, (_, side, val) => {
-                    const cleanVal = val.replace(/windowtext/gi, '#334155').trim();
+                    const cleanVal = val.replace(/windowtext/gi, '#94a3b8').trim();
                     return `border-${side.toLowerCase()}: ${cleanVal}`;
                 });
-            // Convert .5pt / 0.5pt thin hairlines to 1px so browsers & Gmail never round them down to 0px
             out = out.replace(/\b0?\.5pt\b/gi, '1px');
             return out;
         }
 
-        function scrubCssDeclarationList(styleStr, { stripTextColor = false, stripBoxDimensions = false } = {}) {
-            if (!styleStr) return '';
-            const blockedExact = new Set([
-                'background', 'background-color', 'background-image', 'background-repeat',
-                'background-position', 'background-size', 'background-attachment',
-                'background-clip', 'background-origin', 'background-blend-mode',
-                'mso-highlight', 'mso-shading', 'mso-pattern', 'mso-background-source',
-                'mso-fill-color', 'box-shadow', 'text-shadow'
-            ]);
-            if (stripTextColor) {
-                blockedExact.add('color');
-                blockedExact.add('-webkit-text-fill-color');
+        function parseCssFontSizeToPx(rawSize) {
+            if (!rawSize) return null;
+            const s = String(rawSize).trim().toLowerCase();
+            const num = parseFloat(s);
+            if (isNaN(num) || num <= 0) {
+                const kw = { 'xx-small': 10, 'x-small': 11, 'small': 12, 'medium': 14, 'large': 18, 'x-large': 22, 'xx-large': 28 };
+                return kw[s] || null;
             }
-            if (stripBoxDimensions) {
-                ['position', 'top', 'right', 'bottom', 'left', 'z-index', 'float', 'clear',
-                 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'overflow', 'overflow-x', 'overflow-y'
-                ].forEach(p => blockedExact.add(p));
-            }
-            return styleStr
-                .split(';')
-                .map(decl => decl.trim())
-                .filter(decl => {
-                    if (!decl) return false;
-                    const colonIdx = decl.indexOf(':');
-                    if (colonIdx === -1) return false;
-                    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
-                    if (blockedExact.has(prop)) return false;
-                    if (prop.startsWith('background-') || prop.startsWith('mso-background') || prop.startsWith('mso-shading') || prop.startsWith('mso-highlight')) return false;
-                    if (prop.startsWith('--')) return false;
-                    return true;
-                })
-                .join('; ');
+            if (s.endsWith('pt')) return Math.round(num * (4 / 3));
+            if (s.endsWith('rem') || s.endsWith('em')) return Math.round(num * 14);
+            if (s.endsWith('%')) return Math.round((num / 100) * 14);
+            if (s.endsWith('px') || /^[0-9.]+$/.test(s)) return Math.round(num);
+            return null;
         }
 
-        function inlineClipboardAndLegacyStyles(rawClipboardHtml) {
-            try {
-                // Remove StartFragment / EndFragment markers while keeping <head><style> for table border detection
-                const cleanedRaw = rawClipboardHtml.replace(/<!--(?:StartFragment|EndFragment)-->/gi, '');
-                const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
-                parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml').forEach(el => el.remove());
+        function cleanPastedInlineStyle(el, { keepBgHex = null, keepFgHex = null } = {}) {
+            const tag = el.tagName;
+            const isTablePart = ['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'COL', 'COLGROUP'].includes(tag);
+            const isImg = tag === 'IMG';
+            const isPreOrCode = tag === 'PRE' || tag === 'CODE';
+            const st = el.style;
+            const kept = [];
 
-                // Collect CSS rules from <style> blocks (for MSO/Excel table borders & alignment)
+            if (keepFgHex) kept.push(`color: ${keepFgHex}`);
+            if (keepBgHex) {
+                kept.push(`background-color: ${keepBgHex}`);
+                if (tag === 'SPAN' || tag === 'MARK') {
+                    kept.push('padding: 0 2px', 'border-radius: 2px');
+                }
+            }
+
+            // Font weight / style / decoration
+            const fw = (st.fontWeight || '').trim().toLowerCase();
+            if (fw && fw !== 'normal' && fw !== '400' && tag !== 'STRONG' && tag !== 'B' && !/^H[1-6]$/.test(tag)) {
+                const fwNum = parseInt(fw, 10);
+                if (fw === 'bold' || fw === 'bolder' || (!isNaN(fwNum) && fwNum >= 600)) {
+                    kept.push('font-weight: 700');
+                }
+            }
+            const fs = (st.fontStyle || '').trim().toLowerCase();
+            if (fs === 'italic' && tag !== 'EM' && tag !== 'I') kept.push('font-style: italic');
+
+            const td = (st.textDecoration || st.textDecorationLine || '').trim().toLowerCase();
+            if (td.includes('underline') && tag !== 'U' && tag !== 'A') kept.push('text-decoration: underline');
+            else if (td.includes('line-through') && tag !== 'S' && tag !== 'STRIKE' && tag !== 'DEL') kept.push('text-decoration: line-through');
+
+            // Font size: preserve intentional headings/captions, omit standard 13-16px body sizes so text matches email defaults cleanly
+            const pxSize = parseCssFontSizeToPx(st.fontSize);
+            if (pxSize && !/^H[1-6]$/.test(tag)) {
+                if (pxSize >= 17) kept.push(`font-size: ${Math.min(32, pxSize)}px`, 'line-height: 1.35');
+                else if (pxSize <= 12) kept.push(`font-size: ${Math.max(11, pxSize)}px`);
+            }
+
+            if (isPreOrCode) {
+                kept.push("font-family: Consolas, Menlo, Monaco, monospace");
+            }
+
+            const ta = (st.textAlign || '').trim().toLowerCase();
+            if (['center', 'right', 'justify'].includes(ta)) kept.push(`text-align: ${ta}`);
+
+            if (isTablePart) {
+                if (tag === 'TABLE') {
+                    kept.push('border-collapse: collapse', 'max-width: 100%');
+                    if (st.border && st.border !== 'none' && !st.border.startsWith('0px')) kept.push(`border: ${st.border}`);
+                } else if (tag === 'TH' || tag === 'TD') {
+                    ['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'].forEach(bp => {
+                        if (st[bp] && st[bp] !== 'none' && !st[bp].startsWith('0px')) {
+                            const cssProp = bp.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+                            kept.push(`${cssProp}: ${st[bp]}`);
+                        }
+                    });
+                    const va = (st.verticalAlign || '').trim().toLowerCase();
+                    if (['top', 'middle', 'bottom'].includes(va)) kept.push(`vertical-align: ${va}`);
+                    kept.push(`padding: ${st.padding || '6px 10px'}`);
+                }
+            } else if (isImg) {
+                kept.push('max-width: 100%', 'height: auto');
+                const wPx = parseFloat(st.width || '');
+                if (!isNaN(wPx) && wPx > 0 && wPx <= 640) kept.push(`width: ${Math.round(wPx)}px`);
+            } else if (tag === 'BLOCKQUOTE') {
+                kept.push('border-left: 3px solid #cbd5e1', 'padding-left: 12px', 'margin: 8px 0', 'color: #334155');
+            } else if (tag === 'PRE') {
+                kept.push('background-color: #f8fafc', 'border: 1px solid #e2e8f0', 'border-radius: 6px', 'padding: 10px 12px', 'white-space: pre-wrap', 'word-break: break-word', 'color: #0f172a', 'margin: 8px 0');
+            } else if (tag === 'HR') {
+                kept.push('border: none', 'border-top: 1px solid #cbd5e1', 'margin: 10px 0');
+            } else if (/^H[1-6]$/.test(tag)) {
+                const hSizes = { H1: 22, H2: 19, H3: 17, H4: 15, H5: 14, H6: 13 };
+                kept.push(`font-size: ${hSizes[tag]}px`, 'font-weight: 700', 'line-height: 1.35', 'margin: 10px 0 6px 0');
+            } else if (tag === 'P') {
+                kept.push('margin: 0 0 8px 0');
+            }
+
+            if (kept.length) el.setAttribute('style', kept.join('; '));
+            else el.removeAttribute('style');
+        }
+
+        function convertPlainTextToEmailHtml(plainText) {
+            if (!plainText) return '';
+            const normalized = String(plainText).replace(/\r\n?/g, '\n');
+            const encodeLine = (line) => {
+                let safe = esc(line).replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;');
+                safe = safe.replace(/^ +/, m => '&nbsp;'.repeat(m.length));
+                safe = safe.replace(/ {2,}/g, m => ' ' + '&nbsp;'.repeat(m.length - 1));
+                return safe;
+            };
+            const blocks = normalized.split(/\n{2,}/);
+            if (blocks.length === 1) {
+                return normalized.split('\n').map(encodeLine).join('<br>');
+            }
+            return blocks.map(blk => {
+                const linesHtml = blk.split('\n').map(encodeLine).join('<br>');
+                return `<p style="margin: 0 0 8px 0;">${linesHtml || '<br>'}</p>`;
+            }).join('');
+        }
+
+        function inlineClipboardAndLegacyStyles(rawClipboardHtml, fallbackPlainText = '') {
+            try {
+                // 1. Strip StartFragment/EndFragment and MSO conditional comments before parsing
+                const cleanedRaw = String(rawClipboardHtml || '')
+                    .replace(/<!--(?:StartFragment|EndFragment)-->/gi, '')
+                    .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
+                    .replace(/<![if[\s\S]*?<![endif]>/gi, '');
+
+                const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
+
+                // Remove non-content, form-control, and script/embed junk
+                parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml,svg,canvas,noscript,button,input,select,textarea').forEach(el => el.remove());
+
+                // Handle Word <o:p> tags (keep blank line if sole child of empty <p>, otherwise remove)
+                [...parsed.getElementsByTagName('*')].forEach(el => {
+                    const tn = el.tagName.toLowerCase();
+                    if (tn === 'o:p' || tn.startsWith('w:') || tn.startsWith('m:') || tn.startsWith('v:')) {
+                        const parent = el.parentElement;
+                        if (tn === 'o:p' && parent && parent.tagName === 'P' && parent.childNodes.length === 1 && !parent.textContent.replace(/\u00a0/g, '').trim()) {
+                            el.replaceWith(parsed.createElement('br'));
+                        } else {
+                            el.remove();
+                        }
+                    }
+                });
+
+                // 2. Inline <style> rules (for Excel/Word/Google Sheets borders, alignment, bolding)
                 const styleRules = [];
                 parsed.querySelectorAll('style').forEach(st => {
                     const cssText = (st.textContent || '')
@@ -2428,7 +2852,7 @@
                         .replace(/-->/g, '')
                         .replace(/\/[*][\s\S]*?[*]\//g, '');
                     const withoutAtBlocks = cssText
-                        .replace(/@(?:font-face|page)[^{]*\{[^{}]*\}/gi, '')
+                        .replace(/@(?:font-face|page|keyframes)[^{]*\{[^{}]*\}/gi, '')
                         .replace(/@media[^{]+\{([\s\S]*?\})\s*\}/gi, '');
                     const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
                     let m;
@@ -2436,7 +2860,7 @@
                         const selectors = m[1].split(',').map(s => s.trim()).filter(Boolean);
                         const decls = normalizeMsoAndColorTokens(m[2].trim());
                         selectors.forEach(sel => {
-                            if (!sel.includes(':hover') && !sel.includes('::') && !sel.startsWith('@')) {
+                            if (!sel.includes(':hover') && !sel.includes(':focus') && !sel.includes('::') && !sel.startsWith('@')) {
                                 styleRules.push({ sel, decls });
                             }
                         });
@@ -2457,14 +2881,88 @@
                     el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
                 });
 
-                // Unwrap <mark> elements into plain <span> so browser default yellow/white highlight background never renders
-                parsed.querySelectorAll('mark').forEach(mk => {
-                    const sp = parsed.createElement('span');
-                    while (mk.firstChild) sp.appendChild(mk.firstChild);
-                    mk.replaceWith(sp);
+                // 3. Remove hidden web UI elements BEFORE scrubbing styles (so .sr-only, display:none, copy-code tooltips never unhide!)
+                parsed.querySelectorAll('[hidden], .sr-only, .visually-hidden, mjx-assistive-mml, .katex-mathml, .copy-code-button, [data-testid*="copy"]').forEach(el => el.remove());
+                [...parsed.querySelectorAll('*')].forEach(el => {
+                    if (!el.isConnected) return;
+                    if (el.getAttribute('aria-hidden') === 'true' && !el.querySelector('img')) {
+                        el.remove();
+                        return;
+                    }
+                    const disp = (el.style?.display || '').trim().toLowerCase();
+                    const vis = (el.style?.visibility || '').trim().toLowerCase();
+                    if (disp === 'none' || vis === 'hidden') {
+                        el.remove();
+                    }
                 });
 
-                // Convert legacy & semantic table attributes into clean bordered tables WITHOUT any background fill
+                // 4. Fix Google Docs <b style="font-weight:normal" id="docs-internal-guid-..."> wrapper bug
+                [...parsed.querySelectorAll('b, strong')].forEach(bEl => {
+                    const fw = (bEl.style?.fontWeight || '').trim().toLowerCase();
+                    const idStr = bEl.getAttribute('id') || '';
+                    if (fw === 'normal' || fw === '400' || fw === '300' || idStr.startsWith('docs-internal-guid')) {
+                        const frag = parsed.createDocumentFragment();
+                        while (bEl.firstChild) frag.appendChild(bEl.firstChild);
+                        bEl.replaceWith(frag);
+                    }
+                });
+
+                // 5. Convert Microsoft Word MsoListParagraph fake bullet/number paragraphs into real <ul>/<ol><li>
+                const msoParas = [...parsed.querySelectorAll('p')].filter(p =>
+                    /MsoListParagraph/i.test(p.className || '') || /mso-list:/i.test(p.getAttribute('style') || '')
+                );
+                msoParas.forEach(p => {
+                    let isOrdered = false;
+                    p.querySelectorAll('span').forEach(sp => {
+                        if (/mso-list:\s*ignore/i.test(sp.getAttribute('style') || '')) {
+                            const markerTxt = (sp.textContent || '').trim();
+                            if (/^\d+[.)]|^[a-zA-Z][.)]/.test(markerTxt)) isOrdered = true;
+                            sp.remove();
+                        }
+                    });
+                    const rawTextStart = (p.textContent || '').trim();
+                    if (!isOrdered && /^\d+[.)]\s+/.test(rawTextStart)) isOrdered = true;
+                    const listTag = isOrdered ? 'ol' : 'ul';
+                    const li = parsed.createElement('li');
+                    while (p.firstChild) li.appendChild(p.firstChild);
+                    const prev = p.previousElementSibling;
+                    if (prev && prev.tagName.toLowerCase() === listTag && prev.hasAttribute('data-pm-msolist')) {
+                        prev.appendChild(li);
+                        p.remove();
+                    } else {
+                        const listEl = parsed.createElement(listTag);
+                        listEl.setAttribute('data-pm-msolist', '1');
+                        listEl.appendChild(li);
+                        p.replaceWith(listEl);
+                    }
+                });
+
+                // 6. Convert legacy <font> tags and semantic layout wrappers
+                const legacySizePx = { '1': '11px', '2': '13px', '3': '14px', '4': '16px', '5': '20px', '6': '24px', '7': '30px' };
+                [...parsed.querySelectorAll('font')].forEach(fn => {
+                    const sp = parsed.createElement('span');
+                    const col = fn.getAttribute('color');
+                    const sz = fn.getAttribute('size');
+                    if (fn.getAttribute('style')) sp.setAttribute('style', fn.getAttribute('style'));
+                    if (col && !sp.style.color) sp.style.color = col;
+                    if (sz && legacySizePx[sz] && !sp.style.fontSize) sp.style.fontSize = legacySizePx[sz];
+                    while (fn.firstChild) sp.appendChild(fn.firstChild);
+                    fn.replaceWith(sp);
+                });
+
+                [...parsed.querySelectorAll('section, article, main, header, footer, figure, figcaption')].forEach(sec => {
+                    const d = parsed.createElement('div');
+                    if (sec.getAttribute('style')) d.setAttribute('style', sec.getAttribute('style'));
+                    while (sec.firstChild) d.appendChild(sec.firstChild);
+                    sec.replaceWith(d);
+                });
+
+                parsed.querySelectorAll('[align]').forEach(el => {
+                    const al = el.getAttribute('align');
+                    if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
+                });
+
+                // 7. Normalize Tables (preserve borders, alignment, and colspan/rowspan)
                 parsed.querySelectorAll('table').forEach(tbl => {
                     const st = tbl.style;
                     if (!st.borderCollapse) st.borderCollapse = 'collapse';
@@ -2480,7 +2978,7 @@
                     const borderCss = (st.border && st.border !== 'none' && !st.border.startsWith('0px'))
                         ? st.border
                         : (!isExplicitBorderless && (!anyCellHasInlineBorder || isMsoGrid || (bAttr && bAttr !== '0'))
-                            ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #94a3b8`
+                            ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1`
                             : '');
 
                     if (borderCss && !st.border && !anyCellHasInlineBorder) {
@@ -2495,11 +2993,6 @@
                         } else if (!cell.style.padding) {
                             cell.style.padding = '6px 10px';
                         }
-                        const cAlign = cell.getAttribute('align');
-                        if (cAlign && !cell.style.textAlign) cell.style.textAlign = cAlign;
-                        const cValign = cell.getAttribute('valign');
-                        if (cValign && !cell.style.verticalAlign) cell.style.verticalAlign = cValign;
-
                         const cellHasAnyBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
                         if (!cellHasAnyBorder && borderCss) {
                             cell.style.border = borderCss;
@@ -2507,61 +3000,111 @@
                     });
                 });
 
-                parsed.querySelectorAll('hr').forEach(hr => {
-                    if (!hr.style.border && !hr.style.borderTop) {
-                        hr.style.border = 'none';
-                        hr.style.borderTop = '1px solid #94a3b8';
-                        hr.style.margin = '10px 0';
-                    }
-                });
+                // 8. Top-Down Contrast-Aware Color & Background Walk (Guarantees 100% crisp readability on White Page Mode)
+                function walkCleanNode(node, inheritedDarkBg, inheritedEffBg) {
+                    const bodyRootBg = parseCssColorToRgba(extractBackgroundColorToken(parsed.body));
+                    const rootIsDark = Boolean(bodyRootBg && bodyRootBg.a >= 0.2 && relativeLuminanceRgb(bodyRootBg.r, bodyRootBg.g, bodyRootBg.b) < 0.42);
 
-                parsed.querySelectorAll('blockquote').forEach(bq => {
-                    if (!bq.style.borderLeft) {
-                        bq.style.borderLeft = '3px solid #94a3b8';
-                        bq.style.paddingLeft = '12px';
-                        bq.style.marginLeft = '0';
-                    }
-                });
+                    [...node.children].forEach(el => {
+                        const rawBg = extractBackgroundColorToken(el);
+                        const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                        const hadDarkBg = Boolean(inheritedDarkBg || rootIsDark || bgRes.hadDarkBg);
+                        const effBg = bgRes.effectiveBg || inheritedEffBg || { r: 255, g: 255, b: 255 };
 
-                parsed.querySelectorAll('font').forEach(fn => {
-                    fn.removeAttribute('color');
-                    const face = fn.getAttribute('face');
-                    if (face && !fn.style.fontFamily) fn.style.fontFamily = face;
-                });
+                        const rawFg = el.style?.color || el.getAttribute('color') || '';
+                        const cleanFgHex = resolveCleanEmailTextColor(el.tagName, rawFg, effBg, hadDarkBg, false);
 
-                parsed.querySelectorAll('[align]').forEach(el => {
-                    const al = el.getAttribute('align');
-                    if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
-                });
+                        // Clean attributes: keep only safe semantic attributes (href, src, alt, width, colspan, rowspan, border)
+                        const allowedAttrs = new Set(['style']);
+                        if (el.tagName === 'A') {
+                            const href = el.getAttribute('href') || '';
+                            if (/^(https?:|mailto:|tel:|#)/i.test(href.trim())) {
+                                el.setAttribute('href', href.trim());
+                                el.setAttribute('target', '_blank');
+                                el.setAttribute('rel', 'noopener noreferrer');
+                                allowedAttrs.add('href');
+                                allowedAttrs.add('target');
+                                allowedAttrs.add('rel');
+                            }
+                        } else if (el.tagName === 'IMG') {
+                            let src = (el.getAttribute('src') || '').trim();
+                            if (src.startsWith('//')) src = 'https:' + src;
+                            if (src && !/^cid:/i.test(src)) {
+                                el.setAttribute('src', src);
+                                allowedAttrs.add('src');
+                                if (el.hasAttribute('alt')) allowedAttrs.add('alt');
+                                if (el.hasAttribute('width')) allowedAttrs.add('width');
+                            } else {
+                                el.remove();
+                                return;
+                            }
+                        } else if (el.tagName === 'TD' || el.tagName === 'TH') {
+                            if (el.hasAttribute('colspan')) allowedAttrs.add('colspan');
+                            if (el.hasAttribute('rowspan')) allowedAttrs.add('rowspan');
+                        } else if (el.tagName === 'TABLE') {
+                            if (el.hasAttribute('border')) allowedAttrs.add('border');
+                            if ((el.getAttribute('role') || '').toLowerCase() === 'presentation') allowedAttrs.add('role');
+                        }
 
-                // Strip ALL background styles, bgcolor, website classes (e.g. Tailwind bg-white), and forced web text colors
-                parsed.querySelectorAll('*').forEach(el => {
-                    el.removeAttribute('bgcolor');
-                    el.removeAttribute('background');
-                    el.removeAttribute('class');
-                    el.removeAttribute('id');
-                    [...el.attributes].forEach(attr => {
-                        const an = attr.name.toLowerCase();
-                        if (an.startsWith('on') || an.startsWith('data-')) el.removeAttribute(attr.name);
-                    });
-
-                    const isLink = el.tagName === 'A';
-                    const isTableOrImg = ['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'COL', 'COLGROUP', 'IMG'].includes(el.tagName);
-                    const rawStyle = el.getAttribute('style') || '';
-                    if (rawStyle) {
-                        const cleanedStyle = scrubCssDeclarationList(rawStyle, {
-                            stripTextColor: !isLink,
-                            stripBoxDimensions: !isTableOrImg
+                        [...el.attributes].forEach(attr => {
+                            if (!allowedAttrs.has(attr.name.toLowerCase())) {
+                                el.removeAttribute(attr.name);
+                            }
                         });
-                        if (cleanedStyle) el.setAttribute('style', cleanedStyle);
-                        else el.removeAttribute('style');
-                    }
-                });
 
-                return parsed.body.innerHTML;
+                        cleanPastedInlineStyle(el, {
+                            keepBgHex: bgRes.keepHex,
+                            keepFgHex: cleanFgHex
+                        });
+
+                        walkCleanNode(el, hadDarkBg, effBg);
+
+                        // Unwrap empty redundant neutral <span> wrappers to keep DOM lightweight
+                        if (el.tagName === 'SPAN' && el.attributes.length === 0) {
+                            const frag = parsed.createDocumentFragment();
+                            while (el.firstChild) frag.appendChild(el.firstChild);
+                            el.replaceWith(frag);
+                        }
+                    });
+                }
+
+                walkCleanNode(parsed.body, false, { r: 255, g: 255, b: 255 });
+
+                const outHtml = parsed.body.innerHTML.trim();
+                const hasVisualContent = Boolean(parsed.body.querySelector('img, table, hr') || (parsed.body.textContent || '').trim());
+                if (!hasVisualContent && fallbackPlainText) {
+                    return convertPlainTextToEmailHtml(fallbackPlainText);
+                }
+                return outHtml;
             } catch (_) {
-                return rawClipboardHtml;
+                return fallbackPlainText ? convertPlainTextToEmailHtml(fallbackPlainText) : rawClipboardHtml;
             }
+        }
+
+        function sanitizeLiveEditorDom(editorEl) {
+            if (!editorEl) return;
+            // Remove any accidental browser-injected dark-mode computed white/faded text colors on unflagged spans
+            editorEl.querySelectorAll('*').forEach(el => {
+                if (el.closest('[data-pm-sig], .pm-fwd-ctrl')) return;
+                const st = el.style;
+                if (!st) return;
+                if (st.opacity && parseFloat(st.opacity) < 1) st.opacity = '';
+                if (st.webkitTextFillColor === 'transparent') st.webkitTextFillColor = '';
+
+                const rawBg = st.backgroundColor || '';
+                if (rawBg) {
+                    const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                    if (!bgRes.keepHex) st.backgroundColor = '';
+                }
+                const rawFg = st.color || '';
+                if (rawFg && !el.hasAttribute('data-pm-color')) {
+                    const effBg = parseCssColorToRgba(st.backgroundColor) || { r: 255, g: 255, b: 255 };
+                    const cleanFg = resolveCleanEmailTextColor(el.tagName, rawFg, effBg, false, false);
+                    if (cleanFg) st.color = cleanFg;
+                    else st.color = '';
+                }
+                if (el.getAttribute('style') === '') el.removeAttribute('style');
+            });
         }
 
         function prepareEmailHtmlForSend(rawEditorHtml) {
@@ -2581,16 +3124,59 @@
                     el.classList.remove('pm-fwd-item', 'pm-fwd-nested-quote');
                 });
 
-                doc.querySelectorAll('*').forEach(el => {
-                    el.removeAttribute('bgcolor');
-                    el.removeAttribute('background');
-                    const st = el.getAttribute('style');
-                    if (st) {
-                        const cleaned = scrubCssDeclarationList(normalizeMsoAndColorTokens(st), { stripTextColor: false, stripBoxDimensions: false });
-                        if (cleaned) el.setAttribute('style', cleaned);
-                        else el.removeAttribute('style');
-                    }
-                });
+                // Guarantee every outgoing element has clean background & WCAG-safe readable ink on White Page Mode
+                function walkOutgoing(node, inheritedEffBg) {
+                    [...node.children].forEach(el => {
+                        const inSig = Boolean(el.closest('[data-pm-sig]'));
+                        const inFwdMeta = Boolean(el.querySelector?.('[data-pm-fwd-heading]') || el.previousElementSibling?.hasAttribute?.('data-pm-fwd-heading'));
+                        const isExplicitUserColor = el.hasAttribute('data-pm-color');
+
+                        el.removeAttribute('background');
+                        const st = el.style;
+                        let nextEffBg = inheritedEffBg || { r: 255, g: 255, b: 255 };
+
+                        if (st) {
+                            st.removeProperty('--pm-fg');
+                            if (st.opacity && parseFloat(st.opacity) < 1) st.opacity = '';
+                            if (st.webkitTextFillColor === 'transparent') st.webkitTextFillColor = '';
+                            st.textShadow = '';
+
+                            const rawBg = extractBackgroundColorToken(el);
+                            el.removeAttribute('bgcolor');
+                            if (rawBg) {
+                                const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                                if (bgRes.keepHex) {
+                                    st.backgroundColor = bgRes.keepHex;
+                                    nextEffBg = bgRes.effectiveBg || nextEffBg;
+                                } else if (el.tagName !== 'PRE') {
+                                    st.backgroundColor = '';
+                                    st.background = '';
+                                }
+                            }
+
+                            const rawFg = st.color || el.getAttribute('color') || '';
+                            if (el.tagName === 'FONT') el.removeAttribute('color');
+                            if (rawFg && !inFwdMeta) {
+                                const cleanFg = resolveCleanEmailTextColor(
+                                    el.tagName,
+                                    rawFg,
+                                    nextEffBg,
+                                    false,
+                                    isExplicitUserColor || inSig
+                                );
+                                if (cleanFg) st.color = cleanFg;
+                                else st.color = '';
+                            }
+                        }
+
+                        el.removeAttribute('data-pm-color');
+                        el.removeAttribute('data-pm-fontsize');
+                        if (el.getAttribute('style') === '') el.removeAttribute('style');
+
+                        walkOutgoing(el, nextEffBg);
+                    });
+                }
+                walkOutgoing(doc.body, { r: 255, g: 255, b: 255 });
 
                 // Guarantee every data table & cell carries explicit inline border/border-collapse/padding for Gmail, Outlook & Apple Mail
                 doc.querySelectorAll('table').forEach(tbl => {
@@ -2603,7 +3189,7 @@
                     const fallbackBorder = !isExplicitBorderless
                         ? ((tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'))
                             ? tbl.style.border
-                            : (!anyCellHasInlineBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #94a3b8` : ''))
+                            : (!anyCellHasInlineBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1` : ''))
                         : '';
 
                     if (fallbackBorder && !tbl.style.border && !anyCellHasInlineBorder) {
@@ -2633,22 +3219,39 @@
                 doc.querySelectorAll('li').forEach(li => {
                     if (!li.style.margin) li.style.margin = '2px 0';
                 });
-                doc.querySelectorAll('span[data-pm-color], span[data-pm-fontsize]').forEach(sp => {
-                    if (!sp.querySelector('img, br') && !(sp.textContent || '').replace(/\u200B/g, '').trim()) {
-                        sp.remove();
-                    }
+                doc.querySelectorAll('pre').forEach(pre => {
+                    if (!pre.style.backgroundColor) pre.style.backgroundColor = '#f8fafc';
+                    if (!pre.style.border) pre.style.border = '1px solid #e2e8f0';
+                    if (!pre.style.borderRadius) pre.style.borderRadius = '6px';
+                    if (!pre.style.padding) pre.style.padding = '10px 12px';
+                    pre.style.whiteSpace = 'pre-wrap';
+                    pre.style.wordBreak = 'break-word';
+                    pre.style.color = '#0f172a';
+                });
+                doc.querySelectorAll('blockquote').forEach(bq => {
+                    if (!bq.style.borderLeft) bq.style.borderLeft = '3px solid #cbd5e1';
+                    if (!bq.style.paddingLeft) bq.style.paddingLeft = '12px';
+                    if (!bq.style.margin) bq.style.margin = '8px 0';
                 });
                 doc.querySelectorAll('hr').forEach(hr => {
                     if (!hr.style.border && !hr.style.borderTop) {
                         hr.style.border = 'none';
-                        hr.style.borderTop = '1px solid #94a3b8';
+                        hr.style.borderTop = '1px solid #cbd5e1';
                         if (!hr.style.margin) hr.style.margin = '10px 0';
                     }
                 });
+                doc.querySelectorAll('span').forEach(sp => {
+                    if (!sp.attributes.length && !sp.querySelector('img, br') && !(sp.textContent || '').replace(/\u200B/g, '').trim()) {
+                        sp.remove();
+                    }
+                });
 
-                return doc.body.innerHTML.replace(/\u200B/g, '');
+                const cleanInner = doc.body.innerHTML.replace(/\u200B/g, '');
+                // Wrap in Gmail-standard LTR container with explicit #202124 dark ink so every recipient in White Page Mode sees sharp, unfaded text!
+                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${cleanInner}</div>`;
             } catch (_) {
-                return (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+                const fallback = (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${fallback}</div>`;
             }
         }
 
@@ -2974,6 +3577,7 @@
             lastHistoryId: {},
             activeKey: null,
             readerOnlyMode: false,
+            _pendingSendQueue: new Map(),
             isResizingPane: false,
             minimizedThreads: [],
             composeSessions: [],
@@ -3071,6 +3675,20 @@
                 this.bindEmailAutocompleteInputs();
                 this.renderColorPicker();
 
+                const handlePageExit = () => {
+                    this.flushPendingSendsOnUnload();
+                    this._bootRestoringView = false;
+                    this.saveViewStateNow();
+                };
+                window.addEventListener('beforeunload', handlePageExit);
+                window.addEventListener('pagehide', handlePageExit);
+                document.getElementById('readerScroll')?.addEventListener('scroll', () => {
+                    if (!this._bootRestoringView) this.saveViewState();
+                }, { passive: true });
+                document.getElementById('threadListEl')?.addEventListener('scroll', () => {
+                    if (!this._bootRestoringView) this.saveViewState();
+                }, { passive: true });
+
                 for (const acc of this.accounts) {
                     const slot = this.getSlot(acc.email);
                     if (acc.photoURL) this.contactPhotos.set(acc.email.toLowerCase(), normalizePhotoUrl(acc.photoURL));
@@ -3118,8 +3736,20 @@
                         }
                     }
 
-                    // Prioritize initial Inbox load & account profile photos immediately
-                    this.loadCurrentMailbox();
+                    // Restore active open conversation & tasks drawer immediately from IndexedDB cache before network finishes
+                    if (this._pendingViewRestore) {
+                        this.applyPendingViewRestore(false);
+                    }
+
+                    // Load live mailbox and re-lock exact list/reader scroll location once network finishes
+                    this.loadCurrentMailbox().then(() => {
+                        if (this._pendingViewRestore) {
+                            this.applyPendingViewRestore(true);
+                        } else {
+                            this._bootRestoringView = false;
+                            this.saveViewState();
+                        }
+                    });
                     this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
@@ -3180,6 +3810,7 @@
                 document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
                 this.syncNotificationButtonsUI();
                 this.syncSearchAttModeButtonUI();
+                this.restoreSavedViewState();
             },
 
             savePrefs() {
@@ -3187,6 +3818,162 @@
                 this._prefsSaveTimer = setTimeout(() => {
                     try { localStorage.setItem(KEYS.PREFS, JSON.stringify(this.prefs)); } catch (_) {}
                 }, 80);
+            },
+
+            buildCurrentViewStateSnapshot() {
+                const listEl = document.getElementById('threadListEl');
+                const readerEl = document.getElementById('readerScroll');
+                const tasksDrawerEl = document.getElementById('tasksDrawer');
+                const tasksOpen = Boolean(tasksDrawerEl && !tasksDrawerEl.classList.contains('hidden'));
+                return {
+                    accountScope: this.accountScope || '',
+                    currentFolder: this.currentFolder || 'inbox',
+                    currentCategory: this.currentCategory || 'ALL',
+                    quickTab: this.quickTab || 'all',
+                    searchQuery: this.searchQuery || '',
+                    searchExactMatch: Boolean(this.searchExactMatch),
+                    searchIncludeAttachments: Boolean(this.searchIncludeAttachments),
+                    searchScopeMode: this.searchScopeMode || 'anywhere',
+                    searchSortBy: this.searchSortBy || 'relevance',
+                    activeKey: this.activeKey || null,
+                    readerOnlyMode: Boolean(this.readerOnlyMode),
+                    minimizedThreads: Array.isArray(this.minimizedThreads) ? this.minimizedThreads.slice(0, 12) : [],
+                    tasksOpen,
+                    renderLimit: Math.max(80, this.renderLimit || 80),
+                    listScrollTop: listEl ? Math.round(listEl.scrollTop) : 0,
+                    readerScrollTop: readerEl ? Math.round(readerEl.scrollTop) : 0,
+                    savedAt: Date.now()
+                };
+            },
+
+            saveViewStateNow() {
+                if (!this.accounts.length || this._bootRestoringView) return;
+                try {
+                    localStorage.setItem(KEYS.VIEW_STATE, JSON.stringify(this.buildCurrentViewStateSnapshot()));
+                } catch (_) {}
+            },
+
+            saveViewState() {
+                if (!this.accounts.length || this._bootRestoringView) return;
+                if (this._viewStateTimer) clearTimeout(this._viewStateTimer);
+                this._viewStateTimer = setTimeout(() => this.saveViewStateNow(), 90);
+            },
+
+            restoreSavedViewState() {
+                if (!this.accounts.length) return;
+                try {
+                    const raw = localStorage.getItem(KEYS.VIEW_STATE);
+                    if (!raw) return;
+                    const st = JSON.parse(raw);
+                    if (!st || typeof st !== 'object') return;
+
+                    if (st.accountScope === 'ALL' || this.accounts.some(a => a.email === st.accountScope)) {
+                        this.accountScope = st.accountScope;
+                    }
+
+                    const validSys = SYSTEM_FOLDERS.some(f => f.id === st.currentFolder);
+                    const validCustom = (this.meta.customFolders || []).some(f => f.id === st.currentFolder);
+                    if (validSys || validCustom) {
+                        this.currentFolder = st.currentFolder;
+                    }
+
+                    if (CATEGORIES.some(c => c.id === st.currentCategory)) {
+                        this.currentCategory = st.currentCategory;
+                    }
+                    if (['all', 'unread', 'attachments'].includes(st.quickTab)) {
+                        this.quickTab = st.quickTab;
+                    }
+
+                    this.searchQuery = String(st.searchQuery || '').trim();
+                    if (typeof st.searchExactMatch === 'boolean') this.searchExactMatch = st.searchExactMatch;
+                    if (typeof st.searchIncludeAttachments === 'boolean') {
+                        this.searchIncludeAttachments = st.searchIncludeAttachments;
+                    }
+                    if (st.searchScopeMode) this.searchScopeMode = st.searchScopeMode;
+                    if (st.searchSortBy) this.searchSortBy = st.searchSortBy;
+                    if (st.renderLimit) this.renderLimit = Math.max(80, Number(st.renderLimit) || 80);
+
+                    if (Array.isArray(st.minimizedThreads)) {
+                        this.minimizedThreads = st.minimizedThreads.filter(ck =>
+                            typeof ck === 'string' && this.accounts.some(a => ck.startsWith(`${a.email}::`))
+                        );
+                    }
+
+                    const searchIn = document.getElementById('searchInput');
+                    if (searchIn) {
+                        searchIn.value = this.searchQuery;
+                        this.syncSearchClearBtn?.();
+                    }
+                    this.syncSearchAttModeButtonUI?.();
+
+                    document.querySelectorAll('.qtab-btn').forEach(b => {
+                        const on = b.dataset.qtab === this.quickTab;
+                        b.className = on
+                            ? 'qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs'
+                            : 'qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500';
+                    });
+
+                    const validActiveKey = st.activeKey &&
+                        typeof st.activeKey === 'string' &&
+                        st.activeKey.includes('::') &&
+                        this.accounts.some(a => st.activeKey.startsWith(`${a.email}::`));
+
+                    if (validActiveKey) {
+                        this.activeKey = st.activeKey;
+                        this.readerOnlyMode = Boolean(st.readerOnlyMode);
+                    }
+
+                    this._bootRestoringView = true;
+                    this._pendingViewRestore = {
+                        activeKey: validActiveKey ? st.activeKey : null,
+                        readerOnlyMode: Boolean(st.readerOnlyMode),
+                        tasksOpen: Boolean(st.tasksOpen),
+                        listScrollTop: Math.max(0, Number(st.listScrollTop) || 0),
+                        readerScrollTop: Math.max(0, Number(st.readerScrollTop) || 0)
+                    };
+                } catch (_) {}
+            },
+
+            async applyPendingViewRestore(isFinalPass = true) {
+                const pending = this._pendingViewRestore;
+                if (!pending) {
+                    if (isFinalPass) this._bootRestoringView = false;
+                    return;
+                }
+                if (isFinalPass) {
+                    this._pendingViewRestore = null;
+                }
+
+                if (pending.tasksOpen) {
+                    this.toggleTasksDrawer(true, true);
+                }
+
+                const applyListScroll = () => {
+                    const listEl = document.getElementById('threadListEl');
+                    if (listEl && pending.listScrollTop > 0 && !pending.readerOnlyMode) {
+                        listEl.scrollTop = pending.listScrollTop;
+                    }
+                };
+                applyListScroll();
+                requestAnimationFrame(applyListScroll);
+
+                if (pending.activeKey) {
+                    await this.openThread(pending.activeKey, {
+                        readerOnly: pending.readerOnlyMode,
+                        restoreReaderScrollTop: pending.readerScrollTop,
+                        restoreListScrollTop: pending.listScrollTop,
+                        forceFreshCheck: isFinalPass
+                    });
+                }
+
+                if (isFinalPass) {
+                    applyListScroll();
+                    requestAnimationFrame(() => {
+                        applyListScroll();
+                        this._bootRestoringView = false;
+                        this.saveViewState();
+                    });
+                }
             },
 
             repairTruncatedEmailRecord(rec) {
@@ -3241,6 +4028,10 @@
                             this.threadCache.set(k, v);
                             this.harvestContactsFromThread(v);
                         });
+                    }
+                    const savedActiveFull = await FastDB.get('activeThreadFull_v1');
+                    if (savedActiveFull?.compositeKey) {
+                        this.threadCache.set(savedActiveFull.compositeKey, savedActiveFull);
                     }
                     const savedFolders = await FastDB.get('folderCache_v1');
                     if (Array.isArray(savedFolders)) {
@@ -3325,6 +4116,12 @@
                             }]);
                             FastDB.set('threadCache_v1', liteEntries);
                             FastDB.set('folderCache_v1', [...this.folderCache.entries()]);
+                            if (this.activeKey) {
+                                const actT = this.threadCache.get(this.activeKey);
+                                if (actT?.fullLoaded) FastDB.set('activeThreadFull_v1', actT);
+                            } else {
+                                FastDB.set('activeThreadFull_v1', null);
+                            }
                         } catch (_) {}
                     };
                     if (window.requestIdleCallback) window.requestIdleCallback(runIdlePersist, { timeout: 3500 });
@@ -3444,6 +4241,7 @@
                 this.readerOnlyMode = false;
                 this.updateSplitPaneLayout();
                 this.renderThreadList();
+                this.saveViewState();
             },
 
             updateSplitPaneLayout() {
@@ -4498,7 +5296,14 @@
                     ed.addEventListener('keyup', () => { trackSel(); this.inspectCaretForLinkBubble(editorId); });
                     ed.addEventListener('mouseup', trackSel);
                     ed.addEventListener('focus', () => { this.activeEditorId = editorId; this.refreshEditorToolbarReadout(editorId); });
-                    ed.addEventListener('scroll', () => this.hideMediaBubble());
+                    ed.addEventListener('scroll', () => { this.hideMediaBubble(); this.hidePasteModePill(); });
+                    ed.addEventListener('keydown', (ev) => {
+                        if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'v') {
+                            this._forcePlainPasteUntil = Date.now() + 800;
+                        } else if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+                            this.hidePasteModePill();
+                        }
+                    });
                     ed.addEventListener('input', () => {
                         if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
                         else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
@@ -4506,36 +5311,44 @@
                     ed.addEventListener('paste', async (e) => {
                         const cb = e.clipboardData || window.clipboardData;
                         if (!cb) return;
+                        const forcePlain = Date.now() < (this._forcePlainPasteUntil || 0);
+                        this._forcePlainPasteUntil = 0;
+
                         const clipHtml = cb.getData('text/html');
                         const clipPlain = cb.getData('text/plain');
 
-                        if (clipHtml && clipHtml.trim()) {
+                        if (!forcePlain && clipHtml && clipHtml.trim()) {
                             e.preventDefault();
-                            const cleanNoBgHtml = inlineClipboardAndLegacyStyles(clipHtml);
-                            document.execCommand('insertHTML', false, cleanNoBgHtml);
+                            const cleanRichHtml = inlineClipboardAndLegacyStyles(clipHtml, clipPlain);
+                            document.execCommand('insertHTML', false, cleanRichHtml);
+                            sanitizeLiveEditorDom(ed);
                             this.saveEditorSelection(editorId);
-                            if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
-                            else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
+                            this.syncEditorContentBuffer(editorId);
+                            if (clipPlain && clipPlain.trim()) {
+                                this.showPasteModePill(editorId, clipPlain);
+                            }
                             return;
                         }
 
                         if (clipPlain) {
                             e.preventDefault();
-                            const plainHtml = esc(clipPlain).replace(/\r?\n/g, '<br>');
+                            this.hidePasteModePill();
+                            const plainHtml = convertPlainTextToEmailHtml(clipPlain);
                             document.execCommand('insertHTML', false, plainHtml);
+                            sanitizeLiveEditorDom(ed);
                             this.saveEditorSelection(editorId);
-                            if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
-                            else if (editorId === 'sigEditor') this.syncSigStudioEditorBuffer(true);
+                            this.syncEditorContentBuffer(editorId);
                             return;
                         }
 
                         const imgFile = Array.from(cb.files || []).find(f => f.type?.startsWith('image/'));
                         if (imgFile) {
                             e.preventDefault();
+                            this.hidePasteModePill();
                             try {
                                 const dataUrl = await compressImg(imgFile, 540);
                                 this.insertImageElementAtCursor(editorId, dataUrl);
-                                if (editorId === 'composeEditor') this.syncActiveComposeSessionFromDOM();
+                                this.syncEditorContentBuffer(editorId);
                             } catch (_) {}
                         }
                     });
@@ -4730,6 +5543,81 @@
 
             hideMediaBubble() {
                 document.getElementById('editorMediaBubble')?.classList.add('hidden');
+            },
+
+            showPasteModePill(editorId, plainText) {
+                const ed = document.getElementById(editorId);
+                const pill = document.getElementById('pasteModePill');
+                if (!ed || !pill || !plainText) return;
+                if (this._pastePillTimer) clearTimeout(this._pastePillTimer);
+                this._lastRichPasteState = { editorId, plainText };
+
+                pill.innerHTML = `
+                    <i class="ph-bold ph-magic-wand text-emerald-400 text-xs"></i>
+                    <span class="text-slate-200">Clean format applied</span>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.convertLastPasteToPlainText()" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors">Match Plain Text</button>
+                    <button type="button" onmousedown="event.preventDefault()" onclick="app.hidePasteModePill()" class="p-0.5 rounded text-slate-400 hover:text-white" title="Dismiss"><i class="ph-bold ph-x text-[10px]"></i></button>
+                `;
+                pill.classList.remove('hidden');
+
+                const rect = ed.getBoundingClientRect();
+                const pw = pill.offsetWidth || 275;
+                const ph = pill.offsetHeight || 32;
+                const left = Math.max(10, Math.min(rect.right - pw - 10, window.innerWidth - pw - 10));
+                const top = Math.max(10, Math.min(rect.bottom - ph - 8, window.innerHeight - ph - 10));
+                pill.style.left = `${left}px`;
+                pill.style.top = `${top}px`;
+
+                this._pastePillTimer = setTimeout(() => this.hidePasteModePill(), 5500);
+            },
+
+            hidePasteModePill() {
+                if (this._pastePillTimer) {
+                    clearTimeout(this._pastePillTimer);
+                    this._pastePillTimer = null;
+                }
+                document.getElementById('pasteModePill')?.classList.add('hidden');
+            },
+
+            convertLastPasteToPlainText() {
+                const st = this._lastRichPasteState;
+                this.hidePasteModePill();
+                if (!st?.editorId || !st.plainText) return;
+                const ed = document.getElementById(st.editorId);
+                if (!ed) return;
+                ed.focus({ preventScroll: true });
+                document.execCommand('undo', false, null);
+                const plainHtml = convertPlainTextToEmailHtml(st.plainText);
+                document.execCommand('insertHTML', false, plainHtml);
+                sanitizeLiveEditorDom(ed);
+                this.saveEditorSelection(st.editorId);
+                this.syncEditorContentBuffer(st.editorId);
+                this._lastRichPasteState = null;
+                this.toast('Switched pasted text to clean Plain Text');
+            },
+
+            async pasteAsPlainTextBtn(editorId) {
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                this.hidePasteModePill();
+                this.restoreEditorSelection(editorId);
+                try {
+                    if (navigator.clipboard?.readText) {
+                        const txt = await navigator.clipboard.readText();
+                        if (txt) {
+                            const plainHtml = convertPlainTextToEmailHtml(txt);
+                            document.execCommand('insertHTML', false, plainHtml);
+                            sanitizeLiveEditorDom(ed);
+                            this.saveEditorSelection(editorId);
+                            this.syncEditorContentBuffer(editorId);
+                            this.toast('Pasted as plain text');
+                            return;
+                        }
+                    }
+                    this.toast('Press Ctrl+Shift+V (or Cmd+Shift+V) to paste plain text');
+                } catch (_) {
+                    this.toast('Press Ctrl+Shift+V (or Cmd+Shift+V) to paste plain text');
+                }
             },
 
             resizeSelectedImage(maxWidthVal) {
@@ -7175,7 +8063,11 @@
             async loadCurrentMailbox(forceReload = false) {
                 if (!this.accounts.length) return;
                 const isMobileView = window.innerWidth < 640;
-                this.renderLimit = isMobileView ? 45 : 80;
+                const defaultLimit = isMobileView ? 45 : 80;
+                if (!this._bootRestoringView || (this.renderLimit || 0) < defaultLimit) {
+                    this.renderLimit = defaultLimit;
+                }
+                this.saveViewState();
 
                 if (this.currentFolder === 'snoozed' && !this.searchQuery) {
                     this.stopPagination();
@@ -7360,6 +8252,14 @@
                     this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
                     if (finalSorted.length > 0) this.saveQuickSnapshot(viewKey, finalSorted);
                 }
+                if (this.activeKey) {
+                    const cachedAct = this.threadCache.get(this.activeKey);
+                    const fIdx = finalSorted.findIndex(x => x.compositeKey === this.activeKey);
+                    if (fIdx >= 0 && cachedAct?.fullLoaded && (cachedAct.messages?.length || 0) >= (finalSorted[fIdx].messages?.length || 0)) {
+                        finalSorted[fIdx] = cachedAct;
+                        this.threadCache.set(this.activeKey, cachedAct);
+                    }
+                }
                 this.threads = finalSorted;
                 this.viewMap.set(viewKey, finalSorted);
                 this.isPaginating = false;
@@ -7450,6 +8350,21 @@
                 try {
                     await this.backgroundDeltaCheck(true);
                     await this.loadCurrentMailbox(true);
+                    if (this.activeKey) {
+                        const curT = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
+                        if (curT && this.currentFolder !== 'snoozed') {
+                            const freshOpen = await this.fetchThreadSummary(curT.accountEmail, curT.id, 'full', true).catch(() => null);
+                            if (freshOpen) {
+                                freshOpen.unread = false;
+                                this.replaceThreadEverywhere(freshOpen);
+                                const rs = document.getElementById('readerScroll');
+                                const prevTop = rs ? rs.scrollTop : 0;
+                                this.renderReader();
+                                this.renderThreadList();
+                                if (rs) rs.scrollTop = prevTop;
+                            }
+                        }
+                    }
                     const otherAccs = this.accounts.filter(a => !this.getTargetAccounts().some(t => t.email === a.email));
                     await Promise.all(otherAccs.map(a => this.refreshAccurateUnreadCount(a.email)));
                     const lbl = document.getElementById('lastSyncLabel');
@@ -7561,7 +8476,15 @@
                             }
 
                             if (this.activeKey === summary.compositeKey && isNewOrReply) {
-                                await this.openThread(summary.compositeKey);
+                                const freshFull = await this.fetchThreadSummary(acc.email, summary.id, 'full', true).catch(() => null);
+                                if (freshFull) {
+                                    freshFull.unread = false;
+                                    this.replaceThreadEverywhere(freshFull);
+                                    const rs = document.getElementById('readerScroll');
+                                    const prevTop = rs ? rs.scrollTop : 0;
+                                    this.renderReader();
+                                    if (rs) rs.scrollTop = prevTop;
+                                }
                             }
                         }
 
@@ -8709,7 +9632,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
                 }
                 this.hideContactHoverCardNow?.();
-                let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                const cachedT = this.threadCache.get(compositeKey);
+                const listT = this.threads.find(x => x.compositeKey === compositeKey);
+                let t = (cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
+                    ? cachedT
+                    : (listT || cachedT);
                 if (!t && compositeKey && compositeKey.includes('::')) {
                     const sep = compositeKey.indexOf('::');
                     const accEmail = compositeKey.slice(0, sep);
@@ -8773,34 +9700,65 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 if (wasDocked) this.renderMinimizedDock();
                 this.renderReader();
-                this.resetReaderScroll();
+
+                if (typeof opts.restoreReaderScrollTop === 'number') {
+                    const rs = document.getElementById('readerScroll');
+                    if (rs) {
+                        rs.scrollTop = opts.restoreReaderScrollTop;
+                        requestAnimationFrame(() => { rs.scrollTop = opts.restoreReaderScrollTop; });
+                    }
+                } else if (prevKey !== compositeKey && !opts.preserveReaderScroll) {
+                    this.resetReaderScroll();
+                }
+
+                if (typeof opts.restoreListScrollTop === 'number' && !nextReaderOnly) {
+                    const ls = document.getElementById('threadListEl');
+                    if (ls) {
+                        ls.scrollTop = opts.restoreListScrollTop;
+                        requestAnimationFrame(() => { ls.scrollTop = opts.restoreListScrollTop; });
+                    }
+                }
 
                 // Second-pass frame lock in case flex/avatar reflow settles on the next animation frame
                 requestAnimationFrame(() => {
-                    if (this.activeKey === compositeKey && !this.readerOnlyMode) {
+                    if (this.activeKey === compositeKey && !this.readerOnlyMode && typeof opts.restoreListScrollTop !== 'number') {
                         this.restoreThreadListAnchor(rowAnchor, compositeKey);
                     }
                 });
 
-                if ((!t.fullLoaded || t.schemaV !== 2) && this.currentFolder !== 'snoozed') {
+                if (t.fullLoaded) {
+                    FastDB.set('activeThreadFull_v1', t);
+                }
+                this.saveViewState();
+
+                if ((!t.fullLoaded || t.schemaV !== 2 || opts.forceFreshCheck) && this.currentFolder !== 'snoozed') {
                     try {
-                        const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full');
+                        const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(opts.forceFreshCheck));
                         if (full) {
                             full.unread = false;
-                            const idx = this.threads.findIndex(x => x.compositeKey === compositeKey);
-                            if (idx >= 0) this.threads[idx] = full;
-                            this.viewMap.forEach((arr) => {
-                                const vIdx = arr.findIndex(x => x.compositeKey === compositeKey);
-                                if (vIdx >= 0) arr[vIdx] = full;
-                            });
+                            this.replaceThreadEverywhere(full);
+                            FastDB.set('activeThreadFull_v1', full);
                             this.schedulePersistFastCache();
                             if (this.activeKey === compositeKey) {
-                                const userAlreadyScrolled = (document.getElementById('readerScroll')?.scrollTop || 0) > 40;
+                                const rs = document.getElementById('readerScroll');
+                                const currentScroll = rs?.scrollTop || 0;
+                                const targetScroll = typeof opts.restoreReaderScrollTop === 'number'
+                                    ? opts.restoreReaderScrollTop
+                                    : currentScroll;
+                                const userAlreadyScrolled = targetScroll > 40;
                                 this.renderReader();
-                                if (!userAlreadyScrolled && !this.inlineReplyState.open) this.resetReaderScroll();
+                                if (typeof opts.restoreReaderScrollTop === 'number' || userAlreadyScrolled) {
+                                    if (rs) {
+                                        rs.scrollTop = targetScroll;
+                                        requestAnimationFrame(() => { rs.scrollTop = targetScroll; });
+                                    }
+                                } else if (!this.inlineReplyState.open) {
+                                    this.resetReaderScroll();
+                                }
                                 if (this.inlineReplyState.open && this.inlineReplyState.threadKey === compositeKey && this.replyMode === 'forward') {
                                     this.setReplyMode('forward');
                                 }
+                                this.saveViewState();
                             }
                         }
                     } catch (_) {}
@@ -8816,6 +9774,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.minimizedThreads.push(minimizingKey);
                 }
                 this.activeKey = null;
+                this.readerOnlyMode = false;
+                FastDB.set('activeThreadFull_v1', null);
                 this.resetReaderScroll();
                 this._suppressListAutoAnchor = true;
                 try {
@@ -8826,6 +9786,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this._suppressListAutoAnchor = false;
                 }
                 this.renderMinimizedDock();
+                this.saveViewState();
             },
 
             closeActiveThread() {
@@ -8835,6 +9796,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.closeInlineReplyBox(false);
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
                 this.activeKey = null;
+                this.readerOnlyMode = false;
+                FastDB.set('activeThreadFull_v1', null);
                 this.resetReaderScroll();
                 this._suppressListAutoAnchor = true;
                 try {
@@ -8845,6 +9808,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this._suppressListAutoAnchor = false;
                 }
                 this.renderMinimizedDock();
+                this.saveViewState();
             },
 
             restoreMinimizedThread(ck) {
@@ -9350,7 +10314,11 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             renderReader() {
                 if (!this.activeKey) return;
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                const cachedT = this.threadCache.get(this.activeKey);
+                const listT = this.threads.find(x => x.compositeKey === this.activeKey);
+                const t = (cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
+                    ? cachedT
+                    : (listT || cachedT);
                 if (!t) return;
                 this.parkInlineReplyBox();
 
@@ -10579,7 +11547,12 @@ ${(first.snippet || '').slice(0, 110)}`;
             async sendInline() {
                 const payload = await this.buildInlinePayload();
                 if (!payload) return;
-                this.closeInlineReplyBox(true);
+                payload._fromInline = true;
+                payload._inlineReplyMode = this.replyMode;
+                payload._inlineMsgId = this.inlineReplyState?.msgId || null;
+                payload._inlineFwdAtts = [...(this.inlineFwdAtts || [])];
+                payload._inlineAtts = [...(this.inlineAtts || [])];
+                this.closeInlineReplyBox(false);
                 this.queueSendWithUndo(payload);
             },
 
@@ -11416,6 +12389,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.updateSplitPaneLayout();
                     this.renderCategoryTabs();
                     this.renderThreadList();
+                    this.saveViewState();
                     return;
                 }
                 await this.loadCurrentMailbox();
@@ -11432,6 +12406,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
                 this.resetListScroll();
                 this.renderThreadList();
+                this.saveViewState();
             },
 
             syncSearchClearBtn() {
@@ -12223,7 +13198,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const acc = this.accounts.find(a => a.email === sc) || this.accounts[0] || { displayName: 'Your Name', email: 'you@gmail.com', photoURL: '' };
                 const ed = document.getElementById('sigEditor');
                 if (kind === 'exec') {
-                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a><br><span style="font-size:11px;color:#94a3b8;">Sent via PureMail Workspace</span></div>`;
+                    ed.innerHTML = `<div style="font-family:Inter,sans-serif;font-size:13px;"><strong style="font-size:14px;color:#4f46e5;">${esc(acc.displayName)}</strong><br><a href="mailto:${esc(acc.email)}" style="color:#4f46e5;">${esc(acc.email)}</a><br><span style="font-size:11px;color:#475569;">Sent via PureMail Workspace</span></div>`;
                 } else if (kind === 'minimal') {
                     ed.innerHTML = `<div style="font-size:13px;">Best regards,<br><strong>${esc(acc.displayName)}</strong></div>`;
                 } else {
@@ -12948,27 +13923,229 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.queueSendWithUndo(payload);
             },
 
-            queueSendWithUndo(payload) {
-                let canceled = false;
-                this.toast(`Sending to ${payload.to}...`, () => {
-                    canceled = true;
-                    this.openCompose({
-                        fromEmail: payload.fromEmail,
-                        to: payload.to, cc: payload.cc, bcc: payload.bcc,
-                        subject: payload.subject, bodyHtml: payload.htmlBody,
-                        attachments: payload.attachments, threadId: payload.threadId,
-                        draftId: payload.draftId, draftMessageId: payload.draftMessageId,
-                        compositeKey: payload.compositeKey, inReplyTo: payload.inReplyTo, references: payload.references
-                    });
+            replaceThreadEverywhere(updatedThread) {
+                if (!updatedThread?.compositeKey) return;
+                const ck = updatedThread.compositeKey;
+                this.threadCache.set(ck, updatedThread);
+
+                const idx = this.threads.findIndex(x => x.compositeKey === ck);
+                if (idx >= 0) {
+                    this.threads[idx] = updatedThread;
+                    if (!this.searchQuery || this.searchSortBy === 'date') {
+                        this.threads.sort((a, b) => b.lastDate - a.lastDate);
+                    }
+                } else if (!this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === updatedThread.accountEmail)) {
+                    const lbls = updatedThread.labelIds || [];
+                    const belongs =
+                        (this.currentFolder === 'inbox' && lbls.includes('INBOX') && (this.currentCategory === 'ALL' || updatedThread.category === this.currentCategory)) ||
+                        (this.currentFolder === 'sent' && lbls.includes('SENT')) ||
+                        (this.currentFolder === 'allmail' && !lbls.includes('TRASH') && !lbls.includes('SPAM'));
+                    if (belongs) {
+                        this.threads = [updatedThread, ...this.threads].sort((a, b) => b.lastDate - a.lastDate);
+                    }
+                }
+
+                this.viewMap.forEach((arr, vk) => {
+                    const vIdx = arr.findIndex(x => x.compositeKey === ck);
+                    if (vIdx >= 0) {
+                        const copy = [...arr];
+                        copy[vIdx] = updatedThread;
+                        if (vk.endsWith('::')) {
+                            copy.sort((a, b) => b.lastDate - a.lastDate);
+                        }
+                        this.viewMap.set(vk, copy);
+                    }
                 });
 
-                setTimeout(async () => {
-                    if (canceled) return;
-                    await this.dispatchRawEmail(payload);
-                }, 4200);
+                if (this.activeKey === ck && updatedThread.fullLoaded) {
+                    FastDB.set('activeThreadFull_v1', updatedThread);
+                }
             },
 
-            async dispatchRawEmail(payload) {
+            appendOptimisticReplyToThread(payload) {
+                if (!payload?.threadId || !payload?.fromEmail) return null;
+                const ck = `${payload.fromEmail}::${payload.threadId}`;
+                const t = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
+                if (!t) return null;
+
+                const prevSnapshot = {
+                    lastDate: t.lastDate,
+                    timeShort: t.timeShort,
+                    snippet: t.snippet,
+                    hasAttachment: t.hasAttachment,
+                    msgCount: (t.messages || []).length
+                };
+
+                const nowMs = Date.now();
+                const tempId = `opt_msg_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+                const cleanHtml = prepareEmailHtmlForSend(payload.htmlBody || '<p></p>');
+                const plainText = extractPlainVisibleTextFromHtml(cleanHtml).slice(0, 180);
+                const acc = this.accounts.find(a => a.email === payload.fromEmail);
+
+                const optMsg = {
+                    id: tempId,
+                    isDraft: false,
+                    isOptimistic: true,
+                    labelIds: ['SENT'],
+                    senderName: payload.fromName || acc?.displayName || payload.fromEmail.split('@')[0],
+                    senderEmail: payload.fromEmail,
+                    to: payload.to || '',
+                    cc: payload.cc || '',
+                    bcc: payload.bcc || '',
+                    replyTo: '',
+                    subject: payload.subject || t.subject,
+                    messageIdHeader: '',
+                    inReplyToHeader: payload.inReplyTo || '',
+                    referencesHeader: payload.references || '',
+                    internalDate: nowMs,
+                    timestamp: 'Sending…',
+                    snippet: plainText,
+                    plainBodyText: plainText,
+                    attNames: (payload.attachments || []).map(a => a.name),
+                    hasBinaryDoc: (payload.attachments || []).length > 0,
+                    bodyHtml: `<div class="gmail-html-body">${cleanHtml}</div>`,
+                    attachments: (payload.attachments || []).map(a => ({
+                        messageId: tempId,
+                        attachmentId: null,
+                        inlineData: a.base64Data || null,
+                        name: a.name,
+                        mimeType: a.mimeType || 'application/octet-stream',
+                        size: a.size || '',
+                        previewUrl: '',
+                        usedInline: false
+                    }))
+                };
+
+                t.messages = [...(t.messages || []), optMsg];
+                t.lastDate = nowMs;
+                t.timeShort = formatInboxDateTime(nowMs);
+                if (plainText) t.snippet = plainText;
+                if (optMsg.attachments.length) t.hasAttachment = true;
+                t.fullLoaded = true;
+                t.schemaV = 2;
+                this.collapsedMsgIds[ck]?.delete(tempId);
+                this.hiddenMsgIds[ck]?.delete(tempId);
+
+                this.replaceThreadEverywhere(t);
+                this.renderThreadList();
+
+                if (this.activeKey === ck) {
+                    this.renderReader();
+                    requestAnimationFrame(() => {
+                        const card = document.getElementById(`msgCard_${tempId}`);
+                        const rs = document.getElementById('readerScroll');
+                        if (card && rs) {
+                            const rsRect = rs.getBoundingClientRect();
+                            const cRect = card.getBoundingClientRect();
+                            rs.scrollTo({
+                                top: Math.max(0, rs.scrollTop + (cRect.top - rsRect.top) - 16),
+                                behavior: 'smooth'
+                            });
+                        }
+                    });
+                }
+
+                return {
+                    ck,
+                    tempId,
+                    optMsg,
+                    prevMsgCount: prevSnapshot.msgCount,
+                    markSent: (realMsgId) => {
+                        optMsg.isOptimistic = false;
+                        optMsg.timestamp = new Date().toLocaleString([], {
+                            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+                        });
+                        if (realMsgId) {
+                            this.collapsedMsgIds[ck]?.delete(realMsgId);
+                            this.hiddenMsgIds[ck]?.delete(realMsgId);
+                            optMsg.id = realMsgId;
+                        }
+                        this.replaceThreadEverywhere(t);
+                        if (this.activeKey === ck) {
+                            const rs = document.getElementById('readerScroll');
+                            const keepTop = rs ? rs.scrollTop : 0;
+                            this.renderReader();
+                            if (rs) rs.scrollTop = keepTop;
+                        }
+                    },
+                    rollback: () => {
+                        t.messages = (t.messages || []).filter(m => m.id !== tempId && m !== optMsg);
+                        t.lastDate = prevSnapshot.lastDate;
+                        t.timeShort = prevSnapshot.timeShort;
+                        t.snippet = prevSnapshot.snippet;
+                        t.hasAttachment = prevSnapshot.hasAttachment;
+                        this.replaceThreadEverywhere(t);
+                        this.renderThreadList();
+                        if (this.activeKey === ck) this.renderReader();
+                    }
+                };
+            },
+
+            flushPendingSendsOnUnload() {
+                if (!this._pendingSendQueue?.size) return;
+                this._pendingSendQueue.forEach(({ timerId, payload }) => {
+                    clearTimeout(timerId);
+                    try {
+                        const acc = this.accounts.find(a => a.email === payload.fromEmail);
+                        if (!acc?.accessToken) return;
+                        const raw = buildMimeRaw(payload);
+                        const msgBody = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
+                        const jsonStr = JSON.stringify(msgBody);
+                        fetch(`${GMAIL_BASE}/messages/send`, {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: jsonStr,
+                            keepalive: jsonStr.length < 60000
+                        }).catch(() => {});
+                    } catch (_) {}
+                });
+                this._pendingSendQueue.clear();
+            },
+
+            queueSendWithUndo(payload) {
+                let canceled = false;
+                const queueId = `snd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                const optHandle = payload.threadId ? this.appendOptimisticReplyToThread(payload) : null;
+
+                const timerId = setTimeout(async () => {
+                    this._pendingSendQueue.delete(queueId);
+                    if (canceled) return;
+                    await this.dispatchRawEmail(payload, optHandle);
+                }, 4200);
+
+                this._pendingSendQueue.set(queueId, { timerId, payload, optHandle });
+
+                this.toast(`Sending to ${payload.to}...`, () => {
+                    canceled = true;
+                    clearTimeout(timerId);
+                    this._pendingSendQueue.delete(queueId);
+                    if (optHandle) optHandle.rollback();
+
+                    if (payload._fromInline && this.activeKey === `${payload.fromEmail}::${payload.threadId}`) {
+                        this.startThreadReply(payload._inlineReplyMode || 'reply', payload._inlineMsgId || null);
+                        const ed = document.getElementById('inlineReplyEditor');
+                        if (ed) ed.innerHTML = payload.htmlBody || '<p><br></p>';
+                        this.inlineFwdAtts = [...(payload._inlineFwdAtts || [])];
+                        this.inlineAtts = [...(payload._inlineAtts || [])];
+                        this.renderInlineFwdAtts();
+                    } else {
+                        this.openCompose({
+                            fromEmail: payload.fromEmail,
+                            to: payload.to, cc: payload.cc, bcc: payload.bcc,
+                            subject: payload.subject, bodyHtml: payload.htmlBody,
+                            attachments: payload.attachments, threadId: payload.threadId,
+                            draftId: payload.draftId, draftMessageId: payload.draftMessageId,
+                            compositeKey: payload.compositeKey, inReplyTo: payload.inReplyTo, references: payload.references
+                        });
+                    }
+                    this.toast('Send undone — draft restored');
+                });
+            },
+
+            async dispatchRawEmail(payload, optHandle = null) {
                 try {
                     const raw = buildMimeRaw(payload);
                     const msgBody = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
@@ -12978,17 +14155,17 @@ ${(first.snippet || '').slice(0, 110)}`;
                         resolvedDraftId = await this.resolveGmailDraftId(payload.fromEmail, payload.draftMessageId, payload.threadId);
                     }
 
+                    let sentRes = null;
                     if (resolvedDraftId) {
                         // Send draft via /drafts/send so Gmail atomically removes it from Drafts & places it in Sent
-                        let sentViaDraftApi = false;
                         try {
-                            await this.gmailReq(payload.fromEmail, '/drafts/send', {
+                            const draftResp = await this.gmailReq(payload.fromEmail, '/drafts/send', {
                                 method: 'POST',
                                 body: JSON.stringify({ id: resolvedDraftId, message: msgBody })
                             });
-                            sentViaDraftApi = true;
+                            sentRes = draftResp?.message || draftResp;
                         } catch (_) {
-                            await this.gmailReq(payload.fromEmail, '/messages/send', {
+                            sentRes = await this.gmailReq(payload.fromEmail, '/messages/send', {
                                 method: 'POST', body: JSON.stringify(msgBody)
                             });
                             await this.gmailReq(payload.fromEmail, `/drafts/${encodeURIComponent(resolvedDraftId)}`, { method: 'DELETE' }).catch(() => {});
@@ -12999,41 +14176,88 @@ ${(first.snippet || '').slice(0, 110)}`;
                             this.renderAll();
                         }
                     } else {
-                        await this.gmailReq(payload.fromEmail, '/messages/send', {
+                        sentRes = await this.gmailReq(payload.fromEmail, '/messages/send', {
                             method: 'POST', body: JSON.stringify(msgBody)
                         });
+                    }
+
+                    if (optHandle) {
+                        optHandle.markSent(sentRes?.id || null);
                     }
 
                     this.toast(`Sent from ${payload.fromEmail}`);
                     ['ALL', payload.fromEmail].forEach(sc => {
                         this.completedViews.delete(this.getViewCacheKey(sc, 'sent', 'ALL', ''));
+                        this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
                     });
+
                     if (payload.threadId) {
                         const ck = `${payload.fromEmail}::${payload.threadId}`;
-                        const refreshed = await this.fetchThreadSummary(payload.fromEmail, payload.threadId, 'full', true).catch(() => null);
-                        if (refreshed) {
-                            ['ALL', payload.fromEmail].forEach(sc => {
-                                ['ALL', refreshed.category].forEach(cat => {
-                                    const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
-                                    if (this.viewMap.has(vk)) {
-                                        const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== ck);
-                                        if ((refreshed.labelIds || []).includes('INBOX')) cur.unshift(refreshed);
-                                        cur.sort((a, b) => b.lastDate - a.lastDate);
-                                        this.viewMap.set(vk, cur);
-                                    }
-                                });
-                            });
-                            if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === payload.fromEmail)) {
-                                const cur = this.threads.filter(x => x.compositeKey !== ck);
-                                if ((refreshed.labelIds || []).includes('INBOX')) cur.unshift(refreshed);
-                                this.threads = cur.sort((a, b) => b.lastDate - a.lastDate);
-                                this.renderThreadList();
+                        const sentMsgId = sentRes?.id || null;
+
+                        const syncSentThread = async (attempt = 1) => {
+                            const refreshed = await this.fetchThreadSummary(payload.fromEmail, payload.threadId, 'full', true).catch(() => null);
+                            const hasSentMsg = Boolean(
+                                refreshed && (
+                                    (sentMsgId && refreshed.messages?.some(m => m.id === sentMsgId)) ||
+                                    (!optHandle) ||
+                                    ((refreshed.messages?.length || 0) > optHandle.prevMsgCount)
+                                )
+                            );
+
+                            if (refreshed && !hasSentMsg && optHandle?.optMsg) {
+                                // Gmail thread index hasn't attached the new message yet — preserve optimistic reply on refreshed thread and retry shortly
+                                refreshed.messages = [...(refreshed.messages || []), optHandle.optMsg];
+                                refreshed.lastDate = Math.max(refreshed.lastDate || 0, optHandle.optMsg.internalDate || Date.now());
+                                refreshed.timeShort = formatInboxDateTime(refreshed.lastDate);
+                                if (optHandle.optMsg.snippet) refreshed.snippet = optHandle.optMsg.snippet;
+                                this.replaceThreadEverywhere(refreshed);
+                                if (attempt < 3) {
+                                    setTimeout(() => syncSentThread(attempt + 1), attempt * 950);
+                                }
+                                return;
                             }
-                        }
-                        if (this.activeKey === ck) await this.openThread(ck, { readerOnly: this.readerOnlyMode });
+
+                            if (refreshed) {
+                                refreshed.unread = false;
+                                ['ALL', payload.fromEmail].forEach(sc => {
+                                    ['ALL', refreshed.category].forEach(cat => {
+                                        const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                                        if (this.viewMap.has(vk)) {
+                                            const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== ck);
+                                            if ((refreshed.labelIds || []).includes('INBOX') && (cat === 'ALL' || refreshed.category === cat)) {
+                                                cur.unshift(refreshed);
+                                            }
+                                            cur.sort((a, b) => b.lastDate - a.lastDate);
+                                            this.viewMap.set(vk, cur);
+                                        }
+                                    });
+                                });
+
+                                this.replaceThreadEverywhere(refreshed);
+                                if (!this.searchQuery) {
+                                    this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                                }
+                                this.schedulePersistFastCache();
+                                this.renderThreadList();
+
+                                if (this.activeKey === ck) {
+                                    const rs = document.getElementById('readerScroll');
+                                    const keepTop = rs ? rs.scrollTop : 0;
+                                    this.renderReader();
+                                    if (rs) rs.scrollTop = keepTop;
+                                    this.saveViewState();
+                                }
+                            } else if (attempt < 3) {
+                                setTimeout(() => syncSentThread(attempt + 1), attempt * 950);
+                            }
+                        };
+
+                        await syncSentThread(1);
                     }
-                    if (this.currentFolder === 'sent') await this.loadCurrentMailbox(true);
+                    if (this.currentFolder === 'sent' && !this.activeKey) await this.loadCurrentMailbox(true);
                 } catch (err) {
+                    if (optHandle) optHandle.rollback();
                     this.toast(`Send failed: ${err.message}`);
                 }
             },
@@ -13208,6 +14432,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     if (dueIn && !dueIn.value) dueIn.value = this.getLocalDateStr();
                 }
                 if (!skipLayout) setTimeout(() => this.updateSplitPaneLayout(), 30);
+                this.saveViewState();
             },
 
             openPinTaskModal(compositeKey = null, msgId = null, editTaskId = null) {
@@ -13849,9 +15074,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                     if (!inContactCard && !e.target.closest('[data-contact-email]')) {
                         this.hideContactHoverCardNow();
                     }
-                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal')) {
+                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal') && !e.target.closest('#pasteModePill')) {
                         this.clearSelectedImage();
                         this.hideMediaBubble();
+                        this.hidePasteModePill();
                     }
                 });
 
@@ -13871,6 +15097,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.closeAllPopovers();
                         this.clearSelectedImage();
                         this.hideMediaBubble();
+                        this.hidePasteModePill();
                         this.hideContactHoverCardNow();
                         document.getElementById('acDropdown')?.classList.add('hidden');
                         ['linkModal', 'imgUrlModal', 'contactsModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal', 'confirmModal'].forEach(id => this.closeModal(id));
