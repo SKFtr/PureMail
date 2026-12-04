@@ -3221,11 +3221,13 @@
 
                     const onMove = (ev) => {
                         if (!this.isResizingPane) return;
+                        const anchor = this.captureThreadListAnchor();
                         const rect = container.getBoundingClientRect();
                         const rawW = ev.clientX - rect.left;
                         const clamped = this.clampListPaneWidth(rawW);
                         this.prefs.listPaneWidth = clamped;
                         listPane.style.width = `${clamped}px`;
+                        if (anchor) this.restoreThreadListAnchor(anchor);
                     };
 
                     const onUp = (ev) => {
@@ -3251,6 +3253,7 @@
                 const readingPane = document.getElementById('readingPane');
                 if (!listPane || !readingPane || !resizer) return;
 
+                const autoAnchor = !this._suppressListAutoAnchor ? this.captureThreadListAnchor() : null;
                 const hasOpenMail = Boolean(this.activeKey);
                 const isMobile = window.innerWidth < 768;
 
@@ -3270,6 +3273,10 @@
                     listPane.className = 'pane-smooth shrink-0 bg-white dark:bg-slate-900 flex flex-col h-full min-w-0 overflow-hidden';
                     resizer.className = 'hidden md:flex w-1.5 hover:w-2 cursor-col-resize bg-slate-200/80 dark:bg-slate-800 hover:bg-brand-500 active:bg-brand-600 items-center justify-center shrink-0 select-none z-20 transition-colors group';
                     readingPane.className = 'pane-smooth flex flex-1 min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                }
+
+                if (autoAnchor && !isMobile) {
+                    this.restoreThreadListAnchor(autoAnchor);
                 }
             },
 
@@ -8020,10 +8027,10 @@ ${(first.snippet || '').slice(0, 110)}`;
             getVisibleThreads() {
                 return this.threads.filter(t => {
                     if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) return false;
-                    if (this.quickTab === 'unread' && !t.unread) return false;
-                    if (this.quickTab === 'attachments' && !t.hasAttachment) return false;
+                    if (this.quickTab === 'unread' && !t.unread && t.compositeKey !== this.activeKey) return false;
+                    if (this.quickTab === 'attachments' && !t.hasAttachment && t.compositeKey !== this.activeKey) return false;
                     if (this.currentFolder === 'inbox' && !this.searchQuery && this.currentCategory !== 'ALL') {
-                        if (t.category !== this.currentCategory) return false;
+                        if (t.category !== this.currentCategory && t.compositeKey !== this.activeKey) return false;
                     }
                     return true;
                 });
@@ -8103,6 +8110,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const hlTerms = searchAst ? [...searchAst.positiveTerms, ...searchAst.fromTerms] : [];
                 const effExactHl = this.searchExactMatch && !this.searchFallbackUsed;
                 const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
+                if (this.activeKey) {
+                    const activeIdx = visible.findIndex(x => x.compositeKey === this.activeKey);
+                    if (activeIdx >= this.renderLimit) {
+                        this.renderLimit = activeIdx + 25;
+                    }
+                }
                 const sliced = visible.slice(0, this.renderLimit);
 
                 const rowsHtml = sliced.map(t => {
@@ -8224,7 +8237,17 @@ ${(first.snippet || '').slice(0, 110)}`;
                     </div>
                 ` : '';
 
-                this.setHtmlIfChanged(listEl, rowsHtml + moreBtn);
+                const nextHtml = rowsHtml + moreBtn;
+                if (listEl._pmLastHtml !== nextHtml) {
+                    const autoAnchor = (!this._suppressListAutoAnchor && listEl.scrollTop > 0)
+                        ? this.captureThreadListAnchor()
+                        : null;
+                    listEl._pmLastHtml = nextHtml;
+                    listEl.innerHTML = nextHtml;
+                    if (autoAnchor) {
+                        this.restoreThreadListAnchor(autoAnchor);
+                    }
+                }
             },
 
             syncBulkBarUI() {
@@ -8245,6 +8268,90 @@ ${(first.snippet || '').slice(0, 110)}`;
                     bulkBar.classList.remove('flex');
                     const sa = document.getElementById('selectAllBox');
                     if (sa) sa.checked = false;
+                }
+            },
+
+            captureThreadListAnchor(preferredKey = null) {
+                const listEl = document.getElementById('threadListEl');
+                if (!listEl || listEl.clientHeight === 0) return null;
+                const listRect = listEl.getBoundingClientRect();
+                if (listRect.height === 0) return null;
+
+                if (preferredKey) {
+                    const row = listEl.querySelector(`[data-ck="${CSS.escape(preferredKey)}"]`);
+                    if (row) {
+                        const rr = row.getBoundingClientRect();
+                        const wasVisible = rr.bottom > listRect.top + 2 && rr.top < listRect.bottom - 2;
+                        if (wasVisible) {
+                            return { ck: preferredKey, offsetTop: rr.top - listRect.top, wasVisible: true };
+                        }
+                    }
+                    return { ck: preferredKey, offsetTop: 0, wasVisible: false };
+                }
+
+                // Prefer keeping the currently open conversation steady if it is visible on screen
+                if (this.activeKey) {
+                    const activeRow = listEl.querySelector(`[data-ck="${CSS.escape(this.activeKey)}"]`);
+                    if (activeRow) {
+                        const ar = activeRow.getBoundingClientRect();
+                        if (ar.bottom > listRect.top + 4 && ar.top < listRect.bottom - 4) {
+                            return { ck: this.activeKey, offsetTop: ar.top - listRect.top, wasVisible: true };
+                        }
+                    }
+                }
+
+                // Otherwise anchor to the topmost visible conversation row in the list
+                const rows = listEl.querySelectorAll('.email-row[data-ck]');
+                for (const r of rows) {
+                    const rr = r.getBoundingClientRect();
+                    if (rr.bottom > listRect.top + 4) {
+                        return { ck: r.dataset.ck, offsetTop: rr.top - listRect.top, wasVisible: true };
+                    }
+                }
+                return null;
+            },
+
+            restoreThreadListAnchor(anchor, ensureVisibleKey = null) {
+                const listEl = document.getElementById('threadListEl');
+                if (!listEl || listEl.clientHeight === 0) return;
+                const listRect = listEl.getBoundingClientRect();
+                if (listRect.height === 0) return;
+
+                if (anchor && anchor.ck && anchor.wasVisible) {
+                    const anchorRow = listEl.querySelector(`[data-ck="${CSS.escape(anchor.ck)}"]`);
+                    if (anchorRow) {
+                        const newRect = anchorRow.getBoundingClientRect();
+                        const delta = (newRect.top - listRect.top) - anchor.offsetTop;
+                        if (Math.abs(delta) > 0.5) {
+                            listEl.scrollTop += delta;
+                        }
+                    }
+                    if (ensureVisibleKey) {
+                        const targetRow = (anchor.ck === ensureVisibleKey && anchorRow)
+                            ? anchorRow
+                            : listEl.querySelector(`[data-ck="${CSS.escape(ensureVisibleKey)}"]`);
+                        if (targetRow) {
+                            const afterRect = targetRow.getBoundingClientRect();
+                            if (afterRect.top < listRect.top + 2) {
+                                listEl.scrollTop -= (listRect.top + 2 - afterRect.top);
+                            } else if (afterRect.bottom > listRect.bottom - 2 && afterRect.height <= listRect.height) {
+                                listEl.scrollTop += (afterRect.bottom - (listRect.bottom - 2));
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                if (ensureVisibleKey) {
+                    const targetRow = listEl.querySelector(`[data-ck="${CSS.escape(ensureVisibleKey)}"]`);
+                    if (targetRow) {
+                        const rr = targetRow.getBoundingClientRect();
+                        const isFullyVisible = rr.top >= listRect.top + 4 && rr.bottom <= listRect.bottom - 4;
+                        if (!isFullyVisible) {
+                            const desiredOffset = Math.max(12, Math.round((listRect.height - rr.height) * 0.25));
+                            listEl.scrollTop += (rr.top - listRect.top) - desiredOffset;
+                        }
+                    }
                 }
             },
 
@@ -8272,7 +8379,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                         nextRow.classList.add('pm-active-row');
                         nextRow.classList.remove('hover:bg-slate-50', 'dark:hover:bg-slate-800/50');
                         nextRow.setAttribute('aria-selected', 'true');
-                        nextRow.scrollIntoView({ block: 'nearest' });
+                    } else {
+                        listEl._pmLastHtml = null;
+                        this.renderThreadList();
+                        return true;
                     }
                 }
                 listEl._pmLastHtml = null;
@@ -8360,6 +8470,11 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             async openThread(compositeKey) {
                 const prevKey = this.activeKey;
+                // Capture the exact visual offset of the clicked row BEFORE right-panel expansion narrows #listPane
+                const rowAnchor = this.captureThreadListAnchor(compositeKey);
+                if (rowAnchor?.wasVisible) {
+                    this._lastOpenRowAnchor = rowAnchor;
+                }
                 if (prevKey !== compositeKey) {
                     this.closeInlineReplyBox(false);
                 }
@@ -8388,26 +8503,40 @@ ${(first.snippet || '').slice(0, 110)}`;
                     }).catch(() => {});
                 }
 
-                this.updateSplitPaneLayout();
-                if (markedReadNow && this.quickTab !== 'unread') {
-                    // Surgical unread style update on the clicked row without rebuilding 80 rows!
-                    this.updateActiveRowHighlight(prevKey, compositeKey);
-                    const listEl = document.getElementById('threadListEl');
-                    const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
-                    if (row) {
-                        row.classList.remove('bg-white', 'dark:bg-slate-900');
-                        row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
-                        row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
-                        if (listEl) listEl._pmLastHtml = null;
+                this._suppressListAutoAnchor = true;
+                try {
+                    this.updateSplitPaneLayout();
+                    if (markedReadNow && this.quickTab !== 'unread') {
+                        // Surgical unread style update on the clicked row without rebuilding 80 rows!
+                        this.updateActiveRowHighlight(prevKey, compositeKey);
+                        const listEl = document.getElementById('threadListEl');
+                        const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
+                        if (row) {
+                            row.classList.remove('bg-white', 'dark:bg-slate-900');
+                            row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
+                            row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
+                            if (listEl) listEl._pmLastHtml = null;
+                        }
+                    } else if (markedReadNow || this.quickTab === 'unread') {
+                        this.renderThreadList();
+                    } else {
+                        this.updateActiveRowHighlight(prevKey, compositeKey);
                     }
-                } else if (markedReadNow || this.quickTab === 'unread') {
-                    this.renderThreadList();
-                } else {
-                    this.updateActiveRowHighlight(prevKey, compositeKey);
+                    this.restoreThreadListAnchor(rowAnchor, compositeKey);
+                } finally {
+                    this._suppressListAutoAnchor = false;
                 }
+
                 if (wasDocked) this.renderMinimizedDock();
                 this.renderReader();
                 this.resetReaderScroll();
+
+                // Second-pass frame lock in case flex/avatar reflow settles on the next animation frame
+                requestAnimationFrame(() => {
+                    if (this.activeKey === compositeKey) {
+                        this.restoreThreadListAnchor(rowAnchor, compositeKey);
+                    }
+                });
 
                 if ((!t.fullLoaded || t.schemaV !== 2) && this.currentFolder !== 'snoozed') {
                     try {
@@ -8436,26 +8565,41 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             minimizeActiveThread() {
                 if (!this.activeKey) return;
+                const minimizingKey = this.activeKey;
+                const rowAnchor = this.captureThreadListAnchor(minimizingKey) || this.captureThreadListAnchor() || (this._lastOpenRowAnchor?.ck === minimizingKey ? this._lastOpenRowAnchor : null);
                 this.closeInlineReplyBox(false);
-                if (!this.minimizedThreads.includes(this.activeKey)) {
-                    this.minimizedThreads.push(this.activeKey);
+                if (!this.minimizedThreads.includes(minimizingKey)) {
+                    this.minimizedThreads.push(minimizingKey);
                 }
                 this.activeKey = null;
                 this.resetReaderScroll();
-                this.updateSplitPaneLayout();
-                this.renderThreadList();
+                this._suppressListAutoAnchor = true;
+                try {
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    if (rowAnchor) this.restoreThreadListAnchor(rowAnchor);
+                } finally {
+                    this._suppressListAutoAnchor = false;
+                }
                 this.renderMinimizedDock();
             },
 
             closeActiveThread() {
                 if (!this.activeKey) return;
                 const closingKey = this.activeKey;
+                const rowAnchor = this.captureThreadListAnchor(closingKey) || this.captureThreadListAnchor() || (this._lastOpenRowAnchor?.ck === closingKey ? this._lastOpenRowAnchor : null);
                 this.closeInlineReplyBox(false);
                 this.minimizedThreads = this.minimizedThreads.filter(k => k !== closingKey);
                 this.activeKey = null;
                 this.resetReaderScroll();
-                this.updateSplitPaneLayout();
-                this.renderThreadList();
+                this._suppressListAutoAnchor = true;
+                try {
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    if (rowAnchor) this.restoreThreadListAnchor(rowAnchor);
+                } finally {
+                    this._suppressListAutoAnchor = false;
+                }
                 this.renderMinimizedDock();
             },
 
@@ -10590,10 +10734,17 @@ ${(first.snippet || '').slice(0, 110)}`;
             markActiveUnread() {
                 if (!this.activeKey) return;
                 const ck = this.activeKey;
+                const rowAnchor = this.captureThreadListAnchor(ck) || this.captureThreadListAnchor();
                 this.activeKey = null;
                 this.resetReaderScroll();
-                this.updateSplitPaneLayout();
-                this.quickToggleUnread(ck);
+                this._suppressListAutoAnchor = true;
+                try {
+                    this.updateSplitPaneLayout();
+                    this.quickToggleUnread(ck);
+                    if (rowAnchor) this.restoreThreadListAnchor(rowAnchor);
+                } finally {
+                    this._suppressListAutoAnchor = false;
+                }
             },
 
             snoozeActive(untilLabel) {
