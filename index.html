@@ -366,6 +366,21 @@
         html.dark #threadListEl .email-row.pm-active-row:hover {
             background-color: rgba(16, 185, 129, 0.19) !important;
         }
+        html.dark input[type="date"],
+        html.dark input[type="time"],
+        html.dark input[type="datetime-local"] {
+            color-scheme: dark;
+        }
+        @keyframes pmTaskPulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+            70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .pm-reply-jump-highlight {
+            outline: 2px solid #f59e0b !important;
+            outline-offset: 2px;
+            animation: pmTaskPulse 1.1s ease-out 2;
+        }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
         body.resizing-split #listPane > *, body.resizing-split #readingPane > * { pointer-events: none !important; }
@@ -883,8 +898,9 @@
                                     </div>
                                 </div>
 
-                                <button onclick="app.pinActiveToTasks()" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1" title="Pin to Tasks">
+                                <button onclick="app.pinActiveToTasks()" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1" title="Pin Conversation to Tasks (Select Date &amp; Time)">
                                     <i class="ph-bold ph-push-pin text-sm"></i>
+                                    <span class="hidden 2xl:inline">Pin</span>
                                 </button>
 
                                 <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
@@ -1030,10 +1046,23 @@
                     <button onclick="app.toggleTasksDrawer(false)" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800"><i class="ph-bold ph-x text-xs"></i></button>
                 </div>
                 <form onsubmit="app.addTask(event)" class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2 bg-slate-50/60 dark:bg-slate-800/40">
-                    <input id="taskTitleIn" type="text" required placeholder="Add action item..." class="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none select-text">
-                    <div class="flex items-center justify-between gap-2">
-                        <input id="taskDueIn" type="date" class="px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                        <button type="submit" class="px-3 py-1 rounded-lg bg-brand-600 text-white text-xs font-semibold">+ Add</button>
+                    <input id="taskTitleIn" type="text" required placeholder="Add action item..." class="w-full px-3 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none select-text">
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <div>
+                            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">Date</label>
+                            <input id="taskDueIn" type="date" class="w-full px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">Time</label>
+                            <input id="taskTimeIn" type="time" class="w-full px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="app.applyDrawerTaskPreset('today17')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[10px] font-medium text-slate-600 dark:text-slate-300">5 PM</button>
+                            <button type="button" onclick="app.applyDrawerTaskPreset('tmrw9')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[10px] font-medium text-slate-600 dark:text-slate-300">Tmrw 9 AM</button>
+                        </div>
+                        <button type="submit" class="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-2xs"><i class="ph-bold ph-plus text-[10px]"></i><span>Add Task</span></button>
                     </div>
                 </form>
                 <div id="tasksListEl" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
@@ -1580,6 +1609,72 @@
             <input id="schedDateTime" type="datetime-local" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button onclick="app.scheduleCustom()" class="w-full py-2 rounded-xl bg-brand-600 text-white font-semibold">Schedule Message</button>
         </div>
+    </div>
+
+    <!-- PIN TO WORK TASKS (DATE & TIME) POPUP MODAL -->
+    <div id="pinTaskModal" class="hidden fixed inset-0 z-[84] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('pinTaskModal')">
+        <form onsubmit="app.submitPinTaskModal(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3.5 text-xs select-text animate-slide-up" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="ptModalHeading" class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center">
+                        <i class="ph-bold ph-push-pin text-sm"></i>
+                    </span>
+                    <span>Pin to Work Tasks</span>
+                </h3>
+                <button type="button" onclick="app.closeModal('pinTaskModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"><i class="ph-bold ph-x"></i></button>
+            </div>
+
+            <div id="ptModalContextBox" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="ptModalSourceBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">Conversation</span>
+                    <span id="ptModalSourceTime" class="text-[10.5px] text-slate-400 truncate"></span>
+                </div>
+                <div id="ptModalSourceSender" class="font-semibold text-slate-800 dark:text-slate-100 truncate"></div>
+                <div id="ptModalSourceSnippet" class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 break-words"></div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Task Title / Action Item</label>
+                <input id="ptModalTitleIn" type="text" required placeholder="Follow up on..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none font-medium text-slate-900 dark:text-white">
+            </div>
+
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quick Schedule Presets</span>
+                    <button type="button" onclick="app.clearPinTaskTime()" class="text-[10.5px] text-slate-400 hover:text-rose-500 font-medium">Clear time</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <button type="button" onclick="app.applyPinTaskPreset('in1h')" class="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors">In 1 hour</button>
+                    <button type="button" onclick="app.applyPinTaskPreset('today17')" class="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors">Today 5 PM</button>
+                    <button type="button" onclick="app.applyPinTaskPreset('tmrw9')" class="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors">Tmrw 9 AM</button>
+                    <button type="button" onclick="app.applyPinTaskPreset('nextmon9')" class="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors">Next Mon</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Due Date</label>
+                    <input id="ptModalDateIn" type="date" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none font-semibold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Due Time</label>
+                    <input id="ptModalTimeIn" type="time" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 outline-none font-semibold">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                    <input id="ptModalOpenDrawerCb" type="checkbox" class="rounded text-brand-600">
+                    <span>Open Tasks panel after saving</span>
+                </label>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="app.closeModal('pinTaskModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Cancel</button>
+                    <button type="submit" id="ptModalSubmitBtn" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="ph-bold ph-push-pin"></i><span>Save Task</span>
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 
     <!-- CONFIRM MODAL -->
@@ -2813,6 +2908,7 @@
             sigStudioState: { activeScope: '', activeSlotId: 'sig_1', catalog: {}, defaults: {} },
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
+            pinTaskState: { editTaskId: null, threadKey: null, msgId: null, senderLabel: '', snippetPreview: '' },
             prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: false },
             syncTimer: null,
             syncWorker: null,
@@ -7178,6 +7274,7 @@
                 const runTick = () => {
                     if (!this.accounts.length) return;
                     this.dispatchDueScheduled();
+                    this.checkDueTaskReminders();
                     this.accounts.forEach(acc => {
                         if (acc.expiresAt - Date.now() < 10 * 60 * 1000) this.silentRenewToken(acc);
                     });
@@ -8215,12 +8312,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                                         ${attMatchChip}
                                         ${catChip}
                                         ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
+                                        ${(() => {
+                                            const openTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
+                                            if (!openTask) return '';
+                                            const dueBadge = this.formatTaskDueShort(openTask.due, openTask.dueTime);
+                                            return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTask.title)}"><i class="ph-fill ph-push-pin text-[10px]"></i><span>${esc(dueBadge || 'Task')}</span></span>`;
+                                        })()}
                                         ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ${rowHasDraft ? '' : 'ml-auto'}" title="Has attachment"></i>` : ''}
                                         ${draftInlineBtns}
                                     </div>
                                 </div>
                             </div>
                             <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
+                                <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-amber-50 dark:hover:bg-amber-500/20 ${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500 hover:text-amber-600 dark:hover:text-amber-400'}" title="Pin to Tasks (Select Date &amp; Time)"><i class="${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'ph-fill' : 'ph'} ph-push-pin text-xs"></i></button>
                                 ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
                                 <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
@@ -9299,8 +9403,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </div>
                     ` : '';
 
+                    const msgPinnedTask = !isDraftMsg
+                        ? (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && tk.msgId === m.id)
+                        : null;
                     return `
-                        <article class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs min-w-0">
+                        <article id="msgCard_${esc(m.id)}" class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs min-w-0 transition-shadow">
                             ${draftBannerHtml}
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
@@ -9344,6 +9451,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                                         </button>
                                     ` : ''}
                                     <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
+                                    ${!isDraftMsg ? `
+                                        <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2 py-1 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
+                                            <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i><span class="hidden sm:inline">${msgPinnedTask ? 'Pinned' : 'Pin'}</span>
+                                        </button>
+                                    ` : ''}
                                     <button type="button" onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">
                                         <i class="ph-bold ${isCollapsed ? 'ph-plus' : 'ph-minus'} text-xs"></i>
                                     </button>
@@ -9366,6 +9478,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                                         </button>
                                         <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
                                             <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
+                                        </button>
+                                        <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-amber-50/90 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]" title="Pin this reply to Work Tasks">
+                                            <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin"></i><span>Pin to Task</span>
                                         </button>
                                     </div>
                                     <div id="msgReplySlot_${esc(m.id)}" class="mt-3 empty:hidden"></div>
@@ -9403,6 +9518,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </button>
                             <button type="button" onclick="app.startThreadReply('forward', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-up-right text-sm text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
+                            </button>
+                            <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}', '${esc(visibleMsgs[visibleMsgs.length - 1]?.id || '')}')" class="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]" title="Pin latest message to Work Tasks">
+                                <i class="ph-bold ph-push-pin text-sm"></i><span>Pin to Task</span>
                             </button>
                         `;
                     }
@@ -12614,78 +12732,432 @@ ${(first.snippet || '').slice(0, 110)}`;
             // =====================================================================
             // WORK TASKS DRAWER & CLOUD FIRESTORE META SYNC
             // =====================================================================
+            getLocalDateStr(d = new Date()) {
+                const yr = d.getFullYear();
+                const mo = String(d.getMonth() + 1).padStart(2, '0');
+                const dy = String(d.getDate()).padStart(2, '0');
+                return `${yr}-${mo}-${dy}`;
+            },
+
+            getDefaultNextHalfHourTime() {
+                const now = new Date();
+                now.setMinutes(now.getMinutes() + 30);
+                const mins = now.getMinutes() < 30 ? '00' : '30';
+                const hrs = String(now.getHours()).padStart(2, '0');
+                return { dateStr: this.getLocalDateStr(now), timeStr: `${hrs}:${mins}` };
+            },
+
+            computeTaskDueTimestamp(dueStr, timeStr) {
+                if (!dueStr) return null;
+                const m = String(dueStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return null;
+                const yr = Number(m[1]), mo = Number(m[2]) - 1, dy = Number(m[3]);
+                if (timeStr && /^\d{2}:\d{2}/.test(timeStr)) {
+                    const [hh, mm] = timeStr.split(':').map(Number);
+                    return new Date(yr, mo, dy, hh || 0, mm || 0, 0, 0).getTime();
+                }
+                return new Date(yr, mo, dy, 23, 59, 59, 999).getTime();
+            },
+
+            formatTime12h(timeStr) {
+                if (!timeStr || !/^\d{2}:\d{2}/.test(timeStr)) return '';
+                const [hhRaw, mmRaw] = timeStr.split(':').map(Number);
+                const ampm = hhRaw >= 12 ? 'PM' : 'AM';
+                let hh = hhRaw % 12;
+                if (hh === 0) hh = 12;
+                return `${hh}:${String(mmRaw || 0).padStart(2, '0')} ${ampm}`;
+            },
+
+            formatTaskDueLabel(dueStr, timeStr) {
+                if (!dueStr && !timeStr) return '';
+                let dateLabel = dueStr || '';
+                const m = String(dueStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (m) {
+                    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                    const todayStr = this.getLocalDateStr(new Date());
+                    const tmrw = new Date();
+                    tmrw.setDate(tmrw.getDate() + 1);
+                    const tmrwStr = this.getLocalDateStr(tmrw);
+                    if (dueStr === todayStr) dateLabel = 'Today';
+                    else if (dueStr === tmrwStr) dateLabel = 'Tomorrow';
+                    else dateLabel = `${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]}, ${dt.getFullYear()}`;
+                }
+                const t12 = this.formatTime12h(timeStr);
+                return [dateLabel, t12].filter(Boolean).join(' • ');
+            },
+
+            formatTaskDueShort(dueStr, timeStr) {
+                if (!dueStr && !timeStr) return 'Task';
+                let dateShort = dueStr || '';
+                const m = String(dueStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (m) {
+                    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                    const todayStr = this.getLocalDateStr(new Date());
+                    dateShort = dueStr === todayStr ? 'Today' : `${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]}`;
+                }
+                const t12 = this.formatTime12h(timeStr);
+                return [dateShort, t12].filter(Boolean).join(', ');
+            },
+
+            computeTaskPresetDateTime(presetKey) {
+                const now = new Date();
+                if (presetKey === 'in1h') {
+                    const d = new Date(now.getTime() + 60 * 60 * 1000);
+                    return {
+                        dateStr: this.getLocalDateStr(d),
+                        timeStr: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+                    };
+                }
+                if (presetKey === 'today17') {
+                    const d = new Date(now);
+                    if (d.getHours() >= 17) d.setDate(d.getDate() + 1);
+                    return { dateStr: this.getLocalDateStr(d), timeStr: '17:00' };
+                }
+                if (presetKey === 'tmrw9') {
+                    const d = new Date(now);
+                    d.setDate(d.getDate() + 1);
+                    return { dateStr: this.getLocalDateStr(d), timeStr: '09:00' };
+                }
+                if (presetKey === 'nextmon9') {
+                    const d = new Date(now);
+                    const day = d.getDay();
+                    const daysUntilMon = ((8 - day) % 7) || 7;
+                    d.setDate(d.getDate() + daysUntilMon);
+                    return { dateStr: this.getLocalDateStr(d), timeStr: '09:00' };
+                }
+                return this.getDefaultNextHalfHourTime();
+            },
+
+            applyDrawerTaskPreset(presetKey) {
+                const { dateStr, timeStr } = this.computeTaskPresetDateTime(presetKey);
+                const dIn = document.getElementById('taskDueIn');
+                const tIn = document.getElementById('taskTimeIn');
+                if (dIn) dIn.value = dateStr;
+                if (tIn) tIn.value = timeStr;
+            },
+
+            applyPinTaskPreset(presetKey) {
+                const { dateStr, timeStr } = this.computeTaskPresetDateTime(presetKey);
+                const dIn = document.getElementById('ptModalDateIn');
+                const tIn = document.getElementById('ptModalTimeIn');
+                if (dIn) dIn.value = dateStr;
+                if (tIn) tIn.value = timeStr;
+            },
+
+            clearPinTaskTime() {
+                const tIn = document.getElementById('ptModalTimeIn');
+                if (tIn) tIn.value = '';
+            },
+
             toggleTasksDrawer(force) {
                 const d = document.getElementById('tasksDrawer');
                 const show = typeof force === 'boolean' ? force : d.classList.contains('hidden');
                 d.classList.toggle('hidden', !show);
                 d.classList.toggle('flex', show);
+                if (show) {
+                    const dueIn = document.getElementById('taskDueIn');
+                    if (dueIn && !dueIn.value) dueIn.value = this.getLocalDateStr();
+                }
                 setTimeout(() => this.updateSplitPaneLayout(), 30);
             },
 
-            pinActiveToTasks() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+            openPinTaskModal(compositeKey = null, msgId = null, editTaskId = null) {
+                this.closeAllPopovers();
+                const ctxBox = document.getElementById('ptModalContextBox');
+                const badgeEl = document.getElementById('ptModalSourceBadge');
+                const timeEl = document.getElementById('ptModalSourceTime');
+                const senderEl = document.getElementById('ptModalSourceSender');
+                const snipEl = document.getElementById('ptModalSourceSnippet');
+                const titleIn = document.getElementById('ptModalTitleIn');
+                const dateIn = document.getElementById('ptModalDateIn');
+                const timeIn = document.getElementById('ptModalTimeIn');
+                const headingEl = document.getElementById('ptModalHeading');
+                const submitBtn = document.getElementById('ptModalSubmitBtn');
+
+                // Editing an existing task
+                if (editTaskId) {
+                    const existing = (this.meta.tasks || []).find(tk => tk.id === editTaskId);
+                    if (!existing) return;
+                    this.pinTaskState = {
+                        editTaskId: existing.id,
+                        threadKey: existing.threadKey || null,
+                        msgId: existing.msgId || null,
+                        senderLabel: existing.senderLabel || '',
+                        snippetPreview: existing.snippetPreview || ''
+                    };
+                    if (headingEl) {
+                        headingEl.innerHTML = `<span class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 inline-flex items-center justify-center"><i class="ph-bold ph-pencil-simple text-sm"></i></span><span>Edit Task Date &amp; Time</span>`;
+                    }
+                    if (submitBtn) submitBtn.innerHTML = `<i class="ph-bold ph-check"></i><span>Update Task</span>`;
+                    if (ctxBox) {
+                        if (existing.threadKey || existing.senderLabel) {
+                            ctxBox.classList.remove('hidden');
+                            badgeEl.textContent = existing.msgId ? 'Pinned Reply' : 'Pinned Conversation';
+                            timeEl.textContent = '';
+                            senderEl.textContent = existing.senderLabel || 'Linked Email';
+                            snipEl.textContent = existing.snippetPreview || '';
+                        } else {
+                            ctxBox.classList.add('hidden');
+                        }
+                    }
+                    titleIn.value = existing.title || '';
+                    dateIn.value = existing.due || this.getLocalDateStr();
+                    timeIn.value = existing.dueTime || '';
+                    this.openModal('pinTaskModal');
+                    setTimeout(() => titleIn.focus(), 40);
+                    return;
+                }
+
+                // Pinning a conversation or a specific reply inside a conversation
+                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
+                const cleanMsgId = msgId ? String(msgId).trim() : null;
+                const targetMsg = cleanMsgId
+                    ? (t.messages || []).find(m => m.id === cleanMsgId)
+                    : (t.messages?.[t.messages.length - 1] || null);
+                const isSpecificReply = Boolean(cleanMsgId && targetMsg);
+
+                const senderName = targetMsg?.senderName || targetMsg?.senderEmail || t.accountEmail || '';
+                const rawSnip = (targetMsg?.snippet || targetMsg?.plainBodyText || extractPlainVisibleTextFromHtml(targetMsg?.bodyHtml || '') || t.snippet || '')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .slice(0, 150);
+
+                this.pinTaskState = {
+                    editTaskId: null,
+                    threadKey: t.compositeKey,
+                    msgId: isSpecificReply ? targetMsg.id : null,
+                    senderLabel: senderName,
+                    snippetPreview: rawSnip
+                };
+
+                if (headingEl) {
+                    headingEl.innerHTML = `<span class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center"><i class="ph-bold ph-push-pin text-sm"></i></span><span>${isSpecificReply ? 'Pin Reply to Work Tasks' : 'Pin Conversation to Tasks'}</span>`;
+                }
+                if (submitBtn) submitBtn.innerHTML = `<i class="ph-bold ph-push-pin"></i><span>Pin Task</span>`;
+
+                if (ctxBox) {
+                    ctxBox.classList.remove('hidden');
+                    badgeEl.textContent = isSpecificReply ? 'Specific Reply' : 'Conversation';
+                    timeEl.textContent = targetMsg?.timestamp || formatInboxDateTime(t.lastDate);
+                    senderEl.textContent = senderName ? `${senderName} — ${t.subject || '(No Subject)'}` : (t.subject || '(No Subject)');
+                    snipEl.textContent = rawSnip || '(No text preview)';
+                }
+
+                const defaultTitle = isSpecificReply
+                    ? `Follow up (${targetMsg.senderName || targetMsg.senderEmail || 'Reply'}): ${t.subject || '(No Subject)'}`
+                    : `Follow up: ${t.subject || '(No Subject)'}`;
+                titleIn.value = defaultTitle;
+
+                const defDt = this.getDefaultNextHalfHourTime();
+                dateIn.value = defDt.dateStr;
+                timeIn.value = defDt.timeStr;
+
+                this.openModal('pinTaskModal');
+                setTimeout(() => {
+                    titleIn.focus();
+                    titleIn.select();
+                }, 40);
+            },
+
+            submitPinTaskModal(e) {
+                e.preventDefault();
+                const title = document.getElementById('ptModalTitleIn')?.value.trim() || '';
+                if (!title) return;
+                const due = document.getElementById('ptModalDateIn')?.value || this.getLocalDateStr();
+                const dueTime = document.getElementById('ptModalTimeIn')?.value || '';
+                const dueAt = this.computeTaskDueTimestamp(due, dueTime);
+                const openDrawerAfter = Boolean(document.getElementById('ptModalOpenDrawerCb')?.checked);
+
+                const { editTaskId, threadKey, msgId, senderLabel, snippetPreview } = this.pinTaskState || {};
+
+                if (editTaskId) {
+                    const existing = (this.meta.tasks || []).find(tk => tk.id === editTaskId);
+                    if (existing) {
+                        existing.title = title;
+                        existing.due = due;
+                        existing.dueTime = dueTime;
+                        existing.dueAt = dueAt;
+                        existing.notifiedDue = false;
+                    }
+                    this.closeModal('pinTaskModal');
+                    this.saveMeta();
+                    this.renderTasks();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                    this.toast(`Updated task (${this.formatTaskDueLabel(due, dueTime) || 'Saved'})`);
+                    return;
+                }
+
                 this.meta.tasks.unshift({
                     id: 'tsk_' + Date.now(),
-                    title: `Follow up: ${t.subject}`,
-                    due: new Date().toISOString().split('T')[0],
+                    title,
+                    due,
+                    dueTime,
+                    dueAt,
                     done: false,
-                    threadKey: t.compositeKey
+                    notifiedDue: false,
+                    threadKey: threadKey || null,
+                    msgId: msgId || null,
+                    senderLabel: senderLabel || '',
+                    snippetPreview: snippetPreview || ''
                 });
+
+                this.closeModal('pinTaskModal');
                 this.saveMeta();
                 this.renderTasks();
-                this.toggleTasksDrawer(true);
-                this.toast('Pinned conversation to Work Tasks');
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+                if (openDrawerAfter) this.toggleTasksDrawer(true);
+                const scheduleSummary = this.formatTaskDueLabel(due, dueTime);
+                this.toast(`Pinned to Tasks${scheduleSummary ? ` • ${scheduleSummary}` : ''}`);
+            },
+
+            pinActiveToTasks() {
+                if (!this.activeKey) return;
+                this.openPinTaskModal(this.activeKey, null);
             },
 
             addTask(e) {
                 e.preventDefault();
-                const title = document.getElementById('taskTitleIn').value.trim();
+                const titleEl = document.getElementById('taskTitleIn');
+                const dueEl = document.getElementById('taskDueIn');
+                const timeEl = document.getElementById('taskTimeIn');
+                const title = titleEl?.value.trim() || '';
                 if (!title) return;
+                const due = dueEl?.value || this.getLocalDateStr();
+                const dueTime = timeEl?.value || '';
+                const dueAt = this.computeTaskDueTimestamp(due, dueTime);
+
                 this.meta.tasks.unshift({
                     id: 'tsk_' + Date.now(),
                     title,
-                    due: document.getElementById('taskDueIn').value || new Date().toISOString().split('T')[0],
+                    due,
+                    dueTime,
+                    dueAt,
                     done: false,
-                    threadKey: null
+                    notifiedDue: false,
+                    threadKey: null,
+                    msgId: null,
+                    senderLabel: '',
+                    snippetPreview: ''
                 });
-                document.getElementById('taskTitleIn').value = '';
+                if (titleEl) titleEl.value = '';
+                if (timeEl) timeEl.value = '';
                 this.saveMeta();
                 this.renderTasks();
+                const scheduleSummary = this.formatTaskDueLabel(due, dueTime);
+                this.toast(`Added task${scheduleSummary ? ` (${scheduleSummary})` : ''}`);
             },
 
             toggleTask(id) {
                 const t = this.meta.tasks.find(x => x.id === id);
-                if (t) { t.done = !t.done; this.saveMeta(); this.renderTasks(); }
+                if (t) {
+                    t.done = !t.done;
+                    this.saveMeta();
+                    this.renderTasks();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                }
             },
 
             deleteTask(id) {
                 this.meta.tasks = this.meta.tasks.filter(x => x.id !== id);
                 this.saveMeta();
                 this.renderTasks();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+            },
+
+            async openTaskLinkedMail(taskId) {
+                const tk = (this.meta.tasks || []).find(x => x.id === taskId);
+                if (!tk?.threadKey) return;
+                await this.openThread(tk.threadKey);
+                if (tk.msgId) {
+                    this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
+                    this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
+                    this.renderReader();
+                    requestAnimationFrame(() => {
+                        const card = document.getElementById(`msgCard_${tk.msgId}`);
+                        if (card) {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            card.classList.add('pm-reply-jump-highlight');
+                            setTimeout(() => card.classList.remove('pm-reply-jump-highlight'), 2400);
+                        }
+                    });
+                }
+            },
+
+            checkDueTaskReminders() {
+                const now = Date.now();
+                let changed = false;
+                (this.meta.tasks || []).forEach(tk => {
+                    if (tk.done || !tk.dueTime || tk.notifiedDue) return;
+                    const dueMs = tk.dueAt || this.computeTaskDueTimestamp(tk.due, tk.dueTime);
+                    if (!dueMs) return;
+                    tk.dueAt = dueMs;
+                    if (now >= dueMs && (now - dueMs) < 12 * 3600 * 1000) {
+                        tk.notifiedDue = true;
+                        changed = true;
+                        if (this.prefs.notifications !== false && this.prefs.sound !== false) {
+                            playChime();
+                        }
+                        this.toast(`⏰ Task Due: ${tk.title}`);
+                    }
+                });
+                if (changed) {
+                    this.saveMeta();
+                    this.renderTasks();
+                }
             },
 
             renderTasks() {
-                const open = (this.meta.tasks || []).filter(t => !t.done).length;
-                document.getElementById('taskCountBadge').textContent = open;
+                const tasks = this.meta.tasks || [];
+                const open = tasks.filter(t => !t.done).length;
+                const badgeEl = document.getElementById('taskCountBadge');
+                if (badgeEl) badgeEl.textContent = open;
                 const el = document.getElementById('tasksListEl');
-                if (!this.meta.tasks?.length) {
-                    el.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">No tasks yet. Pin any email or add a task above.</div>`;
+                if (!el) return;
+                if (!tasks.length) {
+                    el.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">No tasks yet. Hover any conversation, click Pin on any reply, or add a task above.</div>`;
                     return;
                 }
-                el.innerHTML = [...this.meta.tasks].sort((a, b) => Number(a.done) - Number(b.done)).map(t => `
-                    <div class="p-2.5 rounded-xl border text-xs ${t.done ? 'opacity-60 bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'} flex items-start gap-2">
-                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="mt-0.5 rounded text-brand-600 cursor-pointer">
-                        <div class="flex-1 min-w-0">
-                            <div class="${t.done ? 'line-through text-slate-400' : 'font-medium'}">${esc(t.title)}</div>
-                            <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
-                                <span>${esc(t.due || '')}</span>
-                                ${t.threadKey ? `<button onclick="app.openThread('${esc(t.threadKey)}')" class="text-brand-600 font-semibold hover:underline">Open Mail</button>` : ''}
+                const now = Date.now();
+                const sorted = [...tasks].sort((a, b) => {
+                    if (Number(a.done) !== Number(b.done)) return Number(a.done) - Number(b.done);
+                    const aMs = a.dueAt || this.computeTaskDueTimestamp(a.due, a.dueTime) || Infinity;
+                    const bMs = b.dueAt || this.computeTaskDueTimestamp(b.due, b.dueTime) || Infinity;
+                    return aMs - bMs;
+                });
+                el.innerHTML = sorted.map(t => {
+                    const dueMs = t.dueAt || this.computeTaskDueTimestamp(t.due, t.dueTime);
+                    const isOverdue = !t.done && Boolean(dueMs && now > dueMs);
+                    const dueLabel = this.formatTaskDueLabel(t.due, t.dueTime);
+                    const dueChipCls = t.done
+                        ? 'text-slate-400'
+                        : (isOverdue
+                            ? 'px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold'
+                            : (t.dueTime
+                                ? 'px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                                : 'text-slate-400'));
+                    return `
+                        <div class="p-2.5 rounded-xl border text-xs ${t.done ? 'opacity-60 bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'} flex items-start gap-2">
+                            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="mt-0.5 rounded text-brand-600 cursor-pointer shrink-0">
+                            <div class="flex-1 min-w-0">
+                                <div class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} break-words">${esc(t.title)}</div>
+                                ${t.msgId && t.senderLabel ? `<div class="text-[10px] text-slate-400 truncate mt-0.5"><i class="ph-bold ph-arrow-bend-up-left"></i> Reply from ${esc(t.senderLabel)}</div>` : ''}
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px]">
+                                    ${dueLabel ? `<button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="inline-flex items-center gap-1 hover:underline ${dueChipCls}" title="Click to change date &amp; time"><i class="ph-bold ${t.dueTime ? 'ph-clock' : 'ph-calendar-blank'} text-[10px]"></i><span>${esc(dueLabel)}${isOverdue ? ' (Overdue)' : ''}</span></button>` : ''}
+                                    ${t.threadKey ? `<button type="button" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline ml-auto">${t.msgId ? 'Open Reply' : 'Open Mail'}</button>` : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400" title="Edit task date &amp; time"><i class="ph ph-pencil-simple"></i></button>
+                                <button type="button" onclick="app.deleteTask('${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Delete task"><i class="ph ph-trash"></i></button>
                             </div>
                         </div>
-                        <button onclick="app.deleteTask('${esc(t.id)}')" class="text-slate-400 hover:text-rose-500"><i class="ph ph-trash"></i></button>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
             },
 
             async loadCloudMeta() {
@@ -13028,7 +13500,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.hideMediaBubble();
                         this.hideContactHoverCardNow();
                         document.getElementById('acDropdown')?.classList.add('hidden');
-                        ['linkModal', 'imgUrlModal', 'contactsModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'confirmModal'].forEach(id => this.closeModal(id));
+                        ['linkModal', 'imgUrlModal', 'contactsModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal', 'confirmModal'].forEach(id => this.closeModal(id));
                         return;
                     }
                     if (editing || !this.accounts.length) return;
