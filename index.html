@@ -351,6 +351,21 @@
         }
         .pane-smooth { will-change: auto; }
         .email-row { contain: layout style; }
+        /* Subtle, Clear Active Open Conversation Highlight in Left List Panel */
+        #threadListEl .email-row.pm-active-row {
+            background-color: #eef2ff !important;
+            box-shadow: inset 3.5px 0 0 #4f46e5, inset 0 0 0 1px rgba(79, 70, 229, 0.16) !important;
+        }
+        #threadListEl .email-row.pm-active-row:hover {
+            background-color: #e0e7ff !important;
+        }
+        html.dark #threadListEl .email-row.pm-active-row {
+            background-color: rgba(16, 185, 129, 0.14) !important;
+            box-shadow: inset 3.5px 0 0 #10b981, inset 0 0 0 1px rgba(52, 211, 153, 0.25) !important;
+        }
+        html.dark #threadListEl .email-row.pm-active-row:hover {
+            background-color: rgba(16, 185, 129, 0.19) !important;
+        }
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
         body.resizing-split #listPane > *, body.resizing-split #readingPane > * { pointer-events: none !important; }
@@ -8156,7 +8171,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ` : '';
 
                     return `
-                        <div data-ck="${esc(t.compositeKey)}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'bg-brand-50/90 dark:bg-brand-500/15 border-l-4 border-l-brand-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                        <div data-ck="${esc(t.compositeKey)}" aria-selected="${active ? 'true' : 'false'}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'pm-active-row' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
                                 <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
                                     <input type="checkbox" data-row-cb="1" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
@@ -8240,20 +8255,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const hasSplit = Boolean(nextKey);
                 // If split state changed (0 -> 1 or 1 -> 0), subject truncation class toggles once; if switching between two open emails (1 -> 1), update in 0ms without touching 80 rows!
                 if (hadSplit !== hasSplit) {
+                    listEl._pmLastHtml = null;
                     this.renderThreadList();
                     return true;
                 }
-                [prevKey, nextKey].filter(Boolean).forEach(ck => {
-                    const row = listEl.querySelector(`[data-ck="${CSS.escape(ck)}"]`);
-                    if (!row) return;
-                    const isAct = ck === nextKey;
-                    row.classList.toggle('bg-brand-50/90', isAct);
-                    row.classList.toggle('dark:bg-brand-500/15', isAct);
-                    row.classList.toggle('border-l-4', isAct);
-                    row.classList.toggle('border-l-brand-600', isAct);
-                    row.classList.toggle('hover:bg-slate-50', !isAct);
-                    row.classList.toggle('dark:hover:bg-slate-800/50', !isAct);
+                listEl.querySelectorAll('.email-row.pm-active-row').forEach(row => {
+                    if (row.dataset.ck !== nextKey) {
+                        row.classList.remove('pm-active-row');
+                        row.classList.add('hover:bg-slate-50', 'dark:hover:bg-slate-800/50');
+                        row.setAttribute('aria-selected', 'false');
+                    }
                 });
+                if (nextKey) {
+                    const nextRow = listEl.querySelector(`[data-ck="${CSS.escape(nextKey)}"]`);
+                    if (nextRow) {
+                        nextRow.classList.add('pm-active-row');
+                        nextRow.classList.remove('hover:bg-slate-50', 'dark:hover:bg-slate-800/50');
+                        nextRow.setAttribute('aria-selected', 'true');
+                        nextRow.scrollIntoView({ block: 'nearest' });
+                    }
+                }
+                listEl._pmLastHtml = null;
                 return true;
             },
 
@@ -8370,11 +8392,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (markedReadNow && this.quickTab !== 'unread') {
                     // Surgical unread style update on the clicked row without rebuilding 80 rows!
                     this.updateActiveRowHighlight(prevKey, compositeKey);
-                    const row = document.querySelector(`#threadListEl [data-ck="${CSS.escape(compositeKey)}"]`);
+                    const listEl = document.getElementById('threadListEl');
+                    const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
                     if (row) {
                         row.classList.remove('bg-white', 'dark:bg-slate-900');
                         row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
                         row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
+                        if (listEl) listEl._pmLastHtml = null;
                     }
                 } else if (markedReadNow || this.quickTab === 'unread') {
                     this.renderThreadList();
