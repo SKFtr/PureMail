@@ -40,7 +40,8 @@
         @media (min-width: 1024px) {
             .email-row:hover .quick-actions { opacity: 1; pointer-events: auto; }
         }
-        .gmail-html-body { max-width: 100%; overflow-x: auto; word-break: break-word; }
+        .gmail-html-body { width: 100%; max-width: 100%; overflow-x: auto; overflow-wrap: anywhere; word-break: break-word; box-sizing: border-box; }
+        .gmail-html-body pre { white-space: pre-wrap; word-break: break-word; max-width: 100%; }
         .gmail-html-body img {
             display: inline-block; max-width: 100%; height: auto;
         }
@@ -381,13 +382,106 @@
             outline-offset: 2px;
             animation: pmTaskPulse 1.1s ease-out 2;
         }
+        /* Top Header Tasks Button: Green when 0 open tasks, Red when >= 1 open task */
+        #headerTasksBtn.pm-tasks-empty {
+            background-color: #ecfdf5 !important;
+            border: 1px solid #a7f3d0 !important;
+            color: #065f46 !important;
+        }
+        #headerTasksBtn.pm-tasks-empty:hover {
+            background-color: #d1fae5 !important;
+        }
+        #headerTasksBtn.pm-tasks-empty #headerTasksIcon {
+            color: #059669 !important;
+        }
+        #headerTasksBtn.pm-tasks-empty #taskCountBadge {
+            background-color: #059669 !important;
+            color: #ffffff !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-empty {
+            background-color: #121212 !important;
+            border: 1px solid rgba(52, 211, 153, 0.32) !important;
+            color: #f5f5f5 !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-empty:hover {
+            background-color: #1a1a1a !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-empty #headerTasksIcon {
+            color: #6ee7b7 !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-empty #taskCountBadge {
+            background-color: #059669 !important;
+            color: #ffffff !important;
+        }
+
+        #headerTasksBtn.pm-tasks-has-open {
+            background-color: #fef2f2 !important;
+            border: 1px solid #fca5a5 !important;
+            color: #b91c1c !important;
+        }
+        #headerTasksBtn.pm-tasks-has-open:hover {
+            background-color: #fee2e2 !important;
+        }
+        #headerTasksBtn.pm-tasks-has-open #headerTasksIcon {
+            color: #dc2626 !important;
+        }
+        #headerTasksBtn.pm-tasks-has-open #taskCountBadge {
+            background-color: #dc2626 !important;
+            color: #ffffff !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-has-open {
+            background-color: rgba(220, 38, 38, 0.24) !important;
+            border: 1px solid rgba(248, 113, 113, 0.58) !important;
+            color: #ffffff !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-has-open:hover {
+            background-color: rgba(220, 38, 38, 0.34) !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-has-open #headerTasksIcon {
+            color: #f87171 !important;
+        }
+        html.dark #headerTasksBtn.pm-tasks-has-open #taskCountBadge {
+            background-color: #ef4444 !important;
+            color: #ffffff !important;
+        }
+
         body.resizing-split, body.resizing-split * { cursor: col-resize !important; user-select: none !important; }
         body.resizing-split .pane-smooth { transition: none !important; }
         body.resizing-split #listPane > *, body.resizing-split #readingPane > * { pointer-events: none !important; }
         .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         @media print {
+            @page { size: A4 portrait; margin: 14mm 12mm; }
+            html, body, html.dark, html.dark body {
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                user-select: text !important;
+                -webkit-user-select: text !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
             body > *:not(#printContainer) { display: none !important; }
-            #printContainer { display: block !important; padding: 24px !important; background: #fff !important; color: #0f172a !important; }
+            #printContainer {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                overflow: visible !important;
+            }
+            #printContainer *,
+            html.dark #printContainer,
+            html.dark #printContainer * {
+                color: #0f172a !important;
+                overflow: visible !important;
+            }
+            #printContainer a,
+            html.dark #printContainer a {
+                color: #2563eb !important;
+            }
         }
     </style>
 </head>
@@ -664,10 +758,10 @@
                     <i class="ph ph-signature text-lg"></i>
                 </button>
 
-                <button onclick="app.toggleTasksDrawer()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">
-                    <i class="ph-bold ph-check-square-offset text-brand-600 dark:text-brand-400 text-sm"></i>
+                <button id="headerTasksBtn" onclick="app.toggleTasksDrawer()" class="pm-tasks-empty flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors" title="Day-to-Day Work Tasks">
+                    <i id="headerTasksIcon" class="ph-bold ph-check-square-offset text-sm"></i>
                     <span class="hidden md:inline">Tasks</span>
-                    <span id="taskCountBadge" class="px-1.5 rounded-full bg-brand-600 text-white text-[10px]">0</span>
+                    <span id="taskCountBadge" class="px-1.5 min-w-[18px] text-center rounded-full text-white text-[10px] font-bold">0</span>
                 </button>
 
                 <button onclick="app.openModal('setupModal')" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800" title="Firebase &amp; OAuth Settings">
@@ -838,7 +932,8 @@
                         <!-- Overflow-safe Reader Toolbar -->
                         <div class="shrink-0 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
                             <div class="flex items-center gap-0.5 sm:gap-1 flex-wrap min-w-0">
-                                <button onclick="app.closeActiveThread()" class="md:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Back to list"><i class="ph-bold ph-arrow-left"></i></button>
+                                <button id="readerBackBtn" onclick="app.closeActiveThread()" class="md:hidden px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1" title="Back to mailbox list"><i class="ph-bold ph-arrow-left"></i><span id="readerBackBtnLabel" class="hidden">Back</span></button>
+                                <button id="readerShowSplitBtn" onclick="app.exitReaderOnlyMode()" class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center gap-1" title="Show left conversation list alongside this email"><i class="ph-bold ph-columns text-sm"></i><span class="hidden lg:inline">Split View</span></button>
                                 <button id="readerRestoreBtn" onclick="app.restoreActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold items-center gap-1">
                                     <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
                                 </button>
@@ -2878,6 +2973,7 @@
             knownIds: {},
             lastHistoryId: {},
             activeKey: null,
+            readerOnlyMode: false,
             isResizingPane: false,
             minimizedThreads: [],
             composeSessions: [],
@@ -3343,26 +3439,49 @@
                 });
             },
 
+            exitReaderOnlyMode() {
+                if (!this.activeKey) return;
+                this.readerOnlyMode = false;
+                this.updateSplitPaneLayout();
+                this.renderThreadList();
+            },
+
             updateSplitPaneLayout() {
                 const listPane = document.getElementById('listPane');
                 const resizer = document.getElementById('paneResizer');
                 const readingPane = document.getElementById('readingPane');
+                const backBtn = document.getElementById('readerBackBtn');
+                const backLbl = document.getElementById('readerBackBtnLabel');
+                const splitBtn = document.getElementById('readerShowSplitBtn');
                 if (!listPane || !readingPane || !resizer) return;
 
-                const autoAnchor = !this._suppressListAutoAnchor ? this.captureThreadListAnchor() : null;
+                const autoAnchor = (!this._suppressListAutoAnchor && !this.readerOnlyMode) ? this.captureThreadListAnchor() : null;
                 const hasOpenMail = Boolean(this.activeKey);
+                if (!hasOpenMail) this.readerOnlyMode = false;
                 const isMobile = window.innerWidth < 768;
+                const fullReaderOnly = hasOpenMail && (isMobile || this.readerOnlyMode);
+
+                if (backBtn) {
+                    backBtn.className = fullReaderOnly
+                        ? 'px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1 transition-colors'
+                        : 'md:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800';
+                }
+                if (backLbl) backLbl.classList.toggle('hidden', !this.readerOnlyMode);
+                if (splitBtn) {
+                    splitBtn.classList.toggle('hidden', !(hasOpenMail && this.readerOnlyMode && !isMobile));
+                    splitBtn.classList.toggle('inline-flex', Boolean(hasOpenMail && this.readerOnlyMode && !isMobile));
+                }
 
                 if (!hasOpenMail) {
                     listPane.style.width = '';
                     listPane.className = 'pane-smooth flex-1 w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0 overflow-hidden';
                     resizer.className = 'hidden';
                     readingPane.className = 'pane-smooth hidden md:flex md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full min-w-0 overflow-hidden';
-                } else if (isMobile) {
+                } else if (fullReaderOnly) {
                     listPane.style.width = '';
                     listPane.className = 'hidden';
                     resizer.className = 'hidden';
-                    readingPane.className = 'pane-smooth flex flex-1 w-full opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full min-w-0 overflow-hidden';
+                    readingPane.className = 'pane-smooth flex flex-1 w-full min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
                 } else {
                     const clampedW = this.clampListPaneWidth(this.prefs.listPaneWidth || 390);
                     listPane.style.width = `${clampedW}px`;
@@ -3371,7 +3490,7 @@
                     readingPane.className = 'pane-smooth flex flex-1 min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
                 }
 
-                if (autoAnchor && !isMobile) {
+                if (autoAnchor && !isMobile && !fullReaderOnly) {
                     this.restoreThreadListAnchor(autoAnchor);
                 }
             },
@@ -8572,10 +8691,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
             },
 
-            async openThread(compositeKey) {
+            async openThread(compositeKey, opts = {}) {
                 const prevKey = this.activeKey;
+                const nextReaderOnly = Boolean(opts.readerOnly);
                 // Capture the exact visual offset of the clicked row BEFORE right-panel expansion narrows #listPane
-                const rowAnchor = this.captureThreadListAnchor(compositeKey);
+                const rowAnchor = !nextReaderOnly ? this.captureThreadListAnchor(compositeKey) : null;
                 if (rowAnchor?.wasVisible) {
                     this._lastOpenRowAnchor = rowAnchor;
                 }
@@ -8583,13 +8703,28 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.closeInlineReplyBox(false);
                 }
                 this.activeKey = compositeKey;
+                this.readerOnlyMode = nextReaderOnly;
                 const wasDocked = this.minimizedThreads.includes(compositeKey);
                 if (wasDocked) {
                     this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
                 }
                 this.hideContactHoverCardNow?.();
                 let t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
-                if (!t) return;
+                if (!t && compositeKey && compositeKey.includes('::')) {
+                    const sep = compositeKey.indexOf('::');
+                    const accEmail = compositeKey.slice(0, sep);
+                    const threadId = compositeKey.slice(sep + 2);
+                    if (this.accounts.some(a => a.email === accEmail) && threadId) {
+                        try { t = await this.fetchThreadSummary(accEmail, threadId, 'full'); } catch (_) {}
+                    }
+                }
+                if (!t) {
+                    this.activeKey = null;
+                    this.readerOnlyMode = false;
+                    this.updateSplitPaneLayout();
+                    this.toast('Could not load linked conversation.');
+                    return;
+                }
 
                 let markedReadNow = false;
                 if (t.unread) {
@@ -8610,23 +8745,28 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this._suppressListAutoAnchor = true;
                 try {
                     this.updateSplitPaneLayout();
-                    if (markedReadNow && this.quickTab !== 'unread') {
-                        // Surgical unread style update on the clicked row without rebuilding 80 rows!
-                        this.updateActiveRowHighlight(prevKey, compositeKey);
-                        const listEl = document.getElementById('threadListEl');
-                        const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
-                        if (row) {
-                            row.classList.remove('bg-white', 'dark:bg-slate-900');
-                            row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
-                            row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
-                            if (listEl) listEl._pmLastHtml = null;
+                    if (!nextReaderOnly) {
+                        if (markedReadNow && this.quickTab !== 'unread') {
+                            // Surgical unread style update on the clicked row without rebuilding 80 rows!
+                            this.updateActiveRowHighlight(prevKey, compositeKey);
+                            const listEl = document.getElementById('threadListEl');
+                            const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
+                            if (row) {
+                                row.classList.remove('bg-white', 'dark:bg-slate-900');
+                                row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
+                                row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
+                                if (listEl) listEl._pmLastHtml = null;
+                            }
+                        } else if (markedReadNow || this.quickTab === 'unread') {
+                            this.renderThreadList();
+                        } else {
+                            this.updateActiveRowHighlight(prevKey, compositeKey);
                         }
-                    } else if (markedReadNow || this.quickTab === 'unread') {
-                        this.renderThreadList();
-                    } else {
-                        this.updateActiveRowHighlight(prevKey, compositeKey);
+                        this.restoreThreadListAnchor(rowAnchor, compositeKey);
+                    } else if (markedReadNow) {
+                        const listEl = document.getElementById('threadListEl');
+                        if (listEl) listEl._pmLastHtml = null;
                     }
-                    this.restoreThreadListAnchor(rowAnchor, compositeKey);
                 } finally {
                     this._suppressListAutoAnchor = false;
                 }
@@ -8637,7 +8777,7 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 // Second-pass frame lock in case flex/avatar reflow settles on the next animation frame
                 requestAnimationFrame(() => {
-                    if (this.activeKey === compositeKey) {
+                    if (this.activeKey === compositeKey && !this.readerOnlyMode) {
                         this.restoreThreadListAnchor(rowAnchor, compositeKey);
                     }
                 });
@@ -9407,7 +9547,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ? (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && tk.msgId === m.id)
                         : null;
                     return `
-                        <article id="msgCard_${esc(m.id)}" class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs min-w-0 transition-shadow">
+                        <article id="msgCard_${esc(m.id)}" class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-shadow">
                             ${draftBannerHtml}
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
@@ -9519,7 +9659,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             <button type="button" onclick="app.startThreadReply('forward', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-up-right text-sm text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
                             </button>
-                            <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}', '${esc(visibleMsgs[visibleMsgs.length - 1]?.id || '')}')" class="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]" title="Pin latest message to Work Tasks">
+                            <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}', null)" class="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]" title="Pin conversation to Work Tasks">
                                 <i class="ph-bold ph-push-pin text-sm"></i><span>Pin to Task</span>
                             </button>
                         `;
@@ -10381,9 +10521,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.toast(`Downloading ${att.name}...`);
                 try {
                     const fullAtt = await this.hydrateAttachmentBase64(t.accountEmail, att);
-                    const b64 = (fullAtt.base64Data || '').replace(/-/g, '+').replace(/_/g, '/');
+                    const b64 = (fullAtt.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
                     const bin = atob(b64);
-                    const blob = new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: att.mimeType || 'application/octet-stream' });
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const blob = new Blob([bytes], { type: this.inferViewableMime(att) });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url; a.download = att.name;
@@ -10481,30 +10623,237 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
             },
 
-            buildTranscriptHtml(t) {
-                const rows = t.messages.map(m => `
-                    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px;background:#ffffff;">
-                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:10px;font-size:13px;">
-                            <div><strong>${esc(m.senderName)}</strong> &lt;${esc(m.senderEmail)}&gt;<br><span style="color:#64748b;font-size:12px;">Subject: ${esc(m.subject || t.subject)} • To: ${esc(m.to || t.accountEmail)}</span></div>
-                            <div style="color:#64748b;font-size:12px;">${esc(m.timestamp)}</div>
-                        </div>
-                        <div style="font-size:14px;line-height:1.6;color:#1e293b;">${m.bodyHtml}</div>
+            prepareBodyHtmlForExport(rawBodyHtml) {
+                if (!rawBodyHtml) return '<p style="color:#64748b;font-style:italic;">(No content)</p>';
+                try {
+                    const doc = new DOMParser().parseFromString(rawBodyHtml, 'text/html');
+                    const root = doc.querySelector('.gmail-html-body') || doc.body;
+                    const clone = root.cloneNode(true);
+                    clone.querySelectorAll('script, iframe, object, embed').forEach(el => el.remove());
+
+                    const isNearWhiteColor = (val) => {
+                        const v = String(val || '').trim().toLowerCase();
+                        if (!v) return false;
+                        if (['#fff', '#ffffff', '#fefefe', '#fafafa', '#f8fafc', '#f5f5f5', '#f1f5f9', '#ededed', '#e5e5e5', 'white'].includes(v)) return true;
+                        const rgb = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+                        if (rgb && Number(rgb[1]) > 220 && Number(rgb[2]) > 220 && Number(rgb[3]) > 220) return true;
+                        return false;
+                    };
+
+                    const isVeryDarkBg = (val) => {
+                        const v = String(val || '').trim().toLowerCase();
+                        if (!v || v === 'transparent' || v === 'none') return false;
+                        if (['#000', '#000000', '#080808', '#0a0a0a', '#0f172a', '#111', '#111111', '#121212', '#171717', '#1e293b', 'black'].includes(v)) return true;
+                        const rgb = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+                        if (rgb && Number(rgb[1]) < 45 && Number(rgb[2]) < 45 && Number(rgb[3]) < 55) return true;
+                        return false;
+                    };
+
+                    clone.querySelectorAll('*').forEach(el => {
+                        // Remove scroll/clipping/filter properties that cause browser PDF engines to rasterize/crack vector glyphs
+                        const st = el.style;
+                        if (st) {
+                            st.overflow = '';
+                            st.overflowX = '';
+                            st.overflowY = '';
+                            st.maxHeight = '';
+                            st.contain = '';
+                            st.filter = '';
+                            st.backdropFilter = '';
+                            st.webkitBackdropFilter = '';
+                            st.textShadow = 'none';
+                            if (el.tagName !== 'IMG') {
+                                const wPx = parseFloat(st.width || '0');
+                                if (wPx > 620) { st.width = '100%'; st.maxWidth = '100%'; }
+                                const minWPx = parseFloat(st.minWidth || '0');
+                                if (minWPx > 500) { st.minWidth = '0'; }
+                            }
+                            if (isVeryDarkBg(st.backgroundColor) || isVeryDarkBg(el.getAttribute('bgcolor'))) {
+                                st.backgroundColor = 'transparent';
+                                el.removeAttribute('bgcolor');
+                            }
+                            if (isNearWhiteColor(st.color) && !st.backgroundColor) {
+                                st.color = '#0f172a';
+                            }
+                        }
+                        if (el.tagName === 'FONT' && isNearWhiteColor(el.getAttribute('color'))) {
+                            el.setAttribute('color', '#0f172a');
+                        }
+                        if (['TABLE', 'TD', 'TH', 'DIV'].includes(el.tagName)) {
+                            const wAttr = parseInt(el.getAttribute('width') || '0', 10);
+                            if (wAttr > 620) el.removeAttribute('width');
+                        }
+                        if (el.tagName === 'IMG') {
+                            el.removeAttribute('loading');
+                            el.setAttribute('decoding', 'sync');
+                        }
+                    });
+
+                    return `<div class="pm-export-body">${clone.innerHTML}</div>`;
+                } catch (_) {
+                    return `<div class="pm-export-body">${rawBodyHtml}</div>`;
+                }
+            },
+
+            buildTranscriptInnerMarkup(t) {
+                const exportedAt = formatInboxDateTime(Date.now());
+                const rows = (t.messages || []).map((m, idx) => {
+                    const cleanBody = this.prepareBodyHtmlForExport(m.bodyHtml);
+                    const attList = (m.attachments || []).length
+                        ? `<div class="pm-exp-atts"><strong>Attachments (${m.attachments.length}):</strong> ${m.attachments.map(a => `${esc(a.name)} (${esc(a.size || '')})`).join(' &bull; ')}</div>`
+                        : '';
+                    return `
+                        <section class="pm-exp-msg">
+                            <div class="pm-exp-msg-head">
+                                <div class="pm-exp-sender-wrap">
+                                    <div class="pm-exp-sender"><strong>${esc(m.senderName || m.senderEmail || 'Unknown')}</strong> <span class="pm-exp-email">&lt;${esc(m.senderEmail || '')}&gt;</span></div>
+                                    <div class="pm-exp-meta">To: ${esc(m.to || t.accountEmail)}${m.cc ? ` &bull; Cc: ${esc(m.cc)}` : ''}</div>
+                                    ${(m.subject && m.subject !== t.subject) ? `<div class="pm-exp-meta">Subject: ${esc(m.subject)}</div>` : ''}
+                                </div>
+                                <div class="pm-exp-date">#${idx + 1} &bull; ${esc(m.timestamp || '')}</div>
+                            </div>
+                            <div class="pm-exp-msg-body">${cleanBody}</div>
+                            ${attList}
+                        </section>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="pm-exp-wrap">
+                        <header class="pm-exp-top">
+                            <div class="pm-exp-kicker">PureMail Conversation Transcript</div>
+                            <h1 class="pm-exp-title">${esc(t.subject || '(No Subject)')}</h1>
+                            <div class="pm-exp-sub">Account: <strong>${esc(t.accountEmail)}</strong> &bull; ${(t.messages || []).length} message(s) &bull; Exported ${esc(exportedAt)}</div>
+                        </header>
+                        ${rows}
                     </div>
-                `).join('');
-                return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(t.subject)}</title></head><body style="font-family:Inter,system-ui,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;background:#f8fafc;color:#0f172a;"><h1 style="font-size:20px;margin-bottom:4px;">${esc(t.subject)}</h1><p style="font-size:12px;color:#64748b;margin-top:0;margin-bottom:20px;">Exported from PureMail • Account: ${esc(t.accountEmail)} • ${t.messages.length} message(s)</p>${rows}</body></html>`;
+                `;
+            },
+
+            buildTranscriptHtml(t) {
+                const inner = this.buildTranscriptInnerMarkup(t);
+                return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${esc(t.subject || 'Conversation Transcript')}</title>
+    <style>
+        @page { size: A4 portrait; margin: 14mm 12mm; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Nirmala UI", "Noto Sans Bengali", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 13.5px;
+            line-height: 1.62;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: geometricPrecision;
+        }
+        .pm-exp-wrap { max-width: 780px; margin: 0 auto; padding: 16px; background: #ffffff; }
+        .pm-exp-top { border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid; }
+        .pm-exp-kicker { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #059669; margin-bottom: 4px; }
+        .pm-exp-title { font-size: 20px; font-weight: 700; line-height: 1.35; color: #0f172a; margin: 0 0 6px 0; word-break: break-word; }
+        .pm-exp-sub { font-size: 11.5px; color: #475569; }
+        .pm-exp-msg { border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; background: #ffffff; }
+        .pm-exp-msg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid; }
+        .pm-exp-sender-wrap { min-width: 0; flex: 1; }
+        .pm-exp-sender { font-size: 13px; color: #0f172a; word-break: break-word; }
+        .pm-exp-email { color: #475569; font-weight: 400; font-size: 12px; }
+        .pm-exp-meta { font-size: 11.5px; color: #475569; margin-top: 2px; word-break: break-word; }
+        .pm-exp-date { font-size: 11px; color: #64748b; white-space: nowrap; flex-shrink: 0; }
+        .pm-exp-msg-body, .pm-export-body { font-size: 13.5px; line-height: 1.62; color: #0f172a; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+        .pm-export-body a { color: #2563eb; text-decoration: underline; word-break: break-all; }
+        .pm-export-body img { max-width: 100% !important; height: auto !important; page-break-inside: avoid; break-inside: avoid; }
+        .pm-export-body table { max-width: 100% !important; border-collapse: collapse; }
+        .pm-export-body th, .pm-export-body td { word-break: break-word; overflow-wrap: anywhere; }
+        .pm-export-body pre, .pm-export-body code { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+        .pm-export-body blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #cbd5e1; color: #334155; }
+        .pm-exp-atts { margin-top: 12px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #334155; break-inside: avoid; page-break-inside: avoid; }
+        @media print {
+            .pm-exp-wrap { max-width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>${inner}</body>
+</html>`;
+            },
+
+            async printCleanPdfHtml(htmlDoc, docTitle) {
+                let frame = document.getElementById('pmCleanPrintFrame');
+                if (frame) frame.remove();
+                frame = document.createElement('iframe');
+                frame.id = 'pmCleanPrintFrame';
+                frame.setAttribute('aria-hidden', 'true');
+                // Off-screen A4-width layout viewport so fonts & tables compute crisp vector metrics without bitmap clipping
+                frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:820px;height:1120px;border:0;opacity:0;pointer-events:none;background:#ffffff;';
+                document.body.appendChild(frame);
+
+                const fDoc = frame.contentDocument || frame.contentWindow?.document;
+                if (!fDoc || !frame.contentWindow) {
+                    document.getElementById('printContainer').innerHTML = htmlDoc;
+                    window.print();
+                    return;
+                }
+
+                fDoc.open();
+                fDoc.write(htmlDoc);
+                fDoc.close();
+
+                // Wait for any embedded images & fonts inside the isolated print iframe to finish decoding
+                try {
+                    const imgs = [...fDoc.querySelectorAll('img')];
+                    const imgWait = Promise.all(imgs.map(img =>
+                        img.complete ? Promise.resolve() : new Promise(res => { img.onload = res; img.onerror = res; })
+                    ));
+                    const fontWait = fDoc.fonts?.ready ? fDoc.fonts.ready : Promise.resolve();
+                    await Promise.race([Promise.all([imgWait, fontWait]), sleep(1400)]);
+                } catch (_) {}
+
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+                const prevTitle = document.title;
+                document.title = docTitle;
+                const restoreAfterPrint = () => {
+                    document.title = prevTitle;
+                    this.updateDocTitle();
+                };
+
+                try {
+                    frame.contentWindow.focus();
+                    frame.contentWindow.onafterprint = restoreAfterPrint;
+                    frame.contentWindow.print();
+                    setTimeout(restoreAfterPrint, 1800);
+                } catch (_) {
+                    restoreAfterPrint();
+                    const w = window.open('', '_blank', 'width=900,height=780,menubar=yes,toolbar=yes,scrollbars=yes');
+                    if (w) {
+                        w.document.open();
+                        w.document.write(htmlDoc);
+                        w.document.close();
+                        setTimeout(() => { w.focus(); w.print(); }, 350);
+                    }
+                }
             },
 
             async exportHistory(fmt) {
                 this.closeAllPopovers();
                 let t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                if (!t.fullLoaded) t = await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => t);
-                const safeSub = (t.subject || 'conversation').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 45);
+                if (!t.fullLoaded || t.schemaV !== 2) {
+                    this.toast('Preparing full conversation for export…');
+                    t = await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => t);
+                }
+                const safeSub = (t.subject || 'conversation').replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 45) || 'conversation';
                 const htmlDoc = this.buildTranscriptHtml(t);
 
                 if (fmt === 'pdf') {
-                    document.getElementById('printContainer').innerHTML = htmlDoc;
-                    window.print();
+                    // Populate fallback #printContainer with inner markup while printing via isolated vector-text iframe
+                    const pc = document.getElementById('printContainer');
+                    if (pc) pc.innerHTML = this.buildTranscriptInnerMarkup(t);
+                    await this.printCleanPdfHtml(htmlDoc, `${safeSub}_History`);
                     return;
                 }
                 if (fmt === 'attach') {
@@ -12681,7 +13030,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 this.renderThreadList();
                             }
                         }
-                        if (this.activeKey === ck) await this.openThread(ck);
+                        if (this.activeKey === ck) await this.openThread(ck, { readerOnly: this.readerOnlyMode });
                     }
                     if (this.currentFolder === 'sent') await this.loadCurrentMailbox(true);
                 } catch (err) {
@@ -12849,7 +13198,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (tIn) tIn.value = '';
             },
 
-            toggleTasksDrawer(force) {
+            toggleTasksDrawer(force, skipLayout = false) {
                 const d = document.getElementById('tasksDrawer');
                 const show = typeof force === 'boolean' ? force : d.classList.contains('hidden');
                 d.classList.toggle('hidden', !show);
@@ -12858,7 +13207,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const dueIn = document.getElementById('taskDueIn');
                     if (dueIn && !dueIn.value) dueIn.value = this.getLocalDateStr();
                 }
-                setTimeout(() => this.updateSplitPaneLayout(), 30);
+                if (!skipLayout) setTimeout(() => this.updateSplitPaneLayout(), 30);
             },
 
             openPinTaskModal(compositeKey = null, msgId = null, editTaskId = null) {
@@ -13072,19 +13421,37 @@ ${(first.snippet || '').slice(0, 110)}`;
             async openTaskLinkedMail(taskId) {
                 const tk = (this.meta.tasks || []).find(x => x.id === taskId);
                 if (!tk?.threadKey) return;
-                await this.openThread(tk.threadKey);
+                // Close Tasks drawer and open in Right-Panel-Only reader mode for unobstructed full-width reading
+                this.toggleTasksDrawer(false, true);
+                if (tk.msgId) {
+                    this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
+                    this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
+                }
+                await this.openThread(tk.threadKey, { readerOnly: true });
+                const rs = document.getElementById('readerScroll');
                 if (tk.msgId) {
                     this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
                     this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
                     this.renderReader();
                     requestAnimationFrame(() => {
                         const card = document.getElementById(`msgCard_${tk.msgId}`);
-                        if (card) {
-                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        if (rs && card) {
+                            const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
+                            if (allCards.length <= 1 || allCards[0] === card) {
+                                rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+                            } else {
+                                const rsRect = rs.getBoundingClientRect();
+                                const cardRect = card.getBoundingClientRect();
+                                const targetTop = Math.max(0, rs.scrollTop + (cardRect.top - rsRect.top) - 12);
+                                rs.scrollTo({ top: targetTop, left: 0, behavior: 'smooth' });
+                            }
                             card.classList.add('pm-reply-jump-highlight');
                             setTimeout(() => card.classList.remove('pm-reply-jump-highlight'), 2400);
                         }
                     });
+                } else if (rs) {
+                    rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+                    requestAnimationFrame(() => rs.scrollTo({ top: 0, left: 0, behavior: 'auto' }));
                 }
             },
 
@@ -13116,6 +13483,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const open = tasks.filter(t => !t.done).length;
                 const badgeEl = document.getElementById('taskCountBadge');
                 if (badgeEl) badgeEl.textContent = open;
+                const headerBtn = document.getElementById('headerTasksBtn');
+                if (headerBtn) {
+                    headerBtn.classList.toggle('pm-tasks-has-open', open > 0);
+                    headerBtn.classList.toggle('pm-tasks-empty', open === 0);
+                }
                 const el = document.getElementById('tasksListEl');
                 if (!el) return;
                 if (!tasks.length) {
@@ -13182,6 +13554,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             contactGroups: data.contactGroups || this.meta.contactGroups || []
                         };
                         localStorage.setItem(KEYS.META, JSON.stringify(this.meta));
+                        this.renderTasks();
                     }
                 } catch (_) {}
             },
