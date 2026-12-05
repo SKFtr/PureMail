@@ -429,6 +429,15 @@
         .rich-editor a img {
             cursor: pointer;
         }
+        .pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .gmail_quote_container,
+        .pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) div.gmail_quote {
+            display: none;
+        }
+        .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .gmail_quote_container,
+        .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes div.gmail_quote {
+            display: block;
+            margin-top: 10px;
+        }
         @keyframes pmTaskPulse {
             0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
             70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
@@ -3470,7 +3479,7 @@
             });
         }
 
-        function prepareEmailHtmlForSend(rawEditorHtml) {
+        function prepareEmailHtmlForSend(rawEditorHtml, quotedReplyHtml = '') {
             try {
                 const doc = new DOMParser().parseFromString(rawEditorHtml || '<p></p>', 'text/html');
                 doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
@@ -3630,15 +3639,44 @@
                     }
                 });
 
+                // Convert [data-pm-sig] into Gmail's native gmail_signature container + invisible anti-trim token
+                const seedNum = (Date.now() ^ Math.floor(Math.random() * 0xFFFFF)) >>> 0;
+                const zwToken = seedNum.toString(2).padStart(16, '0').split('').map(b => b === '1' ? '\u200C' : '\u2060').join('');
+                doc.querySelectorAll('[data-pm-sig]').forEach((sigEl, sIdx) => {
+                    sigEl.classList.remove('pm-signature');
+                    if (!sigEl.classList.contains('gmail_signature')) sigEl.classList.add('gmail_signature');
+                    sigEl.setAttribute('dir', 'ltr');
+                    sigEl.setAttribute('data-smartmail', 'gmail_signature');
+                    sigEl.removeAttribute('data-pm-sig');
+                    sigEl.removeAttribute('data-sig-id');
+                    sigEl.removeAttribute('data-sig-name');
+                    sigEl.querySelectorAll('[data-pm-sig-guard]').forEach(g => g.remove());
+
+                    // Attach zero-width invisible guard on leaf blocks inside signature so Gmail's thread diff never collapses repeated signature lines
+                    const leafBlocks = [...sigEl.querySelectorAll('p, td, div')].filter(b =>
+                        !b.querySelector('p, table, tr, td, div') && ((b.textContent || '').trim().length > 0)
+                    );
+                    const targets = leafBlocks.length ? leafBlocks : [sigEl];
+                    targets.forEach((blk, bIdx) => {
+                        const guard = doc.createElement('span');
+                        guard.setAttribute('style', 'display:none;font-size:0;line-height:0;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;');
+                        guard.textContent = zwToken + (bIdx % 2 === 0 ? '\u200C' : '\u2060') + (sIdx % 2 === 0 ? '\u2060' : '\u200C');
+                        blk.appendChild(guard);
+                    });
+                });
+
+                const hasExistingGmailQuote = Boolean(doc.querySelector('.gmail_quote'));
                 const cleanInner = doc.body.innerHTML.replace(/\u200B/g, '');
-                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${cleanInner}</div>`;
+                const trailingQuote = (quotedReplyHtml && !hasExistingGmailQuote) ? `<br>${quotedReplyHtml}` : '';
+                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${cleanInner}</div>${trailingQuote}`;
             } catch (_) {
                 const fallback = (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
-                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${fallback}</div>`;
+                const trailingQuote = quotedReplyHtml ? `<br>${quotedReplyHtml}` : '';
+                return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${fallback}</div>${trailingQuote}`;
             }
         }
 
-        function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, inReplyTo, references, attachments }) {
+        function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, quotedReplyHtml, inReplyTo, references, attachments }) {
             const hdrs = [
                 `From: ${fromName ? `"${fromName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail}`,
                 `To: ${to || ''}`
@@ -3650,7 +3688,7 @@
             if (references) hdrs.push(`References: ${references}`);
             hdrs.push('MIME-Version: 1.0');
 
-            let cleanHtml = prepareEmailHtmlForSend(htmlBody);
+            let cleanHtml = prepareEmailHtmlForSend(htmlBody, quotedReplyHtml || '');
             const inlineCidParts = [];
             try {
                 const doc = new DOMParser().parseFromString(cleanHtml, 'text/html');
@@ -11195,9 +11233,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     </button>
                                 </div>
                             </div>
-                            <div class="${isCollapsed ? 'hidden' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
-                                ${m.bodyHtml}
-                                ${imgPreviewsHtml}
+                            ${(() => {
+                                const foldQuote = !isDraftMsg && visibleMsgs.length > 1 && this.messageHasCollapsibleGmailQuote(m.bodyHtml);
+                                return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
+                                    ${m.bodyHtml}
+                                    ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-xs leading-none tracking-widest inline-flex items-center transition-colors" title="Show / hide trimmed quoted history">&bull;&bull;&bull;</button>` : ''}
+                                    ${imgPreviewsHtml}`;
+                            })()}
                                 ${attsHtml}
                                 ${(!isDraftMsg && visibleMsgs.length > 1) ? `
                                     <div class="${(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === m.id) ? 'hidden' : 'flex'} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex-wrap items-center gap-2">
@@ -11266,6 +11308,21 @@ ${(first.snippet || '').slice(0, 110)}`;
                         inlineReplyBox.classList.remove('hidden');
                     }
                 }
+            },
+
+            messageHasCollapsibleGmailQuote(bodyHtml) {
+                if (!bodyHtml || !/gmail_quote/i.test(bodyHtml)) return false;
+                const qIdx = bodyHtml.search(/<div[^>]*class=["'][^"']*\bgmail_quote\b/i);
+                if (qIdx <= 0) return false;
+                const aboveHtml = bodyHtml.slice(0, qIdx);
+                if (/<img\b/i.test(aboveHtml)) return true;
+                const aboveText = aboveHtml.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
+                return aboveText.length > 0;
+            },
+
+            toggleMsgQuotedHistory(btnEl) {
+                const bodyWrap = btnEl?.parentElement?.querySelector?.('.gmail-html-body');
+                if (bodyWrap) bodyWrap.classList.toggle('pm-show-quotes');
             },
 
             useSmartReply(txt) {
@@ -12127,6 +12184,39 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
             },
 
+            buildGmailReplyQuoteHtml(targetMsg) {
+                if (!targetMsg || (!targetMsg.bodyHtml && !targetMsg.snippet)) return '';
+                try {
+                    const dt = new Date(Number(targetMsg.internalDate || Date.now()));
+                    const dateStr = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    const timeStr = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                    const rawName = (targetMsg.senderName || '').trim();
+                    const rawEmail = (targetMsg.senderEmail || '').trim();
+                    const senderPart = (rawEmail && rawName && rawName.toLowerCase() !== rawEmail.toLowerCase())
+                        ? `${esc(rawName)} &lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;`
+                        : (rawEmail ? `&lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;` : esc(rawName || 'Sender'));
+
+                    let innerQuoteHtml = targetMsg.bodyHtml
+                        ? this.extractOwnReplyBodyHtml(targetMsg.bodyHtml, false)
+                        : `<div>${esc(targetMsg.snippet || '')}</div>`;
+
+                    const qDoc = new DOMParser().parseFromString(innerQuoteHtml, 'text/html');
+                    qDoc.querySelectorAll('[data-pm-divider], [data-pm-orig-src]').forEach(el => {
+                        el.removeAttribute('data-pm-divider');
+                        el.removeAttribute('data-pm-orig-src');
+                    });
+                    // Skip oversized inline base64 images (>120KB) inside quoted history so replies stay instant & lightweight
+                    qDoc.querySelectorAll('img[src^="data:image/"]').forEach(img => {
+                        if ((img.getAttribute('src') || '').length > 120000) img.remove();
+                    });
+                    innerQuoteHtml = qDoc.body.innerHTML;
+
+                    return `<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On ${esc(dateStr)} at ${esc(timeStr)} ${senderPart} wrote:<br></div><blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${innerQuoteHtml}</blockquote></div>`;
+                } catch (_) {
+                    return '';
+                }
+            },
+
             async buildInlinePayload() {
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return null;
@@ -12161,6 +12251,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
                     subject: baseSub.toLowerCase().startsWith('re:') ? baseSub : `Re: ${baseSub}`,
                     htmlBody,
+                    quotedReplyHtml: this.buildGmailReplyQuoteHtml(targetMsg),
                     inReplyTo: targetMsg.messageIdHeader || '',
                     references: [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
                     attachments: [...this.inlineAtts], threadId: t.id
@@ -12215,7 +12306,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                     fwdChain: carriedFwdChain,
                     threadId: mode === 'forward' ? null : t.id,
                     inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
-                    references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' ')
+                    references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
+                    quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg)
                 });
             },
 
@@ -13481,7 +13573,7 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             wrapSignatureHtmlBlock(sigHtml, sigId = 'sig_1', sigName = '') {
                 if (!this.isMeaningfulSignatureHtml(sigHtml)) return '';
-                return `<div class="pm-signature" data-pm-sig="1" data-sig-id="${esc(sigId)}" data-sig-name="${esc(sigName)}" style="margin-top:14px;">${sigHtml}</div>`;
+                return `<div dir="ltr" class="gmail_signature pm-signature" data-smartmail="gmail_signature" data-pm-sig="1" data-sig-id="${esc(sigId)}" data-sig-name="${esc(sigName)}" style="margin-top:14px;"><div dir="ltr">${sigHtml}</div></div>`;
             },
 
             resolveSignatureSlot(email, kind = 'new', explicitSigId = null) {
@@ -14148,7 +14240,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                         draftMessageId: prefill.draftMessageId || null,
                         compositeKey: prefill.compositeKey || null,
                         inReplyTo: prefill.inReplyTo || '',
-                        references: prefill.references || ''
+                        references: prefill.references || '',
+                        quotedReplyHtml: prefill.quotedReplyHtml || ''
                     }
                 };
                 this.composeSessions.push(newSession);
@@ -14273,7 +14366,15 @@ ${(first.snippet || '').slice(0, 110)}`;
                         const txt = targetEl.firstElementChild.textContent || '';
                         return txt.split(/\n\n+/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('') || '<p><br></p>';
                     }
-                    const htmlStr = targetEl.innerHTML.trim();
+                    // Restore data-pm-sig marker on saved gmail_signature blocks & strip invisible anti-trim tokens when re-editing drafts
+                    targetEl.querySelectorAll('.gmail_signature, [data-smartmail="gmail_signature"]').forEach(sigEl => {
+                        sigEl.setAttribute('data-pm-sig', '1');
+                        sigEl.classList.add('pm-signature');
+                        sigEl.querySelectorAll('span[style*="mso-hide:all"]').forEach(sp => {
+                            if (!(sp.textContent || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim()) sp.remove();
+                        });
+                    });
+                    const htmlStr = targetEl.innerHTML.replace(/[\u200C\u2060]/g, '').trim();
                     if (!htmlStr || htmlStr === '<p class="italic text-slate-400">(No content)</p>') return '<p><br></p>';
                     return htmlStr;
                 } catch (_) {
@@ -14312,6 +14413,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     bcc: bccVal,
                     subject: subjVal,
                     htmlBody: bodyHtmlVal,
+                    quotedReplyHtml: metaSnap.quotedReplyHtml || '',
                     inReplyTo: metaSnap.inReplyTo || '',
                     references: metaSnap.references || '',
                     attachments: attsCopy
@@ -14579,7 +14681,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                     draftMessageId: this.composeReplyMeta?.draftMessageId || null,
                     compositeKey: this.composeReplyMeta?.compositeKey || null,
                     inReplyTo: this.composeReplyMeta?.inReplyTo || '',
-                    references: this.composeReplyMeta?.references || ''
+                    references: this.composeReplyMeta?.references || '',
+                    quotedReplyHtml: this.composeReplyMeta?.quotedReplyHtml || ''
                 };
             },
 
@@ -14645,8 +14748,11 @@ ${(first.snippet || '').slice(0, 110)}`;
 
                 const nowMs = Date.now();
                 const tempId = `opt_msg_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
-                const cleanHtml = prepareEmailHtmlForSend(payload.htmlBody || '<p></p>');
-                const plainText = extractPlainVisibleTextFromHtml(cleanHtml).slice(0, 180);
+                const bodyOnlyHtml = prepareEmailHtmlForSend(payload.htmlBody || '<p></p>', '');
+                const plainText = extractPlainVisibleTextFromHtml(bodyOnlyHtml).replace(/[\u200C\u2060]/g, '').slice(0, 180);
+                const cleanHtml = payload.quotedReplyHtml
+                    ? prepareEmailHtmlForSend(payload.htmlBody || '<p></p>', payload.quotedReplyHtml)
+                    : bodyOnlyHtml;
                 const acc = this.accounts.find(a => a.email === payload.fromEmail);
 
                 const optMsg = {
@@ -14805,7 +14911,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                             subject: payload.subject, bodyHtml: payload.htmlBody,
                             attachments: payload.attachments, threadId: payload.threadId,
                             draftId: payload.draftId, draftMessageId: payload.draftMessageId,
-                            compositeKey: payload.compositeKey, inReplyTo: payload.inReplyTo, references: payload.references
+                            compositeKey: payload.compositeKey, inReplyTo: payload.inReplyTo, references: payload.references,
+                            quotedReplyHtml: payload.quotedReplyHtml || ''
                         });
                     }
                     this.toast('Send undone — draft restored');
