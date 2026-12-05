@@ -8065,9 +8065,34 @@
                 });
 
                 const last = parsedMsgs[parsedMsgs.length - 1];
-                const labelArr = [...allLabels];
+                let labelArr = [...allLabels];
                 const hasAttIndexed = Boolean(this.attachmentIdsByAcc[email]?.has(raw.id));
                 const resolvedHistId = String(stubHistoryId || raw.historyId || maxMsgHistoryId || cached?.historyId || '');
+
+                // Prevent in-flight metadata/full fetches from reverting a conversation that was just opened or marked read/unread
+                if (!this._optimisticReadState) this._optimisticReadState = new Map();
+                const optRead = this._optimisticReadState.get(ck);
+                let resolvedUnread = labelArr.includes('UNREAD');
+                if (optRead) {
+                    const sameLatestMsg = !optRead.lastMsgId || !last?.id || optRead.lastMsgId === last.id;
+                    if (Date.now() < optRead.until && (sameLatestMsg || this.activeKey === ck)) {
+                        resolvedUnread = optRead.unread;
+                    } else if (Date.now() >= optRead.until) {
+                        this._optimisticReadState.delete(ck);
+                    }
+                }
+                if (this.activeKey === ck) {
+                    resolvedUnread = false;
+                }
+                if (!resolvedUnread) {
+                    labelArr = labelArr.filter(l => l !== 'UNREAD');
+                    parsedMsgs.forEach(pm => {
+                        pm.labelIds = (pm.labelIds || []).filter(l => l !== 'UNREAD');
+                    });
+                } else if (!labelArr.includes('UNREAD')) {
+                    labelArr.push('UNREAD');
+                }
+
                 const sameMessageIds = Boolean(
                     cached?.fullLoaded &&
                     cached.schemaV === 2 &&
@@ -8081,7 +8106,7 @@
                     accountEmail: email,
                     subject: (parsedMsgs[0].subject || last.subject || '').trim() || '(No Subject)',
                     snippet: last.snippet || '',
-                    unread: labelArr.includes('UNREAD'),
+                    unread: resolvedUnread,
                     starred: labelArr.includes('STARRED'),
                     important: labelArr.includes('IMPORTANT'),
                     isDraft: labelArr.includes('DRAFT'),
@@ -8107,6 +8132,25 @@
                     _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0)
                 };
                 this.threadCache.set(ck, threadObj);
+
+                // Keep in-memory list & cached views synchronized when background prewarm upgrades a thread
+                const listIdx = this.threads.findIndex(x => x.compositeKey === ck);
+                if (listIdx >= 0) {
+                    const prevListObj = this.threads[listIdx];
+                    if (prevListObj._searchScore !== undefined) {
+                        threadObj._searchScore = prevListObj._searchScore;
+                        threadObj._searchSnippet = prevListObj._searchSnippet;
+                        threadObj._searchMatchedMsgIds = prevListObj._searchMatchedMsgIds;
+                        threadObj._searchMatchedAttName = prevListObj._searchMatchedAttName;
+                        threadObj._searchInsideAttOnly = prevListObj._searchInsideAttOnly;
+                    }
+                    this.threads[listIdx] = threadObj;
+                }
+                this.viewMap.forEach((arr) => {
+                    const vIdx = arr.findIndex(x => x.compositeKey === ck);
+                    if (vIdx >= 0) arr[vIdx] = threadObj;
+                });
+
                 this.harvestContactsFromThread(threadObj);
                 return threadObj;
             },
@@ -10268,7 +10312,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     ` : '';
 
                     return `
-                        <div data-ck="${esc(t.compositeKey)}" aria-selected="${active ? 'true' : 'false'}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'pm-active-row' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
+                        <div data-ck="${esc(t.compositeKey)}" data-unread="${t.unread ? '1' : '0'}" aria-selected="${active ? 'true' : 'false'}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'pm-active-row' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
                                 <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
                                     <input type="checkbox" data-row-cb="1" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
@@ -10282,15 +10326,15 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
-                                            ${t.unread ? '<span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>' : ''}
+                                            <span data-row-unread-dot="1" class="${t.unread ? '' : 'hidden '}w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
                                             ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
-                                            <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
+                                            <span data-row-sender="1" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
-                                        <span class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(t.lastDate))}</span>
+                                        <span data-row-time="1" class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(t.lastDate))}</span>
                                     </div>
-                                    <div title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
+                                    <div data-row-subject="1" title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
                                     <div class="text-[11.5px] text-slate-500 dark:text-slate-400 ${isSearching ? 'line-clamp-2 break-words' : 'truncate'} mt-0.5">${snippetDisplayHtml}</div>
                                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                         ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
@@ -10315,7 +10359,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 ${(inTrash || this.currentFolder === 'spam' || t.inTrash || t.inSpam)
                                     ? `<button type="button" onclick="app.quickRestoreThread('${esc(t.compositeKey)}')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-[10px] font-semibold inline-flex items-center gap-1 transition-colors" title="Restore to Inbox"><i class="ph-bold ph-arrow-u-up-left text-xs"></i><span>Restore</span></button>`
                                     : `<button type="button" onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>`}
-                                <button type="button" onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
+                                <button type="button" onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i data-row-unread-icon="1" class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button type="button" onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${(inTrash || t.inTrash) ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
                             </div>
                         </div>
@@ -10618,6 +10662,150 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
             },
 
+            syncRowReadStateDOM(ck, isUnread) {
+                const listEl = document.getElementById('threadListEl');
+                if (!listEl) return false;
+                const row = listEl.querySelector(`[data-ck="${CSS.escape(ck)}"]`);
+                if (!row) return false;
+
+                row.setAttribute('data-unread', isUnread ? '1' : '0');
+                row.classList.toggle('bg-white', isUnread);
+                row.classList.toggle('dark:bg-slate-900', isUnread);
+                row.classList.toggle('bg-slate-50/30', !isUnread);
+                row.classList.toggle('dark:bg-slate-900/40', !isUnread);
+
+                const dot = row.querySelector('[data-row-unread-dot="1"]') || row.querySelector('.w-2.h-2.rounded-full.bg-brand-600');
+                if (dot) dot.classList.toggle('hidden', !isUnread);
+
+                const senderEl = row.querySelector('[data-row-sender="1"]');
+                if (senderEl) {
+                    senderEl.classList.toggle('font-bold', isUnread);
+                    senderEl.classList.toggle('text-slate-900', isUnread);
+                    senderEl.classList.toggle('dark:text-white', isUnread);
+                    senderEl.classList.toggle('font-medium', !isUnread);
+                    senderEl.classList.toggle('text-slate-600', !isUnread);
+                    senderEl.classList.toggle('dark:text-slate-300', !isUnread);
+                }
+
+                const timeEl = row.querySelector('[data-row-time="1"]') || row.querySelector('.row-time');
+                if (timeEl) {
+                    timeEl.classList.toggle('font-semibold', isUnread);
+                    timeEl.classList.toggle('text-brand-600', isUnread);
+                    timeEl.classList.toggle('dark:text-brand-400', isUnread);
+                    timeEl.classList.toggle('text-slate-400', !isUnread);
+                }
+
+                const subjectEl = row.querySelector('[data-row-subject="1"]') || row.querySelector('[title]');
+                if (subjectEl) {
+                    subjectEl.classList.toggle('font-bold', isUnread);
+                    subjectEl.classList.toggle('text-slate-950', isUnread);
+                    subjectEl.classList.toggle('dark:text-white', isUnread);
+                    subjectEl.classList.toggle('font-semibold', !isUnread);
+                    subjectEl.classList.toggle('text-slate-800', !isUnread);
+                    subjectEl.classList.toggle('dark:text-slate-100', !isUnread);
+                }
+
+                const envIcon = row.querySelector('[data-row-unread-icon="1"]');
+                if (envIcon) {
+                    envIcon.classList.toggle('ph-envelope-open', isUnread);
+                    envIcon.classList.toggle('ph-envelope-simple', !isUnread);
+                }
+
+                listEl._pmLastHtml = null;
+                return true;
+            },
+
+            applyThreadReadStateLocally(ck, isUnread, { syncBadges = true, syncDom = true, persist = true } = {}) {
+                const targetUnread = Boolean(isUnread);
+                const refs = new Set();
+
+                const cachedT = this.threadCache.get(ck);
+                if (cachedT) refs.add(cachedT);
+                this.threads.forEach(x => { if (x?.compositeKey === ck) refs.add(x); });
+                this.viewMap.forEach(arr => {
+                    arr.forEach(x => { if (x?.compositeKey === ck) refs.add(x); });
+                });
+                if (this.meta.snoozed?.[ck]) refs.add(this.meta.snoozed[ck]);
+
+                if (!refs.size) return false;
+
+                let stateChanged = false;
+                let accountEmail = '';
+                let wasInInbox = false;
+                let lastMsgId = '';
+
+                refs.forEach(th => {
+                    accountEmail = accountEmail || th.accountEmail || '';
+                    if ((th.labelIds || []).includes('INBOX')) wasInInbox = true;
+                    const lastM = th.messages?.[th.messages.length - 1];
+                    if (lastM?.id) lastMsgId = lastM.id;
+
+                    if (Boolean(th.unread) !== targetUnread || ((th.labelIds || []).includes('UNREAD') !== targetUnread)) {
+                        stateChanged = true;
+                    }
+                    th.unread = targetUnread;
+                    th.labelIds = targetUnread
+                        ? [...new Set([...(th.labelIds || []), 'UNREAD'])]
+                        : (th.labelIds || []).filter(l => l !== 'UNREAD');
+
+                    if (Array.isArray(th.messages)) {
+                        th.messages.forEach((m, idx) => {
+                            if (!targetUnread) {
+                                m.labelIds = (m.labelIds || []).filter(l => l !== 'UNREAD');
+                            } else if (idx === th.messages.length - 1) {
+                                m.labelIds = [...new Set([...(m.labelIds || []), 'UNREAD'])];
+                            }
+                        });
+                    }
+                });
+
+                // Unify object reference across threadCache, threads, and viewMap so they never drift
+                const bestRef = (cachedT?.fullLoaded ? cachedT : null) || [...refs][0];
+                if (bestRef) {
+                    this.threadCache.set(ck, bestRef);
+                    const tIdx = this.threads.findIndex(x => x.compositeKey === ck);
+                    if (tIdx >= 0) this.threads[tIdx] = bestRef;
+                    this.viewMap.forEach((arr) => {
+                        const vIdx = arr.findIndex(x => x.compositeKey === ck);
+                        if (vIdx >= 0) arr[vIdx] = bestRef;
+                    });
+                }
+
+                if (!this._optimisticReadState) this._optimisticReadState = new Map();
+                this._optimisticReadState.set(ck, {
+                    unread: targetUnread,
+                    until: Date.now() + 15000,
+                    lastMsgId
+                });
+
+                if (stateChanged && accountEmail) {
+                    const acc = this.accounts.find(a => a.email === accountEmail);
+                    if (acc) {
+                        const inboxVk = this.getViewCacheKey(accountEmail, 'inbox', 'ALL', '');
+                        if (this.completedViews.has(inboxVk) && this.viewMap.has(inboxVk)) {
+                            const inboxArr = this.viewMap.get(inboxVk) || [];
+                            acc.unread = inboxArr.filter(x => x.unread && (x.labelIds || []).includes('INBOX')).length;
+                        } else if (wasInInbox) {
+                            acc.unread = Math.max(0, (Number(acc.unread) || 0) + (targetUnread ? 1 : -1));
+                        }
+                    }
+                }
+
+                if (syncDom) {
+                    this.syncRowReadStateDOM(ck, targetUnread);
+                }
+                if (syncBadges && stateChanged) {
+                    this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
+                }
+                if (persist && stateChanged) {
+                    this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                    this.schedulePersistFastCache();
+                }
+                return stateChanged;
+            },
+
             async openThread(compositeKey, opts = {}) {
                 const prevKey = this.activeKey;
                 const nextReaderOnly = Boolean(opts.readerOnly);
@@ -10636,6 +10824,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.minimizedThreads = this.minimizedThreads.filter(k => k !== compositeKey);
                 }
                 this.hideContactHoverCardNow?.();
+
                 const cachedT = this.threadCache.get(compositeKey);
                 const listT = this.threads.find(x => x.compositeKey === compositeKey);
                 let t = (cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
@@ -10657,19 +10846,31 @@ ${(first.snippet || '').slice(0, 110)}`;
                     return;
                 }
 
+                // Check unread state across ALL references (both listT and cachedT) so prewarmed threads never miss marking read!
+                const wasUnreadAnywhere = Boolean(
+                    t.unread ||
+                    listT?.unread ||
+                    cachedT?.unread ||
+                    (t.labelIds || []).includes('UNREAD') ||
+                    (listT?.labelIds || []).includes('UNREAD') ||
+                    (cachedT?.labelIds || []).includes('UNREAD')
+                );
+
                 let markedReadNow = false;
-                if (t.unread) {
+                if (wasUnreadAnywhere) {
                     markedReadNow = true;
-                    t.unread = false;
-                    t.labelIds = (t.labelIds || []).filter(l => l !== 'UNREAD');
-                    const acc = this.accounts.find(a => a.email === t.accountEmail);
-                    if (acc && acc.unread > 0) acc.unread--;
-                    this.updateDocTitle();
-                    this.renderSidebar();
-                    this.renderAccountControls();
+                    this.applyThreadReadStateLocally(compositeKey, false, {
+                        syncBadges: true,
+                        syncDom: false,
+                        persist: true
+                    });
+                    t = this.threadCache.get(compositeKey) || t;
                     this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                         method: 'POST',
                         body: JSON.stringify({ removeLabelIds: ['UNREAD'] })
+                    }).then(() => {
+                        const opt = this._optimisticReadState?.get(compositeKey);
+                        if (opt && !opt.unread) opt.until = Date.now() + 8000;
                     }).catch(() => {});
                 }
 
@@ -10677,21 +10878,13 @@ ${(first.snippet || '').slice(0, 110)}`;
                 try {
                     this.updateSplitPaneLayout();
                     if (!nextReaderOnly) {
-                        if (markedReadNow && this.quickTab !== 'unread') {
-                            // Surgical unread style update on the clicked row without rebuilding 80 rows!
-                            this.updateActiveRowHighlight(prevKey, compositeKey);
-                            const listEl = document.getElementById('threadListEl');
-                            const row = listEl?.querySelector(`[data-ck="${CSS.escape(compositeKey)}"]`);
-                            if (row) {
-                                row.classList.remove('bg-white', 'dark:bg-slate-900');
-                                row.classList.add('bg-slate-50/30', 'dark:bg-slate-900/40');
-                                row.querySelector('.w-2.h-2.rounded-full.bg-brand-600')?.remove();
-                                if (listEl) listEl._pmLastHtml = null;
-                            }
-                        } else if (markedReadNow || this.quickTab === 'unread') {
+                        if (this.quickTab === 'unread') {
                             this.renderThreadList();
                         } else {
                             this.updateActiveRowHighlight(prevKey, compositeKey);
+                            if (markedReadNow) {
+                                this.syncRowReadStateDOM(compositeKey, false);
+                            }
                         }
                         this.restoreThreadListAnchor(rowAnchor, compositeKey);
                     } else if (markedReadNow) {
@@ -10753,9 +10946,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                         const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(opts.forceFreshCheck), t.historyId || '');
                         if (full) {
                             full.unread = false;
+                            full.labelIds = (full.labelIds || []).filter(l => l !== 'UNREAD');
                             this.replaceThreadEverywhere(full);
+                            this.applyThreadReadStateLocally(compositeKey, false, { syncBadges: false, syncDom: !this.readerOnlyMode, persist: true });
                             FastDB.set('activeThreadFull_v1', full);
-                            this.schedulePersistFastCache();
                             if (this.activeKey === compositeKey) {
                                 const rs = document.getElementById('readerScroll');
                                 const currentScroll = rs?.scrollTop || 0;
@@ -13361,19 +13555,22 @@ ${(first.snippet || '').slice(0, 110)}`;
             async quickToggleUnread(ck) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
-                t.unread = !t.unread;
-                t.labelIds = t.unread ? [...new Set([...(t.labelIds || []), 'UNREAD'])] : (t.labelIds || []).filter(l => l !== 'UNREAD');
-                const acc = this.accounts.find(a => a.email === t.accountEmail);
-                if (acc && (t.labelIds || []).includes('INBOX')) {
-                    acc.unread = Math.max(0, (acc.unread || 0) + (t.unread ? 1 : -1));
+                const nextUnread = !t.unread;
+                this.applyThreadReadStateLocally(ck, nextUnread, {
+                    syncBadges: true,
+                    syncDom: this.quickTab !== 'unread',
+                    persist: true
+                });
+                if (this.quickTab === 'unread') {
+                    this.renderThreadList();
                 }
-                this.updateDocTitle();
-                this.renderAccountControls();
-                this.renderSidebar();
-                this.renderThreadList();
 
                 this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                    method: 'POST', body: JSON.stringify(t.unread ? { addLabelIds: ['UNREAD'] } : { removeLabelIds: ['UNREAD'] })
+                    method: 'POST',
+                    body: JSON.stringify(nextUnread ? { addLabelIds: ['UNREAD'] } : { removeLabelIds: ['UNREAD'] })
+                }).then(() => {
+                    const opt = this._optimisticReadState?.get(ck);
+                    if (opt && opt.unread === nextUnread) opt.until = Date.now() + 8000;
                 }).catch(() => {});
             },
 
@@ -13443,26 +13640,32 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (!keys.length) return;
                 this.selectedKeys.clear();
                 const targets = [];
+                const nextUnread = !markRead;
                 for (const ck of keys) {
                     const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
-                    if (!t || t.unread === !markRead) continue;
-                    t.unread = !markRead;
-                    t.labelIds = t.unread ? [...new Set([...(t.labelIds || []), 'UNREAD'])] : (t.labelIds || []).filter(l => l !== 'UNREAD');
-                    const acc = this.accounts.find(a => a.email === t.accountEmail);
-                    if (acc && (t.labelIds || []).includes('INBOX')) {
-                        acc.unread = Math.max(0, (acc.unread || 0) + (t.unread ? 1 : -1));
-                    }
+                    if (!t || Boolean(t.unread) === nextUnread) continue;
+                    this.applyThreadReadStateLocally(ck, nextUnread, {
+                        syncBadges: false,
+                        syncDom: this.quickTab !== 'unread',
+                        persist: false
+                    });
                     targets.push(t);
                 }
+                this.syncBulkBarUI();
                 this.updateDocTitle();
                 this.renderAccountControls();
                 this.renderSidebar();
-                this.renderThreadList();
+                if (this.quickTab === 'unread') {
+                    this.renderThreadList();
+                }
+                this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                this.schedulePersistFastCache();
                 this.toast(`Marked ${keys.length} conversation(s) as ${markRead ? 'read' : 'unread'}`);
 
                 batchRun(targets, 8, (t) =>
                     this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST', body: JSON.stringify(markRead ? { removeLabelIds: ['UNREAD'] } : { addLabelIds: ['UNREAD'] })
+                        method: 'POST',
+                        body: JSON.stringify(markRead ? { removeLabelIds: ['UNREAD'] } : { addLabelIds: ['UNREAD'] })
                     }).catch(() => {})
                 );
             },
