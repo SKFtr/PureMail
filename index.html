@@ -960,7 +960,12 @@
                         <div id="searchControlsBar" class="hidden items-center justify-between gap-1.5 flex-wrap pt-0.5 text-[11px]"></div>
 
                         <div id="bulkBar" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs">
-                            <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300 shrink-0">1 selected</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="app.clearSelection()" class="w-6 h-6 rounded-lg bg-white dark:bg-slate-800 hover:bg-rose-500 hover:text-white dark:hover:bg-rose-600 text-slate-600 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 inline-flex items-center justify-center shadow-2xs transition-colors" title="Unselect all conversations (Esc)">
+                                    <i class="ph-bold ph-x text-xs"></i>
+                                </button>
+                                <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300">1 selected</span>
+                            </div>
                             <div class="flex items-center gap-1 flex-wrap justify-end relative dropdown-root">
                                 <button type="button" onclick="app.bulkRestore()" id="bulkRestoreBtn" class="hidden px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold items-center gap-1 shadow-2xs transition-colors" title="Restore selected to Inbox">
                                     <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
@@ -970,9 +975,12 @@
                                 <button type="button" id="bulkFolderBtn" onclick="app.toggleBulkMoveMenu(this)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:border-brand-400 border border-slate-200 dark:border-slate-700 font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors" title="Move to Custom Folder">
                                     <i class="ph-bold ph-folder-simple-plus text-brand-600 dark:text-brand-400"></i><span>Folder</span><i class="ph-bold ph-caret-down text-[9px] text-slate-400"></i>
                                 </button>
-                                <div id="bulkMoveMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-60 max-w-[calc(100vw-1rem)] max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
                                 <button type="button" onclick="app.bulkArchive()" id="bulkArchiveBtn" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Archive"><i class="ph-bold ph-archive"></i></button>
                                 <button type="button" onclick="app.bulkDeleteAction()" class="p-1.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Trash / Delete Forever"><i class="ph-bold ph-trash"></i></button>
+                                <div class="h-3.5 w-px bg-brand-200 dark:bg-slate-700 mx-0.5"></div>
+                                <button type="button" onclick="app.clearSelection()" class="p-1.5 rounded-lg hover:bg-rose-500 hover:text-white text-slate-500 dark:text-slate-300 transition-colors" title="Unselect all (Clear selection)">
+                                    <i class="ph-bold ph-x text-xs"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1078,6 +1086,7 @@
                             </div>
                         </div>
 
+                        <div id="readerLoadingBar" class="hidden h-0.5 w-full bg-brand-500 animate-pulse shrink-0"></div>
                         <div id="readerScroll" class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4 select-text min-w-0">
                             <div id="threadHeadEl" class="space-y-2 min-w-0"></div>
                             <div id="threadMsgsEl" class="space-y-3.5 min-w-0"></div>
@@ -1165,10 +1174,9 @@
                                     <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.pasteAsPlainTextBtn('inlineReplyEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                                     <div class="relative dropdown-root">
-                                        <button type="button" id="inlineSigPickerBtn" onclick="app.toggleSignaturePickerMenu('inline', this)" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
+                                        <button type="button" id="inlineSigPickerBtn" onmousedown="event.preventDefault()" onclick="app.toggleSignaturePickerMenu('inline', this)" class="px-2 py-0.5 rounded text-[11px] text-brand-600 dark:text-brand-400 font-semibold hover:bg-brand-50 dark:hover:bg-slate-800 inline-flex items-center gap-1" title="Insert or switch signature">
                                             <i class="ph-bold ph-signature"></i><span id="inlineSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
                                         </button>
-                                        <div id="inlineSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
                                     </div>
                                     <div id="inlineSnippetsBar" class="flex items-center gap-1 ml-auto overflow-x-auto"></div>
                                 </div>
@@ -1335,10 +1343,9 @@
                 <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.pasteAsPlainTextBtn('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
                 <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
                 <div class="ml-auto relative dropdown-root">
-                    <button type="button" id="compSigPickerBtn" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
+                    <button type="button" id="compSigPickerBtn" onmousedown="event.preventDefault()" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
                         <i class="ph-bold ph-signature text-sm"></i><span id="compSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
                     </button>
-                    <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
                 </div>
             </div>
 
@@ -1455,6 +1462,11 @@
 
     <!-- FLOATING RICH TEXT FONT SIZE PICKER POPOVER -->
     <div id="editorSizePopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-2 text-xs select-none animate-slide-up flex flex-col overflow-hidden"></div>
+
+    <!-- TOP-LEVEL BODY PORTAL POPOVERS (Immune to ancestor CSS transforms & overflow clipping) -->
+    <div id="inlineSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
+    <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
+    <div id="bulkMoveMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-60 max-w-[calc(100vw-1rem)] max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
     <div id="linkModal" class="hidden fixed inset-0 z-[93] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
@@ -6403,6 +6415,7 @@
                 menuEl.style.left = `${left}px`;
                 menuEl.style.right = 'auto';
                 menuEl.style.visibility = '';
+                this._floatingMenuOpenedAt = Date.now();
             },
 
             syncEditorContentBuffer(editorId) {
@@ -7762,8 +7775,9 @@
                 return out.sort((a, b) => b.lastDate - a.lastDate);
             },
 
-            async hydrateMessageMimeParts(email, msg) {
-                const partsToFetch = [];
+            collectMessageMimePartRequests(msg, isExpandedMsg = true) {
+                const urgent = [];
+                const deferred = [];
                 function scan(p) {
                     if (!p) return;
                     const mime = (p.mimeType || '').toLowerCase();
@@ -7773,18 +7787,84 @@
                     const isBodyText = mime === 'text/html' || mime === 'text/plain';
                     const sizeBytes = Number(p.body?.size || 0);
                     if (!p.body?.data && p.body?.attachmentId && (hasCid || isBodyText || (imgMime && sizeBytes <= 10 * 1024 * 1024))) {
-                        partsToFetch.push(p);
+                        // Only block initial render on missing HTML/plain text OR tiny inline signature icons (<= 80KB) in expanded message!
+                        if (isBodyText || (isExpandedMsg && hasCid && sizeBytes <= 81920)) {
+                            urgent.push({ msgId: msg.id, part: p });
+                        } else {
+                            deferred.push({ msgId: msg.id, part: p });
+                        }
                     }
                     if (p.parts?.length) p.parts.forEach(scan);
                 }
                 scan(msg.payload);
-                if (!partsToFetch.length) return;
-                await batchRun(partsToFetch, 6, async (part) => {
+                return { urgent, deferred };
+            },
+
+            async fetchMessageAttachmentPartsFast(email, reqItems) {
+                if (!reqItems?.length) return;
+                const acc = this.accounts.find(a => a.email === email);
+                // If 2+ parts, combine into a single 1-round-trip Gmail Multipart Batch Request!
+                if (acc?.accessToken && reqItems.length >= 2 && reqItems.length <= 40) {
+                    const boundary = `pm_att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                    const bodyParts = reqItems.map((it, idx) => [
+                        `--${boundary}`,
+                        'Content-Type: application/http',
+                        `Content-ID: <att_${idx}>`,
+                        '',
+                        `GET /gmail/v1/users/me/messages/${encodeURIComponent(it.msgId)}/attachments/${encodeURIComponent(it.part.body.attachmentId)}`,
+                        ''
+                    ].join('\r\n')).join('\r\n') + `\r\n--${boundary}--`;
+                    const remaining = new Set(reqItems.map((_, idx) => idx));
                     try {
-                        const attRes = await this.gmailReq(email, `/messages/${msg.id}/attachments/${part.body.attachmentId}`);
-                        if (attRes?.data) part.body.data = attRes.data;
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const segments = rawText.split(`--${respBoundary}`);
+                                for (const seg of segments) {
+                                    const idMatch = seg.match(/Content-ID:\s*<response-att_(\d+)>/i);
+                                    const jsonStart = seg.indexOf('{');
+                                    const jsonEnd = seg.lastIndexOf('}');
+                                    if (idMatch && jsonStart !== -1 && jsonEnd > jsonStart) {
+                                        const idx = parseInt(idMatch[1], 10);
+                                        try {
+                                            const obj = JSON.parse(seg.slice(jsonStart, jsonEnd + 1));
+                                            if (obj?.data && reqItems[idx]) {
+                                                reqItems[idx].part.body.data = obj.data;
+                                                remaining.delete(idx);
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {}
+                    if (remaining.size === 0) return;
+                    reqItems = [...remaining].map(i => reqItems[i]);
+                }
+
+                await batchRun(reqItems, 8, async (it) => {
+                    try {
+                        const attRes = await this.gmailReq(email, `/messages/${it.msgId}/attachments/${it.part.body.attachmentId}`);
+                        if (attRes?.data) it.part.body.data = attRes.data;
                     } catch (_) {}
                 });
+            },
+
+            async hydrateMessageMimeParts(email, msg) {
+                const { urgent, deferred } = this.collectMessageMimePartRequests(msg, true);
+                const all = [...urgent, ...deferred];
+                if (all.length) await this.fetchMessageAttachmentPartsFast(email, all);
             },
 
             async refreshAccurateUnreadCount(email) {
@@ -7814,7 +7894,7 @@
                 acc.unread = inboxThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
             },
 
-            normalizeRawThreadObject(email, raw, format = 'metadata') {
+            normalizeRawThreadObject(email, raw, format = 'metadata', stubHistoryId = '') {
                 if (!raw?.id) return null;
                 const ck = `${email}::${raw.id}`;
                 const cached = this.threadCache.get(ck);
@@ -7823,8 +7903,12 @@
 
                 const allLabels = new Set();
                 const allAtts = [];
+                let maxMsgHistoryId = '';
                 const parsedMsgs = msgs.map(m => {
                     (m.labelIds || []).forEach(l => allLabels.add(l));
+                    if (m.historyId && (!maxMsgHistoryId || BigInt(m.historyId) > BigInt(maxMsgHistoryId))) {
+                        try { maxMsgHistoryId = String(m.historyId); } catch (_) { maxMsgHistoryId = String(m.historyId); }
+                    }
                     const hdr = (n) => (m.payload?.headers || []).find(h => h.name.toLowerCase() === n.toLowerCase())?.value || '';
                     const fromRaw = hdr('From');
                     const parsedFrom = extractEmailsFromHeader(fromRaw)[0];
@@ -7879,6 +7963,14 @@
                 const last = parsedMsgs[parsedMsgs.length - 1];
                 const labelArr = [...allLabels];
                 const hasAttIndexed = Boolean(this.attachmentIdsByAcc[email]?.has(raw.id));
+                const resolvedHistId = String(stubHistoryId || raw.historyId || maxMsgHistoryId || cached?.historyId || '');
+                const sameMessageIds = Boolean(
+                    cached?.fullLoaded &&
+                    cached.schemaV === 2 &&
+                    cached.messages?.length === parsedMsgs.length &&
+                    cached.messages.every((cm, idx) => cm.id === parsedMsgs[idx]?.id && !parsedMsgs[idx]?.isDraft)
+                );
+
                 const threadObj = {
                     compositeKey: ck,
                     id: raw.id,
@@ -7896,8 +7988,8 @@
                     hasAttachment: allAtts.length > 0 || hasAttIndexed || cached?.hasAttachment || false,
                     lastDate: last.internalDate,
                     timeShort: formatInboxDateTime(last.internalDate),
-                    historyId: raw.historyId || cached?.historyId || '',
-                    messages: (format === 'metadata' && cached?.fullLoaded && cached.messages?.length === parsedMsgs.length)
+                    historyId: resolvedHistId,
+                    messages: (format === 'metadata' && sameMessageIds)
                         ? cached.messages.map((cm, idx) => ({
                             ...cm,
                             isDraft: parsedMsgs[idx]?.isDraft ?? cm.isDraft ?? false,
@@ -7905,16 +7997,17 @@
                             snippet: parsedMsgs[idx]?.snippet || cm.snippet
                         }))
                         : parsedMsgs,
-                    attachments: allAtts.length ? allAtts : (cached?.attachments || []),
-                    fullLoaded: format === 'full' || Boolean(cached?.fullLoaded && cached.messages?.length === parsedMsgs.length),
-                    schemaV: format === 'full' ? 2 : (cached?.schemaV || 1)
+                    attachments: allAtts.length ? allAtts : (sameMessageIds ? (cached?.attachments || []) : []),
+                    fullLoaded: format === 'full' || sameMessageIds,
+                    schemaV: (format === 'full' || sameMessageIds) ? 2 : 1,
+                    _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0)
                 };
                 this.threadCache.set(ck, threadObj);
                 this.harvestContactsFromThread(threadObj);
                 return threadObj;
             },
 
-            async fetchThreadsBatchMetadata(email, threadIds, forceRefresh = false) {
+            async fetchThreadsBatchMetadata(email, threadIds, forceRefresh = false, stubHistoryMap = null) {
                 if (!threadIds.length) return [];
                 const acc = this.accounts.find(a => a.email === email);
                 if (!acc) return [];
@@ -7923,14 +8016,19 @@
                 const toFetch = [];
                 for (const tid of threadIds) {
                     const cached = this.threadCache.get(`${email}::${tid}`);
-                    if (!forceRefresh && cached) results.push(cached);
-                    else toFetch.push(tid);
+                    const stubHist = stubHistoryMap?.get?.(tid) || '';
+                    // Smart historyId Delta Hit: even on manual Refresh, if Gmail's historyId on the thread stub matches our cached thread, 0 bytes need re-fetching!
+                    const unchangedOnServer = Boolean(cached && cached.historyId && stubHist && String(cached.historyId) === String(stubHist));
+                    if (cached && (!forceRefresh || unchangedOnServer)) {
+                        results.push(cached);
+                    } else {
+                        toFetch.push(tid);
+                    }
                 }
                 if (!toFetch.length) return results;
 
                 const metaQuery = 'format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References';
 
-                // Split into chunks of up to 80 per HTTP multipart/mixed batch request (fetches 80 threads in 1 round-trip!)
                 const chunks = [];
                 for (let i = 0; i < toFetch.length; i += 80) {
                     chunks.push(toFetch.slice(i, i + 80));
@@ -7949,7 +8047,6 @@
                         ].join('\r\n')
                     ).join('\r\n') + `\r\n--${boundary}--`;
 
-                    let parsedBatchCount = 0;
                     const missingInChunk = new Set(chunkIds);
                     try {
                         const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
@@ -7974,11 +8071,11 @@
                                         try {
                                             const obj = JSON.parse(part.slice(jsonStart, jsonEnd + 1));
                                             if (obj?.id && obj?.messages) {
-                                                const th = this.normalizeRawThreadObject(email, obj, 'metadata');
+                                                const stubH = stubHistoryMap?.get?.(obj.id) || '';
+                                                const th = this.normalizeRawThreadObject(email, obj, 'metadata', stubH);
                                                 if (th) {
                                                     results.push(th);
                                                     missingInChunk.delete(obj.id);
-                                                    parsedBatchCount++;
                                                 }
                                             }
                                         } catch (_) {}
@@ -7988,10 +8085,9 @@
                         }
                     } catch (_) {}
 
-                    // Fallback for any items not returned by batch endpoint
                     if (missingInChunk.size > 0) {
                         const fallbackFetched = await batchRun([...missingInChunk], 16, (tid) =>
-                            this.fetchThreadSummary(email, tid, 'metadata', true).catch(() => null)
+                            this.fetchThreadSummary(email, tid, 'metadata', true, stubHistoryMap?.get?.(tid) || '').catch(() => null)
                         );
                         fallbackFetched.filter(Boolean).forEach(th => results.push(th));
                     }
@@ -8000,22 +8096,73 @@
                 return results;
             },
 
-            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false) {
+            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false, stubHistoryId = '') {
                 const ck = `${email}::${threadId}`;
                 const cached = this.threadCache.get(ck);
-                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2))) return cached;
-
-                const qParams = format === 'metadata'
-                    ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References'
-                    : '?format=full';
-                const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
-                const msgs = raw.messages || [];
-                if (!msgs.length) return null;
-
-                if (format === 'full') {
-                    await Promise.all(msgs.map(m => this.hydrateMessageMimeParts(email, m)));
+                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2 && !cached._hasDeferredMedia))) {
+                    return cached;
                 }
-                return this.normalizeRawThreadObject(email, raw, format);
+
+                // In-flight Promise deduplication: hover/pointerdown prefetch + openThread click share ONE single network request!
+                if (!this._inFlightFullFetches) this._inFlightFullFetches = new Map();
+                const inFlightKey = `${format}::${ck}`;
+                if (!forceRefresh && this._inFlightFullFetches.has(inFlightKey)) {
+                    return this._inFlightFullFetches.get(inFlightKey);
+                }
+
+                const runPromise = (async () => {
+                    const qParams = format === 'metadata'
+                        ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References'
+                        : '?format=full';
+                    const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
+                    const msgs = raw.messages || [];
+                    if (!msgs.length) return null;
+
+                    let deferredItems = [];
+                    if (format === 'full') {
+                        const urgentItems = [];
+                        msgs.forEach((m, idx) => {
+                            const isExpanded = (idx === msgs.length - 1) || Boolean(m.labelIds?.includes('DRAFT'));
+                            const { urgent, deferred } = this.collectMessageMimePartRequests(m, isExpanded);
+                            urgentItems.push(...urgent);
+                            deferredItems.push(...deferred);
+                        });
+                        if (urgentItems.length) {
+                            await this.fetchMessageAttachmentPartsFast(email, urgentItems);
+                        }
+                    }
+
+                    const normalized = this.normalizeRawThreadObject(email, raw, format, stubHistoryId || cached?.historyId || '');
+                    if (normalized && deferredItems.length > 0) {
+                        normalized._hasDeferredMedia = true;
+                        // Stage 2: Hydrate larger inline CID screenshots/photos in the background without blocking conversation render!
+                        this.fetchMessageAttachmentPartsFast(email, deferredItems).then(() => {
+                            const upgraded = this.normalizeRawThreadObject(email, raw, 'full', normalized.historyId);
+                            if (upgraded) {
+                                upgraded._hasDeferredMedia = false;
+                                upgraded.unread = normalized.unread;
+                                this.replaceThreadEverywhere(upgraded);
+                                if (this.activeKey === ck) {
+                                    const rs = document.getElementById('readerScroll');
+                                    const keepTop = rs ? rs.scrollTop : 0;
+                                    this.renderReader();
+                                    if (rs) rs.scrollTop = keepTop;
+                                    FastDB.set('activeThreadFull_v1', upgraded);
+                                }
+                            }
+                        }).catch(() => {});
+                    }
+                    return normalized;
+                })();
+
+                this._inFlightFullFetches.set(inFlightKey, runPromise);
+                try {
+                    return await runPromise;
+                } finally {
+                    if (this._inFlightFullFetches.get(inFlightKey) === runPromise) {
+                        this._inFlightFullFetches.delete(inFlightKey);
+                    }
+                }
             },
 
             buildThreadListParams(email) {
@@ -8124,7 +8271,32 @@
                 }
                 this.hoverTimer = setTimeout(() => {
                     this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
-                }, 280);
+                }, 55);
+            },
+
+            schedulePrewarmTopThreads() {
+                if (this._prewarmTimer) clearTimeout(this._prewarmTimer);
+                const gen = ++this._prewarmGen || (this._prewarmGen = 1);
+                this._prewarmTimer = setTimeout(() => {
+                    const runWarm = async () => {
+                        if (this._prewarmGen !== gen || !this.accounts.length) return;
+                        const vis = this.getVisibleThreads();
+                        // Prioritize unread conversations + top 8 visible threads so clicking them opens in 0ms!
+                        const candidates = [
+                            ...vis.slice(0, 15).filter(t => t.unread),
+                            ...vis.slice(0, 8)
+                        ].filter((t, idx, arr) =>
+                            t && (!t.fullLoaded || t.schemaV !== 2) && arr.findIndex(x => x.compositeKey === t.compositeKey) === idx
+                        ).slice(0, 8);
+                        if (!candidates.length) return;
+                        await batchRun(candidates, 2, async (t) => {
+                            if (this._prewarmGen !== gen) return;
+                            await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
+                        });
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(() => runWarm(), { timeout: 1200 });
+                    else runWarm();
+                }, 160);
             },
 
             cancelHoverPrefetch() {
@@ -8763,24 +8935,27 @@
                 targetAccs.forEach(a => { pageTokens[a.email] = ''; });
                 const collectedMap = new Map();
 
+                const isFastDeltaRefresh = Boolean(forceReload && cachedSession?.length > 0);
+                const maxPagesToFetch = isFastDeltaRefresh ? 1 : 2;
                 let pageNum = 0;
                 let hadFetchError = false;
                 let lastRenderedTopSignature = '';
+                const minFreshWindowDateByAcc = {};
 
-                while (this.loadReqId === reqId && pageNum < 2) {
+                while (this.loadReqId === reqId && pageNum < maxPagesToFetch) {
                     pageNum++;
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
-                    // Stage 1 fetches newest 50 IDs for ~100ms instant first paint; Stage 2 fetches 100 more, then pauses cleanly until user scrolls!
-                    const pageSize = pageNum === 1 ? 50 : 100;
+                    // On manual Refresh of an already-loaded folder, 1 single 60-ID delta request finishes in ~150ms!
+                    const pageSize = isFastDeltaRefresh ? 60 : (pageNum === 1 ? 50 : 100);
                     const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
                         for (let attempt = 0; attempt < 2; attempt++) {
                             try {
                                 const cfLbl = customF?.gmailLabelIds?.[acc.email];
                                 if (customF && !this.searchQuery && (!cfLbl || cfLbl === '__pending__')) {
                                     pageTokens[acc.email] = null;
-                                    return { email: acc.email, items: [] };
+                                    return { email: acc.email, items: [], hadNext: false };
                                 }
                                 const listParams = this.buildThreadListParams(acc.email);
                                 const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
@@ -8789,15 +8964,15 @@
                                 const rawItems = res.threads || [];
                                 if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
                                 rawItems.forEach(it => this.knownIds[acc.email].add(it.id));
-                                return { email: acc.email, items: rawItems };
+                                return { email: acc.email, items: rawItems, hadNext: Boolean(res.nextPageToken) };
                             } catch (_) {
                                 if (attempt === 0) {
-                                    await sleep(300);
+                                    await sleep(220);
                                     continue;
                                 }
                                 hadFetchError = true;
                                 pageTokens[acc.email] = null;
-                                return { email: acc.email, items: [] };
+                                return { email: acc.email, items: [], hadNext: false };
                             }
                         }
                     }));
@@ -8805,13 +8980,23 @@
                     if (this.loadReqId !== reqId) return;
 
                     await Promise.all(pageResponses.map(async (pr) => {
-                        if (!pr.items.length || this.loadReqId !== reqId) return;
+                        if (!pr.items.length || this.loadReqId !== reqId) {
+                            if (isFastDeltaRefresh && !pr.hadNext) minFreshWindowDateByAcc[pr.email] = 0;
+                            return;
+                        }
                         const refreshTopSlice = pageNum === 1 && forceReload;
                         const ids = pr.items.map(x => x.id);
-                        const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice);
+                        const stubHistoryMap = new Map(pr.items.map(x => [x.id, String(x.historyId || '')]));
+                        const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice, stubHistoryMap);
                         fetched.forEach(th => collectedMap.set(th.compositeKey, th));
 
-                        if (this.loadReqId === reqId && collectedMap.size > 0) {
+                        if (isFastDeltaRefresh) {
+                            minFreshWindowDateByAcc[pr.email] = pr.hadNext
+                                ? fetched.reduce((mn, th) => Math.min(mn, th.lastDate || Infinity), Infinity)
+                                : 0;
+                        }
+
+                        if (this.loadReqId === reqId && collectedMap.size > 0 && !isFastDeltaRefresh) {
                             const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
                             this.threads = mergedNow;
                             this.viewMap.set(viewKey, mergedNow);
@@ -8824,7 +9009,6 @@
                                 pagFooter.classList.remove('hidden');
                             }
 
-                            // Avoid full DOM rebuild during background pages if the currently visible top slice hasn't changed!
                             const visibleNow = this.getVisibleThreads();
                             const topSig = visibleNow.slice(0, this.renderLimit).map(x => `${x.compositeKey}:${x.unread ? 1 : 0}:${x.starred ? 1 : 0}`).join('|');
                             if (topSig !== lastRenderedTopSignature) {
@@ -8839,14 +9023,27 @@
 
                     const anyMore = targetAccs.some(a => pageTokens[a.email] !== null);
                     if (!anyMore) break;
-                    // Yield to browser event loop between background pages so clicks execute with 0ms delay!
-                    await sleep(0);
+                    if (pageNum < maxPagesToFetch) await sleep(0);
                 }
 
                 if (this.loadReqId !== reqId) return;
-                this.nextPageTokens[viewKey] = { ...pageTokens };
 
-                // Merge locally tagged Custom Folder threads if applicable (only when not searching)
+                // Preserve cached older threads below the refreshed top-60 window while automatically dropping any threads deleted/archived from the top window!
+                if (isFastDeltaRefresh && cachedSession?.length) {
+                    cachedSession.forEach(oldTh => {
+                        if (collectedMap.has(oldTh.compositeKey)) return;
+                        const cutoff = minFreshWindowDateByAcc[oldTh.accountEmail];
+                        if (cutoff && cutoff !== Infinity && oldTh.lastDate < cutoff) {
+                            collectedMap.set(oldTh.compositeKey, this.threadCache.get(oldTh.compositeKey) || oldTh);
+                        }
+                    });
+                    if (!this.nextPageTokens[viewKey]) {
+                        this.nextPageTokens[viewKey] = { ...pageTokens };
+                    }
+                } else {
+                    this.nextPageTokens[viewKey] = { ...pageTokens };
+                }
+
                 if (customF && !this.searchQuery) {
                     this.threadCache.forEach((th, ck) => {
                         if (!collectedMap.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
@@ -8855,7 +9052,6 @@
                     });
                 }
 
-                // Fallback local cache match when search keywords are present and API returned empty (e.g. offline/rate-limit)
                 if (this.searchQuery && collectedMap.size === 0 && this.advKeywords?.length) {
                     const kws = this.advKeywords.map(w => w.toLowerCase());
                     this.threadCache.forEach((th, ck) => {
@@ -8877,6 +9073,7 @@
                     const cachedAct = this.threadCache.get(this.activeKey);
                     const fIdx = finalSorted.findIndex(x => x.compositeKey === this.activeKey);
                     if (fIdx >= 0 && cachedAct?.fullLoaded && (cachedAct.messages?.length || 0) >= (finalSorted[fIdx].messages?.length || 0)) {
+                        cachedAct.unread = false;
                         finalSorted[fIdx] = cachedAct;
                         this.threadCache.set(this.activeKey, cachedAct);
                     }
@@ -8885,7 +9082,7 @@
                 this.viewMap.set(viewKey, finalSorted);
                 this.isPaginating = false;
 
-                if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery) {
+                if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery && !isFastDeltaRefresh) {
                     targetAccs.forEach(acc => {
                         const accInbox = finalSorted.filter(t => t.accountEmail === acc.email);
                         this.reconcileAccountUnreadFromLoadedInbox(acc.email, accInbox);
@@ -8901,6 +9098,7 @@
                 this.schedulePersistFastCache();
                 this.updateDocTitle();
                 this.renderAll();
+                this.schedulePrewarmTopThreads();
             },
 
             startSyncLoop() {
@@ -8965,57 +9163,85 @@
                 }
             },
 
-            async syncNow(manualToast = false) {
-                const icon = document.getElementById('syncSpinnerIcon');
-                icon.classList.add('animate-spin');
+            async verifyAndRefreshOpenThreadIfChanged(ck) {
+                const curT = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
+                if (!curT || this.currentFolder === 'snoozed') return;
                 try {
-                    await this.backgroundDeltaCheck(true);
-                    await this.loadCurrentMailbox(true);
-                    if (this.activeKey) {
-                        const curT = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
-                        if (curT && this.currentFolder !== 'snoozed') {
-                            const freshOpen = await this.fetchThreadSummary(curT.accountEmail, curT.id, 'full', true).catch(() => null);
-                            if (freshOpen) {
-                                freshOpen.unread = false;
-                                this.replaceThreadEverywhere(freshOpen);
-                                const rs = document.getElementById('readerScroll');
-                                const prevTop = rs ? rs.scrollTop : 0;
-                                this.renderReader();
-                                this.renderThreadList();
-                                if (rs) rs.scrollTop = prevTop;
-                            }
+                    const minRes = await this.gmailReq(curT.accountEmail, `/threads/${curT.id}?format=minimal`);
+                    const remoteMsgs = minRes?.messages || [];
+                    const remoteHist = String(minRes?.historyId || remoteMsgs[remoteMsgs.length - 1]?.historyId || '');
+                    const sameHist = Boolean(curT.fullLoaded && curT.schemaV === 2 && curT.historyId && remoteHist && String(curT.historyId) === remoteHist && (curT.messages?.length || 0) === remoteMsgs.length);
+                    if (sameHist) {
+                        curT._fullVerifiedAt = Date.now();
+                        return;
+                    }
+                    const freshOpen = await this.fetchThreadSummary(curT.accountEmail, curT.id, 'full', true, remoteHist).catch(() => null);
+                    if (freshOpen) {
+                        freshOpen.unread = false;
+                        this.replaceThreadEverywhere(freshOpen);
+                        if (this.activeKey === ck) {
+                            const rs = document.getElementById('readerScroll');
+                            const prevTop = rs ? rs.scrollTop : 0;
+                            this.renderReader();
+                            this.renderThreadList();
+                            if (rs) rs.scrollTop = prevTop;
+                            FastDB.set('activeThreadFull_v1', freshOpen);
                         }
                     }
-                    const otherAccs = this.accounts.filter(a => !this.getTargetAccounts().some(t => t.email === a.email));
-                    await Promise.all(otherAccs.map(a => this.refreshAccurateUnreadCount(a.email)));
-                    const lbl = document.getElementById('lastSyncLabel');
-                    if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-                    if (manualToast) this.toast('Mailbox refreshed');
-                } finally {
-                    icon.classList.remove('animate-spin');
-                }
+                } catch (_) {}
+            },
+
+            async syncNow(manualToast = false) {
+                if (this._syncNowInFlight) return this._syncNowInFlight;
+                const icon = document.getElementById('syncSpinnerIcon');
+                const bar = document.getElementById('listLoadingBar');
+                icon?.classList.add('animate-spin');
+                bar?.classList.remove('hidden');
+
+                this._syncNowInFlight = (async () => {
+                    try {
+                        // Run current mailbox delta refresh + active open thread historyId check in PARALLEL (no duplicate waterfalls!)
+                        await Promise.all([
+                            this.loadCurrentMailbox(true),
+                            this.activeKey ? this.verifyAndRefreshOpenThreadIfChanged(this.activeKey) : Promise.resolve()
+                        ]);
+
+                        const lbl = document.getElementById('lastSyncLabel');
+                        if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                        if (manualToast) this.toast('Mailbox refreshed');
+
+                        // Non-blocking background delta check for other folders/accounts so Refresh completes in ~150-250ms!
+                        this.backgroundDeltaCheck(false).catch(() => {});
+                    } finally {
+                        icon?.classList.remove('animate-spin');
+                        bar?.classList.add('hidden');
+                        this._syncNowInFlight = null;
+                    }
+                })();
+                return this._syncNowInFlight;
             },
 
             async backgroundDeltaCheck(force = false) {
                 const newArrivals = [];
                 let anyInboxChanged = false;
 
-                for (const acc of this.accounts) {
+                await Promise.all(this.accounts.map(async (acc) => {
                     try {
-                        const prof = await this.gmailReq(acc.email, '/profile');
-                        const historyChanged = !this.lastHistoryId[acc.email] || this.lastHistoryId[acc.email] !== prof.historyId;
-                        this.lastHistoryId[acc.email] = prof.historyId;
-
-                        // Always inspect top 20 inbox threads so new mail / replies are never missed even if profile historyId lags
-                        const listMax = (force || historyChanged) ? 30 : 15;
-                        const list = await this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${listMax}`);
-                        const items = list.threads || [];
+                        const [prof, list] = await Promise.all([
+                            this.gmailReq(acc.email, '/profile').catch(() => null),
+                            this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${force ? 30 : 20}`)
+                        ]);
+                        if (prof?.historyId) {
+                            this.lastHistoryId[acc.email] = prof.historyId;
+                        }
+                        const items = list?.threads || [];
                         const hadBaseline = Boolean(this.knownIds[acc.email]);
                         if (!this.knownIds[acc.email]) {
                             this.knownIds[acc.email] = new Set();
                         }
 
                         const idsToInspect = [];
+                        const stubHistoryMap = new Map();
                         const prevMap = new Map();
                         const newIdSet = new Set();
 
@@ -9024,15 +9250,19 @@
                             const prev = this.threadCache.get(ck);
                             const isBrandNewId = hadBaseline && !this.knownIds[acc.email].has(it.id);
                             this.knownIds[acc.email].add(it.id);
+                            stubHistoryMap.set(it.id, String(it.historyId || ''));
                             if (isBrandNewId) newIdSet.add(it.id);
                             if (prev) prevMap.set(it.id, prev);
 
-                            if (isBrandNewId || !prev || (it.historyId && prev.historyId && it.historyId !== prev.historyId) || force || historyChanged) {
+                            // Only download metadata for brand-new IDs or threads whose historyId actually changed!
+                            if (isBrandNewId || !prev || !prev.historyId || !it.historyId || String(it.historyId) !== String(prev.historyId)) {
                                 idsToInspect.push(it.id);
                             }
                         }
 
-                        const fetchedSummaries = await this.fetchThreadsBatchMetadata(acc.email, idsToInspect, true);
+                        const fetchedSummaries = idsToInspect.length
+                            ? await this.fetchThreadsBatchMetadata(acc.email, idsToInspect, true, stubHistoryMap)
+                            : [];
                         const updatedThreads = [];
 
                         for (const summary of fetchedSummaries) {
@@ -9109,9 +9339,11 @@
                             }
                         }
 
-                        await this.refreshAccurateUnreadCount(acc.email);
+                        if (updatedThreads.length > 0 || force) {
+                            await this.refreshAccurateUnreadCount(acc.email);
+                        }
                     } catch (_) {}
-                }
+                }));
 
                 const lbl = document.getElementById('lastSyncLabel');
                 if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -10058,10 +10290,17 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 if (archiveBtn) archiveBtn.classList.toggle('hidden', inTrashOrSpam);
 
-                if (this.selectedKeys.size > 0) {
+                const sa = document.getElementById('selectAllBox');
+                const selCount = this.selectedKeys.size;
+                if (selCount > 0) {
                     bulkBar.classList.remove('hidden');
                     bulkBar.classList.add('flex');
-                    document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
+                    document.getElementById('bulkCountLabel').textContent = `${selCount} selected`;
+                    if (sa) {
+                        const visLen = this.getVisibleThreads().length;
+                        sa.checked = visLen > 0 && selCount >= visLen;
+                        sa.indeterminate = selCount > 0 && selCount < visLen;
+                    }
                     const menu = document.getElementById('bulkMoveMenu');
                     if (menu && !menu.classList.contains('hidden')) {
                         menu.innerHTML = this.buildBulkMoveMenuHtml();
@@ -10070,8 +10309,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                     bulkBar.classList.add('hidden');
                     bulkBar.classList.remove('flex');
                     document.getElementById('bulkMoveMenu')?.classList.add('hidden');
-                    const sa = document.getElementById('selectAllBox');
-                    if (sa) sa.checked = false;
+                    if (sa) {
+                        sa.checked = false;
+                        sa.indeterminate = false;
+                    }
                 }
             },
 
@@ -10223,6 +10464,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (ed) ed.innerHTML = '';
                 delete this.savedRanges['inlineReplyEditor'];
                 this.activeInlineSigId = null;
+                this.updateInlineSigButtonLabel();
                 this.editorActiveFontSize.inlineReplyEditor = 14;
                 this.setRecipientFieldValue('inlineFwdTo', '');
                 this.setRecipientFieldValue('inlineFwdCc', '');
@@ -10384,14 +10626,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                     }
                 });
 
-                if (t.fullLoaded) {
-                    FastDB.set('activeThreadFull_v1', t);
-                }
-                this.saveViewState();
+                // Pause background pre-warmer briefly while user's selected conversation opens so it gets 100% network priority
+                if (this._prewarmTimer) clearTimeout(this._prewarmTimer);
+                this._prewarmGen = (this._prewarmGen || 0) + 1;
 
-                if ((!t.fullLoaded || t.schemaV !== 2 || opts.forceFreshCheck) && this.currentFolder !== 'snoozed') {
+                const rBar = document.getElementById('readerLoadingBar');
+                if (t.fullLoaded && t.schemaV === 2) {
+                    rBar?.classList.add('hidden');
+                    FastDB.set('activeThreadFull_v1', t);
+                    this.saveViewState();
+                    // Silent non-blocking accuracy revalidation if cached thread hasn't been checked in >15s
+                    if (this.currentFolder !== 'snoozed' && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 15000))) {
+                        this.verifyAndRefreshOpenThreadIfChanged(compositeKey).catch(() => {});
+                    }
+                    return;
+                }
+
+                this.saveViewState();
+                if (this.currentFolder !== 'snoozed') {
+                    rBar?.classList.remove('hidden');
                     try {
-                        const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(opts.forceFreshCheck));
+                        const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(opts.forceFreshCheck), t.historyId || '');
                         if (full) {
                             full.unread = false;
                             this.replaceThreadEverywhere(full);
@@ -10419,7 +10674,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 this.saveViewState();
                             }
                         }
-                    } catch (_) {}
+                    } catch (_) {} finally {
+                        if (this.activeKey === compositeKey) rBar?.classList.add('hidden');
+                    }
                 }
             },
 
@@ -10949,6 +11206,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 ['readerScroll', 'threadListEl', 'contactsDirectoryListEl'].forEach(id => {
                     document.getElementById(id)?.addEventListener('scroll', () => {
                         this.hideContactHoverCardNow();
+                        if (Date.now() - (this._floatingMenuOpenedAt || 0) < 280) return;
                         document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('bulkMoveMenu')?.classList.add('hidden');
@@ -11235,8 +11493,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </div>
                             ${(() => {
                                 const foldQuote = !isDraftMsg && visibleMsgs.length > 1 && this.messageHasCollapsibleGmailQuote(m.bodyHtml);
+                                const loadingSkeleton = (!t.fullLoaded && this.currentFolder !== 'snoozed' && mVisIdx === visibleMsgs.length - 1)
+                                    ? `<div class="mt-3 space-y-2 animate-pulse"><div class="h-2.5 w-3/4 rounded bg-slate-200/80 dark:bg-slate-800"></div><div class="h-2.5 w-1/2 rounded bg-slate-200/70 dark:bg-slate-800"></div></div>`
+                                    : '';
                                 return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
                                     ${m.bodyHtml}
+                                    ${loadingSkeleton}
                                     ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-xs leading-none tracking-widest inline-flex items-center transition-colors" title="Show / hide trimmed quoted history">&bull;&bull;&bull;</button>` : ''}
                                     ${imgPreviewsHtml}`;
                             })()}
@@ -11262,7 +11524,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         </article>
                     `;
                 }).join('');
-                document.getElementById('threadMsgsEl').innerHTML = msgsHtml;
+                this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
                 const convBar = document.getElementById('convActionButtonsBar');
@@ -11760,6 +12022,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ed.innerHTML = `<p><br></p>${this.getSignatureBlockHtml(t.accountEmail, 'reply')}`;
                     }
                 }
+                this.updateInlineSigButtonLabel();
             },
 
             attachInlineFiles(event) {
@@ -12964,6 +13227,18 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.syncBulkBarUI();
             },
 
+            clearSelection() {
+                if (!this.selectedKeys.size) return;
+                this.selectedKeys.clear();
+                document.querySelectorAll('#threadListEl [data-row-cb="1"]').forEach(cb => { cb.checked = false; });
+                const sa = document.getElementById('selectAllBox');
+                if (sa) {
+                    sa.checked = false;
+                    sa.indeterminate = false;
+                }
+                this.syncBulkBarUI();
+            },
+
             async bulkRead(markRead) {
                 const keys = [...this.selectedKeys];
                 if (!keys.length) return;
@@ -13629,6 +13904,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 lbl.textContent = sName ? sName.replace(/\s+Signature$/i, '') : 'Signature';
             },
 
+            updateInlineSigButtonLabel() {
+                const lbl = document.getElementById('inlineSigBtnLabel');
+                if (!lbl) return;
+                const ed = document.getElementById('inlineReplyEditor');
+                const sigEl = ed?.querySelector('[data-pm-sig]');
+                if (!sigEl) {
+                    lbl.textContent = 'Signature';
+                    return;
+                }
+                const sName = sigEl.getAttribute('data-sig-name') || '';
+                lbl.textContent = sName ? sName.replace(/\s+Signature$/i, '') : 'Signature';
+            },
+
             toggleSignaturePickerMenu(targetKind = 'compose', triggerBtn = null) {
                 const menuId = targetKind === 'compose' ? 'compSigPickerMenu' : 'inlineSigPickerMenu';
                 const btnId = targetKind === 'compose' ? 'compSigPickerBtn' : 'inlineSigPickerBtn';
@@ -13721,6 +14009,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.syncActiveComposeSessionFromDOM();
                     } else {
                         this.activeInlineSigId = 'NONE';
+                        this.updateInlineSigButtonLabel();
                     }
                     this.toast('Signature removed from message');
                     return;
@@ -13742,6 +14031,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.syncActiveComposeSessionFromDOM();
                 } else {
                     this.activeInlineSigId = slot.id;
+                    this.updateInlineSigButtonLabel();
                 }
                 this.toast(`Applied ${slot.name}`);
             },
@@ -15931,7 +16221,17 @@ ${(first.snippet || '').slice(0, 110)}`;
                             }
                         }
                         this.clearSelectedImage();
-                        ['contactsModal', 'filterModal', 'newFolderModal', 'folderAccountsModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal'].forEach(id => this.closeModal(id));
+                        let closedAnyModal = false;
+                        ['contactsModal', 'filterModal', 'newFolderModal', 'folderAccountsModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal'].forEach(id => {
+                            const mEl = document.getElementById(id);
+                            if (mEl && !mEl.classList.contains('hidden')) {
+                                this.closeModal(id);
+                                closedAnyModal = true;
+                            }
+                        });
+                        if (!closedAnyModal && this.selectedKeys.size > 0) {
+                            this.clearSelection();
+                        }
                         return;
                     }
                     if (editing || !this.accounts.length) return;
