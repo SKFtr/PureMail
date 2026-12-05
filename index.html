@@ -49,19 +49,19 @@
         .gmail-html-body table {
             border-collapse: collapse;
         }
-        .rich-editor table:not([border="0"]):not([role="presentation"]),
+        .rich-editor table[border]:not([border="0"]):not([role="presentation"]),
         .gmail-html-body table[border]:not([border="0"]) {
             border: 1px solid #94a3b8;
         }
-        .rich-editor table:not([border="0"]):not([role="presentation"]) th,
-        .rich-editor table:not([border="0"]):not([role="presentation"]) td,
+        .rich-editor table[border]:not([border="0"]):not([role="presentation"]) th,
+        .rich-editor table[border]:not([border="0"]):not([role="presentation"]) td,
         .gmail-html-body table[border]:not([border="0"]) th,
         .gmail-html-body table[border]:not([border="0"]) td {
             border: 1px solid #94a3b8;
         }
-        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]),
-        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) th,
-        html.dark .rich-editor table:not([border="0"]):not([role="presentation"]) td {
+        html.dark .rich-editor table[border]:not([border="0"]):not([role="presentation"]),
+        html.dark .rich-editor table[border]:not([border="0"]):not([role="presentation"]) th,
+        html.dark .rich-editor table[border]:not([border="0"]):not([role="presentation"]) td {
             border-color: #cbd5e1;
         }
         .rich-editor hr, .gmail-html-body hr {
@@ -170,7 +170,8 @@
             max-width: 100%; height: auto; border-radius: 0.5rem; cursor: pointer;
             transition: box-shadow 0.15s ease;
         }
-        #composeEditor a, #inlineReplyEditor a, #sigEditor a { color: #1a73e8 !important; text-decoration: underline; }
+        #composeEditor a:not([style*="color"]), #inlineReplyEditor a:not([style*="color"]), #sigEditor a:not([style*="color"]) { color: #1a73e8; text-decoration: underline; }
+        #composeEditor a, #inlineReplyEditor a, #sigEditor a { text-decoration: underline; }
         .gmail-html-body a { color: #1a73e8; text-decoration: underline; }
         .dark .gmail-html-body a { color: #34d399 !important; text-decoration: underline; }
         .pm-selected-img { outline: 2px solid #10b981 !important; outline-offset: 2px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); }
@@ -368,8 +369,8 @@
         html.dark .gmail-html-body *:not(a):not(img):not(svg):not(path) {
             color: #ededed !important;
         }
-        html.dark .gmail-html-body [style*="background"],
-        html.dark .gmail-html-body [bgcolor] {
+        html.dark .gmail-html-body [style*="background"]:not([data-pm-divider]),
+        html.dark .gmail-html-body [bgcolor]:not([data-pm-divider]) {
             background-color: transparent !important;
         }
         html.dark #composeEditor,
@@ -2231,6 +2232,7 @@
                     if (a.name.toLowerCase().startsWith('on')) el.removeAttribute(a.name);
                 });
                 if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+                if (isThinDividerElement(el)) el.setAttribute('data-pm-divider', '1');
                 // Rescue incoming emails that arrived with white/near-white text & no dark background (prevents invisible text in White Page Mode)
                 if (el.style?.color || el.hasAttribute('color')) {
                     const fgRgba = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
@@ -2606,13 +2608,124 @@
             return '';
         }
 
-        function resolveCleanEmailBackground(el, rawBgStr, allowHighlightAndCellFill = true) {
+        function isThinDividerElement(el) {
+            if (!el || !['TD', 'TH', 'DIV', 'HR', 'SPAN', 'P'].includes(el.tagName)) return false;
+            if (el.tagName === 'HR') return true;
+            const txt = (el.textContent || '').replace(/\u00a0/g, '').trim();
+            if (txt.length > 0 || el.querySelector?.('img')) return false;
+            const st = el.style || {};
+            const hVal = parseFloat(el.getAttribute?.('height') || st.height || st.minHeight || st.maxHeight || '');
+            const wVal = parseFloat(el.getAttribute?.('width') || st.width || st.minWidth || st.maxWidth || '');
+            const fsVal = parseFloat(st.fontSize || '');
+            const lhVal = parseFloat(st.lineHeight || '');
+            return (hVal > 0 && hVal <= 4) || (wVal > 0 && wVal <= 4) || (fsVal > 0 && fsVal <= 3) || (lhVal > 0 && lhVal <= 4);
+        }
+
+        function restoreDarkModeOriginalAttrs(el) {
+            // Restore original light-mode colors saved by Gmail / Outlook / Office dark-mode wrappers (data-ogsc, data-ogsb, etc.)
+            if (!el?.getAttribute) return;
+            const ogsc = el.getAttribute('data-ogsc');
+            const ogac = el.getAttribute('data-ogac');
+            const ogsb = el.getAttribute('data-ogsb');
+            const ogab = el.getAttribute('data-ogab');
+            if (ogsc && el.style) el.style.color = ogsc;
+            else if (ogac) el.setAttribute('color', ogac);
+            if (ogsb && el.style) el.style.backgroundColor = ogsb;
+            else if (ogab) el.setAttribute('bgcolor', ogab);
+        }
+
+        function recoverLightModeColorFromDarkCopy(rgba, isLink = false) {
+            // Reconstructs crisp light-mode brand/gray ink when clipboard HTML was copied from a Dark Mode surface
+            const hsl = rgbToHslObj(rgba.r, rgba.g, rgba.b);
+            const lum = relativeLuminanceRgb(rgba.r, rgba.g, rgba.b);
+            const spread = Math.max(rgba.r, rgba.g, rgba.b) - Math.min(rgba.r, rgba.g, rgba.b);
+
+            if (hsl.s < 0.14 && spread < 26) {
+                // Near-white dark-mode body text (#e8eaed / #ededed / #f5f5f5) -> clean dark ink
+                if (lum > 0.72) return isLink ? '#1155cc' : '#222222';
+                // Intentional medium-gray signature metadata (#939598 / #9aa0a6 / #7f7f7f) -> keep clean gray
+                if (lum >= 0.16 && lum <= 0.72) {
+                    const targetL = Math.min(0.58, Math.max(0.38, hsl.l));
+                    const gRgb = hslToRgbObj(hsl.h, hsl.s, targetL);
+                    return rgbToHexStr(gRgb.r, gRgb.g, gRgb.b);
+                }
+                return rgbToHexStr(rgba.r, rgba.g, rgba.b);
+            }
+
+            // Chromatic brand color lightened by Dark Mode (e.g. Gmail Dark Theme turning #154984 navy into #8ab4f8)
+            let targetL = hsl.l;
+            let targetS = hsl.s;
+            if (lum > 0.36) {
+                targetL = Math.max(0.24, Math.min(0.34, 1 - hsl.l * 0.68));
+                targetS = Math.min(0.85, Math.max(hsl.s, 0.62));
+            }
+            let adj = hslToRgbObj(hsl.h, targetS, targetL);
+            let cr = wcagContrastRatio(relativeLuminanceRgb(adj.r, adj.g, adj.b), 1.0);
+            while (cr < 4.5 && targetL > 0.12) {
+                targetL = Math.max(0.10, targetL - 0.03);
+                adj = hslToRgbObj(hsl.h, targetS, targetL);
+                cr = wcagContrastRatio(relativeLuminanceRgb(adj.r, adj.g, adj.b), 1.0);
+            }
+            return rgbToHexStr(adj.r, adj.g, adj.b);
+        }
+
+        function collectElementBorderDeclarations(el, hadDarkBg = false) {
+            const st = el.style || {};
+            const out = [];
+            const sides = [
+                { prop: 'border', css: 'border', w: 'borderWidth', s: 'borderStyle', c: 'borderColor' },
+                { prop: 'borderTop', css: 'border-top', w: 'borderTopWidth', s: 'borderTopStyle', c: 'borderTopColor' },
+                { prop: 'borderRight', css: 'border-right', w: 'borderRightWidth', s: 'borderRightStyle', c: 'borderRightColor' },
+                { prop: 'borderBottom', css: 'border-bottom', w: 'borderBottomWidth', s: 'borderBottomStyle', c: 'borderBottomColor' },
+                { prop: 'borderLeft', css: 'border-left', w: 'borderLeftWidth', s: 'borderLeftStyle', c: 'borderLeftColor' }
+            ];
+            const hasFullShorthand = Boolean(st.border && st.border !== 'none' && !/^0(px|pt|em|rem)?(\s|$)/i.test(st.border.trim()));
+            sides.forEach(({ prop, css, w, s, c }) => {
+                if (prop !== 'border' && hasFullShorthand) return;
+                let val = (st[prop] || '').trim();
+                if (!val && st[s] && st[s] !== 'none' && st[s] !== 'initial' && st[s] !== 'hidden') {
+                    const widthPart = (st[w] && !/^0(px|pt)?$/i.test(st[w].trim())) ? st[w].trim() : '1px';
+                    const colPart = (st[c] && st[c] !== 'initial') ? st[c].trim() : '#94a3b8';
+                    val = `${widthPart} ${st[s].trim()} ${colPart}`;
+                }
+                if (val && val !== 'none' && !/^0(px|pt|em|rem)?(\s|$)/i.test(val) && !/\bnone\b/i.test(val)) {
+                    if (hadDarkBg) {
+                        val = val.replace(/(#[0-9a-f]{3,8}|rgba?\([^)]+\))/gi, (m) => {
+                            const rgba = parseCssColorToRgba(m);
+                            return rgba ? recoverLightModeColorFromDarkCopy(rgba, false) : m;
+                        });
+                    }
+                    out.push(`${css}: ${val}`);
+                }
+            });
+            return out;
+        }
+
+        function detectDarkClipboardRoot(bodyEl) {
+            if (!bodyEl) return false;
+            const isDarkContainer = (el) => {
+                if (!el || isThinDividerElement(el)) return false;
+                const rgba = parseCssColorToRgba(extractBackgroundColorToken(el));
+                return Boolean(rgba && rgba.a >= 0.2 && relativeLuminanceRgb(rgba.r, rgba.g, rgba.b) < 0.40);
+            };
+            if (isDarkContainer(bodyEl)) return true;
+            return [...bodyEl.children].some(ch => isDarkContainer(ch) || [...(ch.children || [])].some(isDarkContainer));
+        }
+
+        function resolveCleanEmailBackground(el, rawBgStr, allowHighlightAndCellFill = true, hadDarkRoot = false) {
             const rgba = parseCssColorToRgba(rawBgStr);
             if (!rgba || rgba.a < 0.08) return { keepHex: null, hadDarkBg: false, effectiveBg: null };
 
-            const er = Math.round(rgba.r * rgba.a + 255 * (1 - rgba.a));
-            const eg = Math.round(rgba.g * rgba.a + 255 * (1 - rgba.a));
-            const eb = Math.round(rgba.b * rgba.a + 255 * (1 - rgba.a));
+            let er = Math.round(rgba.r * rgba.a + 255 * (1 - rgba.a));
+            let eg = Math.round(rgba.g * rgba.a + 255 * (1 - rgba.a));
+            let eb = Math.round(rgba.b * rgba.a + 255 * (1 - rgba.a));
+
+            // Always preserve 1px-4px horizontal/vertical signature divider bars (e.g. #154984 navy or #939598 gray spacer cells)
+            if (isThinDividerElement(el)) {
+                const hex = hadDarkRoot ? recoverLightModeColorFromDarkCopy({ r: er, g: eg, b: eb, a: 1 }, false) : rgbToHexStr(er, eg, eb);
+                return { keepHex: hex, hadDarkBg: false, effectiveBg: { r: er, g: eg, b: eb } };
+            }
+
             const lum = relativeLuminanceRgb(er, eg, eb);
             const { s } = rgbToHslObj(er, eg, eb);
 
@@ -2621,10 +2734,7 @@
                 return { keepHex: null, hadDarkBg: true, effectiveBg: null };
             }
             // 2. Redundant white / near-white page backgrounds -> strip to transparent so no white boxes appear
-            if (lum > 0.945) {
-                return { keepHex: null, hadDarkBg: false, effectiveBg: null };
-            }
-            if (!allowHighlightAndCellFill) {
+            if (lum > 0.945 || !allowHighlightAndCellFill) {
                 return { keepHex: null, hadDarkBg: false, effectiveBg: null };
             }
 
@@ -2647,6 +2757,11 @@
             const rgba = parseCssColorToRgba(rawFgStr);
             if (!rgba || rgba.a < 0.08) return null;
 
+            if (hadDarkBg) {
+                const recovered = recoverLightModeColorFromDarkCopy(rgba, tagName === 'A');
+                return recovered === '#222222' ? null : recovered;
+            }
+
             const bg = effectiveBgRgb || { r: 255, g: 255, b: 255 };
             let er = Math.round(rgba.r * rgba.a + bg.r * (1 - rgba.a));
             let eg = Math.round(rgba.g * rgba.a + bg.g * (1 - rgba.a));
@@ -2658,26 +2773,24 @@
             const hsl = rgbToHslObj(er, eg, eb);
             const rgbSpread = Math.max(er, eg, eb) - Math.min(er, eg, eb);
 
-            // Links: guarantee clear readable link blue (#1a73e8) or high-contrast chromatic link color
+            // Links: preserve custom brand link colors (like #154984 navy or #1155cc blue) and only rescue invisible white links
             if (tagName === 'A') {
-                if (hsl.s < 0.22 || rgbSpread < 38 || (hadDarkBg && fgLum > 0.38)) {
-                    return '#1a73e8';
-                }
+                if (fgLum > 0.72) return '#1155cc';
                 let l = hsl.l;
-                while (cr < 4.5 && l > 0.12) {
+                while (cr < 4.2 && l > 0.12) {
                     l = Math.max(0.10, l - 0.03);
-                    const adj = hslToRgbObj(hsl.h, hsl.s, l);
+                    const adj = hslToRgbObj(hsl.h, Math.max(hsl.s, 0.55), l);
                     er = adj.r; eg = adj.g; eb = adj.b;
                     cr = wcagContrastRatio(relativeLuminanceRgb(er, eg, eb), bgLum);
                 }
                 return rgbToHexStr(er, eg, eb);
             }
 
-            // Explicit color chosen by user inside PureMail's own color palette ([data-pm-color="1"])
+            // Explicit color chosen by user inside PureMail's own color palette ([data-pm-color="1"]) or inside [data-pm-sig]
             if (isExplicitUserColor) {
-                if (cr >= 3.2) return rgbToHexStr(er, eg, eb);
+                if (fgLum <= 0.65) return rgbToHexStr(er, eg, eb);
                 let l = hsl.l;
-                while (cr < 4.5 && l > 0.10) {
+                while (cr < 3.5 && l > 0.10) {
                     l = Math.max(0.08, l - 0.04);
                     const adj = hslToRgbObj(hsl.h, hsl.s, l);
                     er = adj.r; eg = adj.g; eb = adj.b;
@@ -2686,12 +2799,15 @@
                 return rgbToHexStr(er, eg, eb);
             }
 
-            // Neutral / Gray / Muted Slate / Dark-Mode Near-White / Black text -> strip inline color so it uses crisp #202124 email ink!
-            if (hsl.s < 0.24 || rgbSpread < 42) {
+            // Neutral colors: preserve intentional medium-gray signature metadata (e.g. #939598 / #7f7f7f) while stripping near-black & near-white
+            if (hsl.s < 0.18 && rgbSpread < 30) {
+                if (fgLum >= 0.14 && fgLum <= 0.46) {
+                    return rgbToHexStr(er, eg, eb);
+                }
                 return null;
             }
 
-            // Intentional chromatic color (Red, Blue, Green, Orange, Purple, etc.): preserve hue & saturation, guarantee >= 4.5:1 contrast on white!
+            // Intentional chromatic color (Navy #154984, Blue, Red, Green, Orange, Purple): preserve hue & guarantee >= 4.5:1 contrast on white
             let l = hsl.l;
             while (cr < 4.5 && l > 0.12) {
                 l = Math.max(0.10, l - 0.03);
@@ -2733,27 +2849,43 @@
             return null;
         }
 
-        function cleanPastedInlineStyle(el, { keepBgHex = null, keepFgHex = null } = {}) {
+        function cleanPastedInlineStyle(el, { keepBgHex = null, keepFgHex = null, hadDarkBg = false } = {}) {
             const tag = el.tagName;
             const isTablePart = ['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'COL', 'COLGROUP'].includes(tag);
             const isImg = tag === 'IMG';
             const isPreOrCode = tag === 'PRE' || tag === 'CODE';
+            const thinDivider = isThinDividerElement(el);
             const st = el.style;
             const kept = [];
 
             if (keepFgHex) kept.push(`color: ${keepFgHex}`);
             if (keepBgHex) {
                 kept.push(`background-color: ${keepBgHex}`);
-                if (tag === 'SPAN' || tag === 'MARK') {
+                if ((tag === 'SPAN' || tag === 'MARK') && !thinDivider) {
                     kept.push('padding: 0 2px', 'border-radius: 2px');
                 }
+            }
+
+            if (thinDivider) {
+                if (st.height) kept.push(`height: ${st.height}`);
+                if (st.width) kept.push(`width: ${st.width}`);
+                if (st.lineHeight) kept.push(`line-height: ${st.lineHeight}`);
+                if (st.fontSize) kept.push(`font-size: ${st.fontSize}`);
+            }
+
+            // Preserve explicit clean font-family (e.g. Verdana, Tahoma, Georgia, Trebuchet MS, Calibri)
+            const ff = (st.fontFamily || '').replace(/"/g, "'").trim();
+            if (isPreOrCode) {
+                kept.push('font-family: Consolas, Menlo, Monaco, monospace');
+            } else if (ff && !/^(inherit|initial|unset|-apple-system|BlinkMacSystemFont)/i.test(ff)) {
+                kept.push(`font-family: ${ff}`);
             }
 
             // Font weight / style / decoration
             const fw = (st.fontWeight || '').trim().toLowerCase();
             if (fw && fw !== 'normal' && fw !== '400' && tag !== 'STRONG' && tag !== 'B' && !/^H[1-6]$/.test(tag)) {
                 const fwNum = parseInt(fw, 10);
-                if (fw === 'bold' || fw === 'bolder' || (!isNaN(fwNum) && fwNum >= 600)) {
+                if (fw === 'bold' || fw === 'bolder' || (!isNaN(fwNum) && fwNum >= 500)) {
                     kept.push('font-weight: 700');
                 }
             }
@@ -2763,51 +2895,86 @@
             const td = (st.textDecoration || st.textDecorationLine || '').trim().toLowerCase();
             if (td.includes('underline') && tag !== 'U' && tag !== 'A') kept.push('text-decoration: underline');
             else if (td.includes('line-through') && tag !== 'S' && tag !== 'STRIKE' && tag !== 'DEL') kept.push('text-decoration: line-through');
+            else if (td === 'none' && tag === 'A') kept.push('text-decoration: none');
 
-            // Font size: preserve intentional headings/captions, omit standard 13-16px body sizes so text matches email defaults cleanly
+            // Preserve font-size accurately across signature captions and headings (9px - 36px)
             const pxSize = parseCssFontSizeToPx(st.fontSize);
-            if (pxSize && !/^H[1-6]$/.test(tag)) {
-                if (pxSize >= 17) kept.push(`font-size: ${Math.min(32, pxSize)}px`, 'line-height: 1.35');
-                else if (pxSize <= 12) kept.push(`font-size: ${Math.max(11, pxSize)}px`);
+            if (pxSize && !/^H[1-6]$/.test(tag) && !thinDivider) {
+                kept.push(`font-size: ${Math.max(9, Math.min(36, pxSize))}px`);
             }
-
-            if (isPreOrCode) {
-                kept.push("font-family: Consolas, Menlo, Monaco, monospace");
+            if (st.lineHeight && !thinDivider && st.lineHeight !== 'normal') {
+                kept.push(`line-height: ${st.lineHeight}`);
             }
 
             const ta = (st.textAlign || '').trim().toLowerCase();
-            if (['center', 'right', 'justify'].includes(ta)) kept.push(`text-align: ${ta}`);
+            if (['left', 'center', 'right', 'justify'].includes(ta)) kept.push(`text-align: ${ta}`);
+
+            // Reconstruct shorthand & longhand borders (preserves horizontal #154984 rules & vertical #939598 dividers)
+            const borderDecls = collectElementBorderDeclarations(el, hadDarkBg);
 
             if (isTablePart) {
                 if (tag === 'TABLE') {
                     kept.push('border-collapse: collapse', 'max-width: 100%');
-                    if (st.border && st.border !== 'none' && !st.border.startsWith('0px')) kept.push(`border: ${st.border}`);
+                    kept.push(...borderDecls);
+                    if (st.width && !st.width.endsWith('px')) kept.push(`width: ${st.width}`);
+                } else if (tag === 'TR') {
+                    kept.push(...borderDecls);
                 } else if (tag === 'TH' || tag === 'TD') {
-                    ['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'].forEach(bp => {
-                        if (st[bp] && st[bp] !== 'none' && !st[bp].startsWith('0px')) {
-                            const cssProp = bp.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-                            kept.push(`${cssProp}: ${st[bp]}`);
-                        }
-                    });
+                    kept.push(...borderDecls);
                     const va = (st.verticalAlign || '').trim().toLowerCase();
-                    if (['top', 'middle', 'bottom'].includes(va)) kept.push(`vertical-align: ${va}`);
-                    kept.push(`padding: ${st.padding || '6px 10px'}`);
+                    if (['top', 'middle', 'bottom', 'baseline'].includes(va)) kept.push(`vertical-align: ${va}`);
+                    if (st.padding || st.paddingLeft || st.paddingRight || st.paddingTop || st.paddingBottom) {
+                        if (st.padding) kept.push(`padding: ${st.padding}`);
+                        else {
+                            ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(pp => {
+                                if (st[pp]) kept.push(`${pp.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}: ${st[pp]}`);
+                            });
+                        }
+                    } else if (!thinDivider) {
+                        const parentTbl = el.closest('table');
+                        const hasGridBorder = Boolean(parentTbl && parentTbl.getAttribute('border') && parentTbl.getAttribute('border') !== '0');
+                        if (hasGridBorder) kept.push('padding: 6px 10px');
+                    }
                 }
             } else if (isImg) {
                 kept.push('max-width: 100%', 'height: auto');
-                const wPx = parseFloat(st.width || '');
+                const wPx = parseFloat(st.width || el.getAttribute('width') || '');
                 if (!isNaN(wPx) && wPx > 0 && wPx <= 640) kept.push(`width: ${Math.round(wPx)}px`);
+                if (st.verticalAlign) kept.push(`vertical-align: ${st.verticalAlign}`);
+                if (el.closest('a')) kept.push('border: 0');
             } else if (tag === 'BLOCKQUOTE') {
                 kept.push('border-left: 3px solid #cbd5e1', 'padding-left: 12px', 'margin: 8px 0', 'color: #334155');
             } else if (tag === 'PRE') {
                 kept.push('background-color: #f8fafc', 'border: 1px solid #e2e8f0', 'border-radius: 6px', 'padding: 10px 12px', 'white-space: pre-wrap', 'word-break: break-word', 'color: #0f172a', 'margin: 8px 0');
             } else if (tag === 'HR') {
-                kept.push('border: none', 'border-top: 1px solid #cbd5e1', 'margin: 10px 0');
+                if (borderDecls.length) kept.push(...borderDecls);
+                else if (keepBgHex) kept.push('border: none', `border-top: 1px solid ${keepBgHex}`);
+                else kept.push('border: none', 'border-top: 1px solid #94a3b8');
+                kept.push(`margin: ${st.margin || '8px 0'}`);
             } else if (/^H[1-6]$/.test(tag)) {
                 const hSizes = { H1: 22, H2: 19, H3: 17, H4: 15, H5: 14, H6: 13 };
                 kept.push(`font-size: ${hSizes[tag]}px`, 'font-weight: 700', 'line-height: 1.35', 'margin: 10px 0 6px 0');
-            } else if (tag === 'P') {
-                kept.push('margin: 0 0 8px 0');
+            } else if (tag === 'P' || tag === 'DIV' || tag === 'SPAN') {
+                kept.push(...borderDecls);
+                ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].forEach(pp => {
+                    if (st[pp]) kept.push(`${pp.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}: ${st[pp]}`);
+                });
+                if (tag === 'P') {
+                    const mRaw = (st.margin || '').trim();
+                    const mbRaw = (st.marginBottom || '').trim();
+                    const isTight = /^0(px|pt|in|cm|em|rem)?(\s+0(px|pt|in|cm|em|rem)?)*$/i.test(mRaw) ||
+                                    /^0(px|pt|in|cm|em|rem)?$/i.test(mbRaw) ||
+                                    Boolean(el.closest('td, th'));
+                    if (isTight) {
+                        kept.push(`margin: ${mRaw || '0'}`);
+                    } else if (mRaw) {
+                        kept.push(`margin: ${mRaw}`);
+                    } else {
+                        kept.push('margin: 0 0 8px 0');
+                    }
+                } else if (tag === 'DIV' && st.margin) {
+                    kept.push(`margin: ${st.margin}`);
+                }
             }
 
             if (kept.length) el.setAttribute('style', kept.join('; '));
@@ -2838,12 +3005,13 @@
                 const cleanedRaw = String(rawClipboardHtml || '')
                     .replace(/<!--(?:StartFragment|EndFragment)-->/gi, '')
                     .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
-                    .replace(/<![if[\s\S]*?<![endif]>/gi, '');
+                    .replace(/<!\[if[\s\S]*?<!\[endif\]>/gi, '');
 
                 const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
                 parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml,noscript,button,input,select,textarea').forEach(el => el.remove());
 
                 [...parsed.getElementsByTagName('*')].forEach(el => {
+                    restoreDarkModeOriginalAttrs(el);
                     const tn = el.tagName.toLowerCase();
                     if (tn === 'o:p' || tn.startsWith('w:') || tn.startsWith('m:') || tn.startsWith('v:')) {
                         const parent = el.parentElement;
@@ -2855,11 +3023,10 @@
                     }
                 });
 
-                // Inline <style> rules so copied HTML signatures, badges, fonts, colors, and table layouts match the source faithfully
+                // Safely inline <style> rules without greedy HTML-comment stripping
                 const styleRules = [];
                 parsed.querySelectorAll('style').forEach(st => {
                     const cssText = (st.textContent || '')
-                        .replace(/<!--[\s\S]*?(@font-face|@page)/gi, '$1')
                         .replace(/<!--/g, '')
                         .replace(/-->/g, '')
                         .replace(/\/[*][\s\S]*?[*]\//g, '');
@@ -2888,7 +3055,21 @@
                     } catch (_) {}
                 });
 
-                // Remove hidden screen-reader/UI nodes before cleaning attributes
+                const rootWasDark = detectDarkClipboardRoot(parsed.body);
+
+                // Convert legacy <font> tags while preserving exact color, face (e.g. Verdana), and size
+                const legacySizePx = { '1': '11px', '2': '12px', '3': '14px', '4': '16px', '5': '20px', '6': '24px', '7': '30px' };
+                [...parsed.querySelectorAll('font')].forEach(fn => {
+                    const sp = parsed.createElement('span');
+                    if (fn.getAttribute('style')) sp.setAttribute('style', fn.getAttribute('style'));
+                    if (fn.getAttribute('color') && !sp.style.color) sp.style.color = fn.getAttribute('color');
+                    if (fn.getAttribute('face') && !sp.style.fontFamily) sp.style.fontFamily = fn.getAttribute('face');
+                    const sz = fn.getAttribute('size');
+                    if (sz && legacySizePx[sz] && !sp.style.fontSize) sp.style.fontSize = legacySizePx[sz];
+                    while (fn.firstChild) sp.appendChild(fn.firstChild);
+                    fn.replaceWith(sp);
+                });
+
                 parsed.querySelectorAll('[hidden], .sr-only, .visually-hidden').forEach(el => el.remove());
                 [...parsed.querySelectorAll('*')].forEach(el => {
                     if (!el.isConnected) return;
@@ -2898,21 +3079,17 @@
                         el.remove();
                         return;
                     }
-                    // Unwrap Google Docs fake bold wrapper while keeping all inner spans & exact styles intact
                     if ((el.tagName === 'B' || el.tagName === 'STRONG') &&
                         ((el.getAttribute('id') || '').startsWith('docs-internal-guid') || ['normal', '400'].includes((el.style?.fontWeight || '').trim().toLowerCase()))) {
                         const frag = parsed.createDocumentFragment();
                         while (el.firstChild) frag.appendChild(el.firstChild);
                         el.replaceWith(frag);
-                        return;
                     }
                 });
 
-                // Preserve source fonts, sizes, colors, backgrounds, borders, cellpaddings, alignments, and image links
-                const bodyBgRgba = parseCssColorToRgba(extractBackgroundColorToken(parsed.body));
-                const rootWasDark = Boolean(bodyBgRgba && bodyBgRgba.a >= 0.2 && relativeLuminanceRgb(bodyBgRgba.r, bodyBgRgba.g, bodyBgRgba.b) < 0.40);
-
                 parsed.querySelectorAll('*').forEach(el => {
+                    const hadOgColor = el.hasAttribute('data-ogsc') || el.hasAttribute('data-ogac');
+                    const hadOgBg = el.hasAttribute('data-ogsb') || el.hasAttribute('data-ogab');
                     [...el.attributes].forEach(attr => {
                         const an = attr.name.toLowerCase();
                         if (an.startsWith('on') || an === 'class' || an === 'id' || an.startsWith('data-')) {
@@ -2936,23 +3113,50 @@
                         el.setAttribute('src', src);
                         el.setAttribute('referrerpolicy', 'no-referrer');
                         if (!el.style.maxWidth) el.style.maxWidth = '100%';
+                        if (el.closest('a') && !el.style.border) el.style.border = '0';
                     }
-                    // Only rescue white-on-transparent text if copied from a dark-mode page
-                    if (rootWasDark && (el.style?.color || el.hasAttribute('color'))) {
-                        const fg = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
-                        const bg = parseCssColorToRgba(extractBackgroundColorToken(el));
-                        const hasOwnDarkBg = Boolean(bg && bg.a >= 0.25 && relativeLuminanceRgb(bg.r, bg.g, bg.b) < 0.45);
-                        if (fg && !hasOwnDarkBg && relativeLuminanceRgb(fg.r, fg.g, fg.b) > 0.78) {
-                            el.style.color = '#202124';
-                            el.removeAttribute('color');
+
+                    const thinDiv = isThinDividerElement(el);
+
+                    if (rootWasDark) {
+                        // Strip dark-mode container fills across div/table/tr/td while keeping thin 1px-4px divider bars
+                        if (!thinDiv && !hadOgBg) {
+                            const bgRgba = parseCssColorToRgba(extractBackgroundColorToken(el));
+                            if (bgRgba && bgRgba.a >= 0.15 && relativeLuminanceRgb(bgRgba.r, bgRgba.g, bgRgba.b) < 0.42) {
+                                if (el.style) { el.style.backgroundColor = ''; el.style.background = ''; }
+                                el.removeAttribute('bgcolor');
+                            }
+                        } else if (thinDiv && !hadOgBg) {
+                            const bgRgba = parseCssColorToRgba(extractBackgroundColorToken(el));
+                            if (bgRgba && bgRgba.a >= 0.15) {
+                                el.style.backgroundColor = recoverLightModeColorFromDarkCopy(bgRgba, false);
+                                el.removeAttribute('bgcolor');
+                            }
+                        }
+                        // Recover exact light-mode navy/brand/gray colors when copied from Dark Mode
+                        if (!hadOgColor && (el.style?.color || el.hasAttribute('color'))) {
+                            const fg = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
+                            if (fg) {
+                                el.style.color = recoverLightModeColorFromDarkCopy(fg, el.tagName === 'A');
+                                el.removeAttribute('color');
+                            }
                         }
                     }
+
+                    // Ensure longhand borders serialized by Chrome (e.g. border-left-width/style/color without border-image) remain valid shorthand inline CSS
                     if (el.style) {
-                        const rawBg = extractBackgroundColorToken(el);
-                        const bgRgba = parseCssColorToRgba(rawBg);
-                        if (rootWasDark && bgRgba && bgRgba.a >= 0.2 && relativeLuminanceRgb(bgRgba.r, bgRgba.g, bgRgba.b) < 0.22 && ['DIV', 'P', 'SPAN'].includes(el.tagName)) {
-                            el.style.backgroundColor = '';
-                            el.removeAttribute('bgcolor');
+                        const bDecls = collectElementBorderDeclarations(el, rootWasDark && !hadOgColor);
+                        if (bDecls.length) {
+                            ['borderImage', 'borderImageSource', 'borderImageSlice', 'borderImageWidth', 'borderImageOutset', 'borderImageRepeat'].forEach(p => {
+                                el.style[p] = '';
+                            });
+                            bDecls.forEach(d => {
+                                const idx = d.indexOf(':');
+                                if (idx > 0) el.style.setProperty(d.slice(0, idx).trim(), d.slice(idx + 1).trim());
+                            });
+                        }
+                        if (el.tagName === 'P' && el.closest('td, th') && !el.style.margin && !el.style.marginBottom) {
+                            el.style.margin = '0';
                         }
                     }
                     if (el.getAttribute('style') === '') el.removeAttribute('style');
@@ -2975,15 +3179,16 @@
                 const cleanedRaw = String(rawClipboardHtml || '')
                     .replace(/<!--(?:StartFragment|EndFragment)-->/gi, '')
                     .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
-                    .replace(/<![if[\s\S]*?<![endif]>/gi, '');
+                    .replace(/<!\[if[\s\S]*?<!\[endif\]>/gi, '');
 
                 const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
 
                 // Remove non-content, form-control, and script/embed junk
                 parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml,svg,canvas,noscript,button,input,select,textarea').forEach(el => el.remove());
 
-                // Handle Word <o:p> tags (keep blank line if sole child of empty <p>, otherwise remove)
+                // Restore Dark Mode original light-mode attributes (data-ogsc/data-ogsb) & handle Word <o:p> tags
                 [...parsed.getElementsByTagName('*')].forEach(el => {
+                    restoreDarkModeOriginalAttrs(el);
                     const tn = el.tagName.toLowerCase();
                     if (tn === 'o:p' || tn.startsWith('w:') || tn.startsWith('m:') || tn.startsWith('v:')) {
                         const parent = el.parentElement;
@@ -2995,11 +3200,10 @@
                     }
                 });
 
-                // 2. Inline <style> rules (for Excel/Word/Google Sheets borders, alignment, bolding)
+                // 2. Inline <style> rules (without greedy comment regex that could eat CSS rules before @page)
                 const styleRules = [];
                 parsed.querySelectorAll('style').forEach(st => {
                     const cssText = (st.textContent || '')
-                        .replace(/<!--[\s\S]*?(@font-face|@page)/gi, '$1')
                         .replace(/<!--/g, '')
                         .replace(/-->/g, '')
                         .replace(/\/[*][\s\S]*?[*]\//g, '');
@@ -3033,7 +3237,9 @@
                     el.setAttribute('style', normalizeMsoAndColorTokens(el.getAttribute('style') || ''));
                 });
 
-                // 3. Remove hidden web UI elements BEFORE scrubbing styles (so .sr-only, display:none, copy-code tooltips never unhide!)
+                const rootIsDark = detectDarkClipboardRoot(parsed.body);
+
+                // 3. Remove hidden web UI elements BEFORE scrubbing styles
                 parsed.querySelectorAll('[hidden], .sr-only, .visually-hidden, mjx-assistive-mml, .katex-mathml, .copy-code-button, [data-testid*="copy"]').forEach(el => el.remove());
                 [...parsed.querySelectorAll('*')].forEach(el => {
                     if (!el.isConnected) return;
@@ -3089,14 +3295,16 @@
                     }
                 });
 
-                // 6. Convert legacy <font> tags and semantic layout wrappers
-                const legacySizePx = { '1': '11px', '2': '13px', '3': '14px', '4': '16px', '5': '20px', '6': '24px', '7': '30px' };
+                // 6. Convert legacy <font> tags (preserving color, face, and size) and semantic layout wrappers
+                const legacySizePx = { '1': '11px', '2': '12px', '3': '14px', '4': '16px', '5': '20px', '6': '24px', '7': '30px' };
                 [...parsed.querySelectorAll('font')].forEach(fn => {
                     const sp = parsed.createElement('span');
                     const col = fn.getAttribute('color');
+                    const face = fn.getAttribute('face');
                     const sz = fn.getAttribute('size');
                     if (fn.getAttribute('style')) sp.setAttribute('style', fn.getAttribute('style'));
                     if (col && !sp.style.color) sp.style.color = col;
+                    if (face && !sp.style.fontFamily) sp.style.fontFamily = face;
                     if (sz && legacySizePx[sz] && !sp.style.fontSize) sp.style.fontSize = legacySizePx[sz];
                     while (fn.firstChild) sp.appendChild(fn.firstChild);
                     fn.replaceWith(sp);
@@ -3114,22 +3322,22 @@
                     if (al && el.tagName !== 'TABLE' && !el.style.textAlign) el.style.textAlign = al;
                 });
 
-                // 7. Normalize Tables (preserve borders, alignment, and colspan/rowspan)
+                // 7. Normalize Tables (only add grid borders to actual data tables; keep borderless signature layout tables clean!)
                 parsed.querySelectorAll('table').forEach(tbl => {
                     const st = tbl.style;
                     if (!st.borderCollapse) st.borderCollapse = 'collapse';
                     const bAttr = tbl.getAttribute('border');
-                    const isExplicitBorderless = bAttr === '0' || (tbl.getAttribute('role') || '').toLowerCase() === 'presentation' || st.border === 'none' || st.border === '0px';
                     const cls = tbl.className || '';
-                    const isMsoGrid = /MsoTableGrid|MsoNormalTable/i.test(cls);
+                    const isMsoGrid = /MsoTableGrid/i.test(cls);
+                    const hasExplicitTableBorder = Boolean((bAttr && bAttr !== '0') || (st.border && st.border !== 'none' && !st.border.startsWith('0px')) || isMsoGrid);
 
                     const anyCellHasInlineBorder = [...tbl.querySelectorAll('th, td')].some(c =>
-                        Boolean(c.style.border || c.style.borderTop || c.style.borderBottom || c.style.borderLeft || c.style.borderRight)
+                        collectElementBorderDeclarations(c, false).length > 0
                     );
 
                     const borderCss = (st.border && st.border !== 'none' && !st.border.startsWith('0px'))
                         ? st.border
-                        : (!isExplicitBorderless && (!anyCellHasInlineBorder || isMsoGrid || (bAttr && bAttr !== '0'))
+                        : (hasExplicitTableBorder && !anyCellHasInlineBorder
                             ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1`
                             : '');
 
@@ -3140,33 +3348,31 @@
 
                     const cellPad = tbl.getAttribute('cellpadding');
                     tbl.querySelectorAll('th, td').forEach(cell => {
-                        if (cellPad && !cell.style.padding) {
-                            cell.style.padding = `${parseInt(cellPad, 10) || 4}px`;
-                        } else if (!cell.style.padding) {
+                        if (isThinDividerElement(cell)) return;
+                        if (cellPad !== null && !cell.style.padding && !cell.style.paddingLeft && !cell.style.paddingRight) {
+                            const padPx = parseInt(cellPad, 10);
+                            if (!isNaN(padPx) && padPx >= 0) cell.style.padding = `${padPx}px`;
+                        } else if (hasExplicitTableBorder && !cell.style.padding) {
                             cell.style.padding = '6px 10px';
                         }
-                        const cellHasAnyBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
-                        if (!cellHasAnyBorder && borderCss) {
+                        if (borderCss && collectElementBorderDeclarations(cell, false).length === 0) {
                             cell.style.border = borderCss;
                         }
                     });
                 });
 
-                // 8. Top-Down Contrast-Aware Color & Background Walk (Guarantees 100% crisp readability on White Page Mode)
+                // 8. Top-Down Contrast & Dark-Mode-Aware Walk
                 function walkCleanNode(node, inheritedDarkBg, inheritedEffBg) {
-                    const bodyRootBg = parseCssColorToRgba(extractBackgroundColorToken(parsed.body));
-                    const rootIsDark = Boolean(bodyRootBg && bodyRootBg.a >= 0.2 && relativeLuminanceRgb(bodyRootBg.r, bodyRootBg.g, bodyRootBg.b) < 0.42);
-
                     [...node.children].forEach(el => {
+                        const hadOgColor = el.hasAttribute('data-ogsc') || el.hasAttribute('data-ogac');
                         const rawBg = extractBackgroundColorToken(el);
-                        const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                        const bgRes = resolveCleanEmailBackground(el, rawBg, true, rootIsDark);
                         const hadDarkBg = Boolean(inheritedDarkBg || rootIsDark || bgRes.hadDarkBg);
                         const effBg = bgRes.effectiveBg || inheritedEffBg || { r: 255, g: 255, b: 255 };
 
                         const rawFg = el.style?.color || el.getAttribute('color') || '';
-                        const cleanFgHex = resolveCleanEmailTextColor(el.tagName, rawFg, effBg, hadDarkBg, false);
+                        const cleanFgHex = resolveCleanEmailTextColor(el.tagName, rawFg, effBg, hadDarkBg && !hadOgColor, hadOgColor);
 
-                        // Clean attributes: keep only safe semantic attributes (href, src, alt, width, colspan, rowspan, border)
                         const allowedAttrs = new Set(['style']);
                         if (el.tagName === 'A') {
                             const href = el.getAttribute('href') || '';
@@ -3186,6 +3392,7 @@
                                 allowedAttrs.add('src');
                                 if (el.hasAttribute('alt')) allowedAttrs.add('alt');
                                 if (el.hasAttribute('width')) allowedAttrs.add('width');
+                                if (el.hasAttribute('height')) allowedAttrs.add('height');
                             } else {
                                 el.remove();
                                 return;
@@ -3193,8 +3400,13 @@
                         } else if (el.tagName === 'TD' || el.tagName === 'TH') {
                             if (el.hasAttribute('colspan')) allowedAttrs.add('colspan');
                             if (el.hasAttribute('rowspan')) allowedAttrs.add('rowspan');
+                            if (el.hasAttribute('width')) allowedAttrs.add('width');
+                            if (el.hasAttribute('height')) allowedAttrs.add('height');
+                            if (el.hasAttribute('valign')) allowedAttrs.add('valign');
                         } else if (el.tagName === 'TABLE') {
                             if (el.hasAttribute('border')) allowedAttrs.add('border');
+                            if (el.hasAttribute('cellpadding')) allowedAttrs.add('cellpadding');
+                            if (el.hasAttribute('cellspacing')) allowedAttrs.add('cellspacing');
                             if ((el.getAttribute('role') || '').toLowerCase() === 'presentation') allowedAttrs.add('role');
                         }
 
@@ -3206,12 +3418,12 @@
 
                         cleanPastedInlineStyle(el, {
                             keepBgHex: bgRes.keepHex,
-                            keepFgHex: cleanFgHex
+                            keepFgHex: cleanFgHex,
+                            hadDarkBg: hadDarkBg && !hadOgColor
                         });
 
                         walkCleanNode(el, hadDarkBg, effBg);
 
-                        // Unwrap empty redundant neutral <span> wrappers to keep DOM lightweight
                         if (el.tagName === 'SPAN' && el.attributes.length === 0) {
                             const frag = parsed.createDocumentFragment();
                             while (el.firstChild) frag.appendChild(el.firstChild);
@@ -3220,7 +3432,7 @@
                     });
                 }
 
-                walkCleanNode(parsed.body, false, { r: 255, g: 255, b: 255 });
+                walkCleanNode(parsed.body, rootIsDark, { r: 255, g: 255, b: 255 });
 
                 const outHtml = parsed.body.innerHTML.trim();
                 const hasVisualContent = Boolean(parsed.body.querySelector('img, table, hr') || (parsed.body.textContent || '').trim());
@@ -3235,7 +3447,6 @@
 
         function sanitizeLiveEditorDom(editorEl) {
             if (!editorEl) return;
-            // Remove any accidental browser-injected dark-mode computed white/faded text colors on unflagged spans
             editorEl.querySelectorAll('*').forEach(el => {
                 if (el.closest('[data-pm-sig], .pm-fwd-ctrl')) return;
                 const st = el.style;
@@ -3244,8 +3455,8 @@
                 if (st.webkitTextFillColor === 'transparent') st.webkitTextFillColor = '';
 
                 const rawBg = st.backgroundColor || '';
-                if (rawBg) {
-                    const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                if (rawBg && !isThinDividerElement(el)) {
+                    const bgRes = resolveCleanEmailBackground(el, rawBg, true, false);
                     if (!bgRes.keepHex) st.backgroundColor = '';
                 }
                 const rawFg = st.color || '';
@@ -3276,12 +3487,10 @@
                     el.classList.remove('pm-fwd-item', 'pm-fwd-nested-quote');
                 });
 
-                // Guarantee every outgoing element has clean background & WCAG-safe readable ink on White Page Mode
                 function walkOutgoing(node, inheritedEffBg) {
                     [...node.children].forEach(el => {
                         const inSig = Boolean(el.closest('[data-pm-sig]'));
                         if (inSig) {
-                            // Preserve exact signature styling, backgrounds, fonts, colors, and linked pictures
                             if (el.style) el.style.removeProperty('--pm-fg');
                             if (el.tagName === 'A' && el.getAttribute('href')) {
                                 el.setAttribute('target', '_blank');
@@ -3309,9 +3518,9 @@
                             st.textShadow = '';
 
                             const rawBg = extractBackgroundColorToken(el);
-                            el.removeAttribute('bgcolor');
+                            if (!isThinDividerElement(el)) el.removeAttribute('bgcolor');
                             if (rawBg) {
-                                const bgRes = resolveCleanEmailBackground(el, rawBg, true);
+                                const bgRes = resolveCleanEmailBackground(el, rawBg, true, false);
                                 if (bgRes.keepHex) {
                                     st.backgroundColor = bgRes.keepHex;
                                     nextEffBg = bgRes.effectiveBg || nextEffBg;
@@ -3345,19 +3554,20 @@
                 }
                 walkOutgoing(doc.body, { r: 255, g: 255, b: 255 });
 
-                // Guarantee every data table & cell carries explicit inline border/border-collapse/padding for Gmail, Outlook & Apple Mail
+                // Normalize explicit data tables ONLY (leave [data-pm-sig] and borderless signature layout tables completely untouched!)
                 doc.querySelectorAll('table').forEach(tbl => {
+                    if (tbl.closest('[data-pm-sig]')) return;
                     if (!tbl.style.borderCollapse) tbl.style.borderCollapse = 'collapse';
                     const bAttr = tbl.getAttribute('border');
-                    const isExplicitBorderless = bAttr === '0' || (tbl.getAttribute('role') || '').toLowerCase() === 'presentation' || tbl.style.border === 'none' || tbl.style.border === '0px';
+                    const hasExplicitBorder = Boolean((bAttr && bAttr !== '0') || (tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px')));
+                    if (!hasExplicitBorder) return;
+
                     const anyCellHasInlineBorder = [...tbl.querySelectorAll('th, td')].some(c =>
-                        Boolean(c.style.border || c.style.borderTop || c.style.borderBottom || c.style.borderLeft || c.style.borderRight)
+                        collectElementBorderDeclarations(c, false).length > 0
                     );
-                    const fallbackBorder = !isExplicitBorderless
-                        ? ((tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'))
-                            ? tbl.style.border
-                            : (!anyCellHasInlineBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1` : ''))
-                        : '';
+                    const fallbackBorder = (tbl.style.border && tbl.style.border !== 'none' && !tbl.style.border.startsWith('0px'))
+                        ? tbl.style.border
+                        : (!anyCellHasInlineBorder ? `${Math.max(1, parseInt(bAttr || '1', 10) || 1)}px solid #cbd5e1` : '');
 
                     if (fallbackBorder && !tbl.style.border && !anyCellHasInlineBorder) {
                         tbl.style.border = fallbackBorder;
@@ -3365,28 +3575,32 @@
                     }
 
                     tbl.querySelectorAll('th, td').forEach(cell => {
-                        const hasCellBorder = cell.style.border || cell.style.borderTop || cell.style.borderBottom || cell.style.borderLeft || cell.style.borderRight;
-                        if (!hasCellBorder && fallbackBorder) {
+                        if (isThinDividerElement(cell)) return;
+                        if (fallbackBorder && collectElementBorderDeclarations(cell, false).length === 0) {
                             cell.style.border = fallbackBorder;
                         }
-                        if (!cell.style.padding) cell.style.padding = '6px 10px';
+                        if (!cell.style.padding && !cell.style.paddingLeft) cell.style.padding = '6px 10px';
                     });
                 });
 
                 doc.querySelectorAll('ul').forEach(ul => {
+                    if (ul.closest('[data-pm-sig]')) return;
                     if (!ul.style.listStyleType) ul.style.listStyleType = 'disc';
                     if (!ul.style.paddingLeft) ul.style.paddingLeft = '24px';
                     if (!ul.style.margin) ul.style.margin = '6px 0';
                 });
                 doc.querySelectorAll('ol').forEach(ol => {
+                    if (ol.closest('[data-pm-sig]')) return;
                     if (!ol.style.listStyleType) ol.style.listStyleType = 'decimal';
                     if (!ol.style.paddingLeft) ol.style.paddingLeft = '24px';
                     if (!ol.style.margin) ol.style.margin = '6px 0';
                 });
                 doc.querySelectorAll('li').forEach(li => {
+                    if (li.closest('[data-pm-sig]')) return;
                     if (!li.style.margin) li.style.margin = '2px 0';
                 });
                 doc.querySelectorAll('pre').forEach(pre => {
+                    if (pre.closest('[data-pm-sig]')) return;
                     if (!pre.style.backgroundColor) pre.style.backgroundColor = '#f8fafc';
                     if (!pre.style.border) pre.style.border = '1px solid #e2e8f0';
                     if (!pre.style.borderRadius) pre.style.borderRadius = '6px';
@@ -3396,25 +3610,27 @@
                     pre.style.color = '#0f172a';
                 });
                 doc.querySelectorAll('blockquote').forEach(bq => {
+                    if (bq.closest('[data-pm-sig]')) return;
                     if (!bq.style.borderLeft) bq.style.borderLeft = '3px solid #cbd5e1';
                     if (!bq.style.paddingLeft) bq.style.paddingLeft = '12px';
                     if (!bq.style.margin) bq.style.margin = '8px 0';
                 });
                 doc.querySelectorAll('hr').forEach(hr => {
-                    if (!hr.style.border && !hr.style.borderTop) {
+                    if (hr.closest('[data-pm-sig]')) return;
+                    if (!hr.style.border && !hr.style.borderTop && !hr.style.borderBottom) {
                         hr.style.border = 'none';
                         hr.style.borderTop = '1px solid #cbd5e1';
                         if (!hr.style.margin) hr.style.margin = '10px 0';
                     }
                 });
                 doc.querySelectorAll('span').forEach(sp => {
+                    if (sp.closest('[data-pm-sig]')) return;
                     if (!sp.attributes.length && !sp.querySelector('img, br') && !(sp.textContent || '').replace(/\u200B/g, '').trim()) {
                         sp.remove();
                     }
                 });
 
                 const cleanInner = doc.body.innerHTML.replace(/\u200B/g, '');
-                // Wrap in Gmail-standard LTR container with explicit #202124 dark ink so every recipient in White Page Mode sees sharp, unfaded text!
                 return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${cleanInner}</div>`;
             } catch (_) {
                 const fallback = (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
@@ -5597,7 +5813,28 @@
                             const cleanRichHtml = isSig
                                 ? sanitizeSignatureClipboardHtml(clipHtml, clipPlain)
                                 : inlineClipboardAndLegacyStyles(clipHtml, clipPlain);
-                            document.execCommand('insertHTML', false, cleanRichHtml);
+                            this._lastPrePasteHtml = { editorId, html: ed.innerHTML };
+                            const hasComplexLayout = isSig || /<(table|hr)\b|border-(top|bottom|left|right)/i.test(cleanRichHtml);
+                            const sel = window.getSelection();
+                            if (hasComplexLayout && sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+                                // Insert exact DOM fragment directly so Chromium execCommand('insertHTML') never strips signature borders, Verdana fonts, or tight <p style="margin:0"> spacing!
+                                const range = sel.getRangeAt(0);
+                                range.deleteContents();
+                                const tpl = document.createElement('template');
+                                tpl.innerHTML = cleanRichHtml;
+                                const frag = tpl.content;
+                                const lastInserted = frag.lastChild;
+                                range.insertNode(frag);
+                                if (lastInserted) {
+                                    const afterRange = document.createRange();
+                                    afterRange.setStartAfter(lastInserted);
+                                    afterRange.collapse(true);
+                                    sel.removeAllRanges();
+                                    sel.addRange(afterRange);
+                                }
+                            } else {
+                                document.execCommand('insertHTML', false, cleanRichHtml);
+                            }
                             if (!isSig) sanitizeLiveEditorDom(ed);
                             this.saveEditorSelection(editorId);
                             this.syncEditorContentBuffer(editorId);
@@ -5862,14 +6099,20 @@
                 if (!st?.editorId || !st.plainText) return;
                 const ed = document.getElementById(st.editorId);
                 if (!ed) return;
-                ed.focus({ preventScroll: true });
-                document.execCommand('undo', false, null);
+                if (this._lastPrePasteHtml && this._lastPrePasteHtml.editorId === st.editorId) {
+                    ed.innerHTML = this._lastPrePasteHtml.html;
+                    this.restoreEditorSelection(st.editorId);
+                } else {
+                    ed.focus({ preventScroll: true });
+                    document.execCommand('undo', false, null);
+                }
                 const plainHtml = convertPlainTextToEmailHtml(st.plainText);
                 document.execCommand('insertHTML', false, plainHtml);
                 sanitizeLiveEditorDom(ed);
                 this.saveEditorSelection(st.editorId);
                 this.syncEditorContentBuffer(st.editorId);
                 this._lastRichPasteState = null;
+                this._lastPrePasteHtml = null;
                 this.toast('Switched pasted text to clean Plain Text');
             },
 
@@ -13238,7 +13481,7 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             wrapSignatureHtmlBlock(sigHtml, sigId = 'sig_1', sigName = '') {
                 if (!this.isMeaningfulSignatureHtml(sigHtml)) return '';
-                return `<div class="pm-signature" data-pm-sig="1" data-sig-id="${esc(sigId)}" data-sig-name="${esc(sigName)}" style="margin-top:16px;padding-top:10px;border-top:1px solid #cbd5e1;">${sigHtml}</div>`;
+                return `<div class="pm-signature" data-pm-sig="1" data-sig-id="${esc(sigId)}" data-sig-name="${esc(sigName)}" style="margin-top:14px;">${sigHtml}</div>`;
             },
 
             resolveSignatureSlot(email, kind = 'new', explicitSigId = null) {
@@ -15499,6 +15742,38 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.applySidebarState();
                         this.updateSplitPaneLayout();
                     }
+                });
+
+                document.addEventListener('copy', (e) => {
+                    if (!document.documentElement.classList.contains('dark')) return;
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed || !sel.rangeCount || !e.clipboardData) return;
+                    const range = sel.getRangeAt(0);
+                    const anc = range.commonAncestorContainer.nodeType === 1
+                        ? range.commonAncestorContainer
+                        : range.commonAncestorContainer.parentElement;
+                    const bodyRoot = anc?.closest?.('.gmail-html-body');
+                    if (!bodyRoot) return;
+
+                    // Serialize the clean original DOM markup (without html.dark CSS #ededed / #34d399 / transparent overrides)
+                    const holder = document.createElement('div');
+                    holder.appendChild(range.cloneContents());
+                    holder.querySelectorAll('[data-pm-divider]').forEach(d => d.removeAttribute('data-pm-divider'));
+
+                    let cur = anc;
+                    while (cur && cur !== bodyRoot) {
+                        if (['TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR', 'TD', 'TH', 'DIV', 'P', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'A'].includes(cur.tagName)) {
+                            const shell = cur.cloneNode(false);
+                            shell.removeAttribute('data-pm-divider');
+                            while (holder.firstChild) shell.appendChild(holder.firstChild);
+                            holder.appendChild(shell);
+                        }
+                        cur = cur.parentElement;
+                    }
+
+                    e.clipboardData.setData('text/html', holder.innerHTML);
+                    e.clipboardData.setData('text/plain', sel.toString());
+                    e.preventDefault();
                 });
 
                 document.addEventListener('click', (e) => {
