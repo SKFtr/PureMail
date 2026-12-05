@@ -40,10 +40,15 @@
         @media (min-width: 1024px) {
             .email-row:hover .quick-actions { opacity: 1; pointer-events: auto; }
         }
-        #readingPane, #activeReader, #readerScroll, #threadHeadEl, #threadMsgsEl {
+        #readingPane, #activeReader, #readerScroll {
             min-width: 0;
             max-width: 100%;
             overflow-x: hidden;
+        }
+        #threadHeadEl, #threadMsgsEl {
+            min-width: 0;
+            max-width: 100%;
+            overflow: visible;
         }
         .gmail-html-body {
             width: 100% !important;
@@ -11533,7 +11538,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ? (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && tk.msgId === m.id)
                         : null;
                     return `
-                        <article id="msgCard_${esc(m.id)}" class="bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-shadow">
+                        <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-shadow">
                             ${draftBannerHtml}
                             <div class="flex items-start justify-between gap-2">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
@@ -15920,6 +15925,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 await this.openThread(tk.threadKey, { readerOnly: true });
                 const rs = document.getElementById('readerScroll');
+                const applyJumpHighlight = (cardEl, msgIdVal) => {
+                    if (!cardEl) return;
+                    if (this._jumpHighlightTimer) clearTimeout(this._jumpHighlightTimer);
+                    document.querySelectorAll('.pm-reply-jump-highlight').forEach(el => el.classList.remove('pm-reply-jump-highlight'));
+                    this._activeJumpHighlight = { ck: tk.threadKey, msgId: msgIdVal, until: Date.now() + 2400 };
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('pm-reply-jump-highlight');
+                    this._jumpHighlightTimer = setTimeout(() => {
+                        cardEl.classList.remove('pm-reply-jump-highlight');
+                        document.getElementById(`msgCard_${msgIdVal}`)?.classList.remove('pm-reply-jump-highlight');
+                        this._activeJumpHighlight = null;
+                    }, 2400);
+                };
                 if (tk.msgId) {
                     this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
                     this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
@@ -15936,13 +15954,20 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 const targetTop = Math.max(0, rs.scrollTop + (cardRect.top - rsRect.top) - 12);
                                 rs.scrollTo({ top: targetTop, left: 0, behavior: 'smooth' });
                             }
-                            card.classList.add('pm-reply-jump-highlight');
-                            setTimeout(() => card.classList.remove('pm-reply-jump-highlight'), 2400);
+                            applyJumpHighlight(card, tk.msgId);
                         }
                     });
                 } else if (rs) {
                     rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-                    requestAnimationFrame(() => rs.scrollTo({ top: 0, left: 0, behavior: 'auto' }));
+                    requestAnimationFrame(() => {
+                        rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+                        const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
+                        const targetCard = allCards[allCards.length - 1] || null;
+                        if (targetCard) {
+                            const fallbackMsgId = (targetCard.id || '').replace(/^msgCard_/, '');
+                            applyJumpHighlight(targetCard, fallbackMsgId);
+                        }
+                    });
                 }
             },
 
