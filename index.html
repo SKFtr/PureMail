@@ -415,6 +415,19 @@
         html.dark input[type="datetime-local"] {
             color-scheme: dark;
         }
+        #asSizeVal::-webkit-outer-spin-button,
+        #asSizeVal::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        #asSizeVal {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        .gmail-html-body a img,
+        .rich-editor a img {
+            cursor: pointer;
+        }
         @keyframes pmTaskPulse {
             0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
             70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
@@ -673,28 +686,28 @@
                             <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Doesn't have (Exclude)</label><div class="relative flex items-center"><input id="asNot" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="newsletter promo" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asNot" onclick="app.clearAdvInput('asNot')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
                             <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Attachment Filename / Type</label><div class="relative flex items-center"><input id="asFilename" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="e.g. invoice.pdf, xlsx, report" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asFilename" onclick="app.clearAdvInput('asFilename')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                            <div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <div class="sm:col-span-5">
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Size</label>
-                                <div class="flex gap-1">
-                                    <select id="asSizeOp" onchange="app.syncAdvChipHighlights()" class="px-1 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
-                                    <input id="asSizeVal" oninput="app.syncAdvChipHighlights()" type="number" min="1" placeholder="5" class="w-full px-1.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                    <select id="asSizeUnit" onchange="app.syncAdvChipHighlights()" class="px-1 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><option value="M">MB</option><option value="K">KB</option></select>
+                                <div class="flex items-center gap-1">
+                                    <select id="asSizeOp" onchange="app.syncAdvChipHighlights()" class="shrink-0 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold outline-none"><option value="larger">&gt;</option><option value="smaller">&lt;</option></select>
+                                    <input id="asSizeVal" oninput="app.syncAdvChipHighlights()" type="number" inputmode="numeric" min="1" placeholder="5" class="flex-1 min-w-[68px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 text-center font-mono font-bold text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none select-text">
+                                    <select id="asSizeUnit" onchange="app.syncAdvChipHighlights()" class="shrink-0 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 font-semibold outline-none"><option value="M">MB</option><option value="K">KB</option></select>
                                 </div>
                             </div>
-                            <div>
+                            <div class="sm:col-span-3">
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Date Within</label>
-                                <select id="asDateWithin" onchange="app.syncAdvChipHighlights()" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <select id="asDateWithin" onchange="app.syncAdvChipHighlights()" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 outline-none">
                                     <option value="">Any time</option><option value="1d">1 day</option><option value="7d">7 days</option><option value="1m">1 month</option><option value="6m">6 months</option><option value="1y">1 year</option>
                                 </select>
                             </div>
-                            <div>
+                            <div class="sm:col-span-2">
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">After Date</label>
-                                <input id="asDateAfter" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <input id="asDateAfter" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 outline-none">
                             </div>
-                            <div>
+                            <div class="sm:col-span-2">
                                 <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Before Date</label>
-                                <input id="asDateBefore" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <input id="asDateBefore" type="date" class="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 outline-none">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -936,17 +949,20 @@
                         <div id="categoryTabsBar" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
                         <div id="searchControlsBar" class="hidden items-center justify-between gap-1.5 flex-wrap pt-0.5 text-[11px]"></div>
 
-                        <div id="bulkBar" class="hidden items-center justify-between px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs">
-                            <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300">1 selected</span>
-                            <div class="flex items-center gap-1 relative dropdown-root">
-                                <button onclick="app.bulkRead(true)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Read"><i class="ph-bold ph-envelope-open"></i></button>
-                                <button onclick="app.bulkRead(false)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Unread"><i class="ph-bold ph-envelope-simple"></i></button>
-                                <button onclick="app.togglePopover('bulkMoveMenu')" class="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold flex items-center gap-1" title="Move to Custom Folder">
-                                    <i class="ph-bold ph-folder-simple-plus text-brand-600"></i><span>Folder</span>
+                        <div id="bulkBar" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs">
+                            <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300 shrink-0">1 selected</span>
+                            <div class="flex items-center gap-1 flex-wrap justify-end relative dropdown-root">
+                                <button type="button" onclick="app.bulkRestore()" id="bulkRestoreBtn" class="hidden px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold items-center gap-1 shadow-2xs transition-colors" title="Restore selected to Inbox">
+                                    <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
                                 </button>
-                                <div id="bulkMoveMenu" class="popover-panel hidden absolute right-0 top-8 w-52 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-40"></div>
-                                <button onclick="app.bulkArchive()" id="bulkArchiveBtn" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Archive"><i class="ph-bold ph-archive"></i></button>
-                                <button onclick="app.bulkDeleteAction()" class="p-1.5 rounded hover:bg-rose-100 text-rose-600" title="Trash / Delete Forever"><i class="ph-bold ph-trash"></i></button>
+                                <button type="button" onclick="app.bulkRead(true)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Read"><i class="ph-bold ph-envelope-open"></i></button>
+                                <button type="button" onclick="app.bulkRead(false)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Unread"><i class="ph-bold ph-envelope-simple"></i></button>
+                                <button type="button" id="bulkFolderBtn" onclick="app.toggleBulkMoveMenu(this)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:border-brand-400 border border-slate-200 dark:border-slate-700 font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors" title="Move to Custom Folder">
+                                    <i class="ph-bold ph-folder-simple-plus text-brand-600 dark:text-brand-400"></i><span>Folder</span><i class="ph-bold ph-caret-down text-[9px] text-slate-400"></i>
+                                </button>
+                                <div id="bulkMoveMenu" onclick="event.stopPropagation()" class="popover-panel hidden fixed w-60 max-w-[calc(100vw-1rem)] max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-[92] text-xs"></div>
+                                <button type="button" onclick="app.bulkArchive()" id="bulkArchiveBtn" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Archive"><i class="ph-bold ph-archive"></i></button>
+                                <button type="button" onclick="app.bulkDeleteAction()" class="p-1.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400" title="Trash / Delete Forever"><i class="ph-bold ph-trash"></i></button>
                             </div>
                         </div>
                     </div>
@@ -1419,7 +1435,7 @@
     </div>
 
     <!-- FLOATING GMAIL-STYLE IMAGE & LINK ACTION BUBBLE -->
-    <div id="editorMediaBubble" class="hidden fixed z-[78] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
+    <div id="editorMediaBubble" class="hidden fixed z-[91] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-xs flex flex-wrap items-center gap-1.5 max-w-[92vw] animate-slide-up"></div>
 
     <!-- FLOATING POST-PASTE QUICK SWITCHER PILL (Keep Clean Formatting vs. Match Plain Text) -->
     <div id="pasteModePill" onclick="event.stopPropagation()" class="hidden fixed z-[88] bg-slate-900 text-white border border-slate-700 shadow-2xl rounded-xl px-2.5 py-1.5 text-[11px] flex items-center gap-2 select-none animate-slide-up"></div>
@@ -1431,7 +1447,7 @@
     <div id="editorSizePopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-2 text-xs select-none animate-slide-up flex flex-col overflow-hidden"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
-    <div id="linkModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
+    <div id="linkModal" class="hidden fixed inset-0 z-[93] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
         <form onsubmit="app.applyLinkModal(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
@@ -1484,7 +1500,7 @@
     </div>
 
     <!-- INSERT PICTURE BY URL MINI MODAL -->
-    <div id="imgUrlModal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('imgUrlModal')">
+    <div id="imgUrlModal" class="hidden fixed inset-0 z-[93] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('imgUrlModal')">
         <form onsubmit="app.applyImgUrlModal(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-sm flex items-center gap-2"><i class="ph-bold ph-image text-brand-600"></i> Insert Picture from Web URL</h3>
@@ -1822,7 +1838,7 @@
     </div>
 
     <!-- CONFIRM MODAL -->
-    <div id="confirmModal" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('confirmModal')">
+    <div id="confirmModal" class="hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('confirmModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3 text-xs" onclick="event.stopPropagation()">
             <h3 id="confirmTitle" class="font-bold text-base text-slate-900 dark:text-white">Confirm</h3>
             <p id="confirmDesc" class="text-slate-500 dark:text-slate-400 leading-relaxed"></p>
@@ -2817,6 +2833,142 @@
             }).join('');
         }
 
+        function sanitizeSignatureClipboardHtml(rawClipboardHtml, fallbackPlainText = '') {
+            try {
+                const cleanedRaw = String(rawClipboardHtml || '')
+                    .replace(/<!--(?:StartFragment|EndFragment)-->/gi, '')
+                    .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '')
+                    .replace(/<![if[\s\S]*?<![endif]>/gi, '');
+
+                const parsed = new DOMParser().parseFromString(cleanedRaw, 'text/html');
+                parsed.querySelectorAll('script,meta,link,base,title,object,embed,xml,noscript,button,input,select,textarea').forEach(el => el.remove());
+
+                [...parsed.getElementsByTagName('*')].forEach(el => {
+                    const tn = el.tagName.toLowerCase();
+                    if (tn === 'o:p' || tn.startsWith('w:') || tn.startsWith('m:') || tn.startsWith('v:')) {
+                        const parent = el.parentElement;
+                        if (tn === 'o:p' && parent && parent.tagName === 'P' && parent.childNodes.length === 1 && !parent.textContent.replace(/\u00a0/g, '').trim()) {
+                            el.replaceWith(parsed.createElement('br'));
+                        } else {
+                            el.remove();
+                        }
+                    }
+                });
+
+                // Inline <style> rules so copied HTML signatures, badges, fonts, colors, and table layouts match the source faithfully
+                const styleRules = [];
+                parsed.querySelectorAll('style').forEach(st => {
+                    const cssText = (st.textContent || '')
+                        .replace(/<!--[\s\S]*?(@font-face|@page)/gi, '$1')
+                        .replace(/<!--/g, '')
+                        .replace(/-->/g, '')
+                        .replace(/\/[*][\s\S]*?[*]\//g, '');
+                    const withoutAtBlocks = cssText
+                        .replace(/@(?:font-face|page|keyframes)[^{]*\{[^{}]*\}/gi, '')
+                        .replace(/@media[^{]+\{([\s\S]*?\})\s*\}/gi, '');
+                    const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
+                    let m;
+                    while ((m = ruleRe.exec(withoutAtBlocks)) !== null) {
+                        const decls = normalizeMsoAndColorTokens(m[2].trim());
+                        m[1].split(',').map(s => s.trim()).filter(Boolean).forEach(sel => {
+                            if (!sel.includes(':hover') && !sel.includes(':focus') && !sel.includes('::') && !sel.startsWith('@')) {
+                                styleRules.push({ sel, decls });
+                            }
+                        });
+                    }
+                    st.remove();
+                });
+
+                styleRules.forEach(({ sel, decls }) => {
+                    try {
+                        parsed.querySelectorAll(sel).forEach(el => {
+                            const existing = normalizeMsoAndColorTokens(el.getAttribute('style') || '');
+                            el.setAttribute('style', `${decls}; ${existing}`.trim());
+                        });
+                    } catch (_) {}
+                });
+
+                // Remove hidden screen-reader/UI nodes before cleaning attributes
+                parsed.querySelectorAll('[hidden], .sr-only, .visually-hidden').forEach(el => el.remove());
+                [...parsed.querySelectorAll('*')].forEach(el => {
+                    if (!el.isConnected) return;
+                    const disp = (el.style?.display || '').trim().toLowerCase();
+                    const vis = (el.style?.visibility || '').trim().toLowerCase();
+                    if (disp === 'none' || vis === 'hidden') {
+                        el.remove();
+                        return;
+                    }
+                    // Unwrap Google Docs fake bold wrapper while keeping all inner spans & exact styles intact
+                    if ((el.tagName === 'B' || el.tagName === 'STRONG') &&
+                        ((el.getAttribute('id') || '').startsWith('docs-internal-guid') || ['normal', '400'].includes((el.style?.fontWeight || '').trim().toLowerCase()))) {
+                        const frag = parsed.createDocumentFragment();
+                        while (el.firstChild) frag.appendChild(el.firstChild);
+                        el.replaceWith(frag);
+                        return;
+                    }
+                });
+
+                // Preserve source fonts, sizes, colors, backgrounds, borders, cellpaddings, alignments, and image links
+                const bodyBgRgba = parseCssColorToRgba(extractBackgroundColorToken(parsed.body));
+                const rootWasDark = Boolean(bodyBgRgba && bodyBgRgba.a >= 0.2 && relativeLuminanceRgb(bodyBgRgba.r, bodyBgRgba.g, bodyBgRgba.b) < 0.40);
+
+                parsed.querySelectorAll('*').forEach(el => {
+                    [...el.attributes].forEach(attr => {
+                        const an = attr.name.toLowerCase();
+                        if (an.startsWith('on') || an === 'class' || an === 'id' || an.startsWith('data-')) {
+                            el.removeAttribute(attr.name);
+                        }
+                    });
+                    if (el.tagName === 'A') {
+                        const href = (el.getAttribute('href') || '').trim();
+                        if (href) {
+                            el.setAttribute('href', href);
+                            el.setAttribute('target', '_blank');
+                            el.setAttribute('rel', 'noopener noreferrer');
+                        }
+                    } else if (el.tagName === 'IMG') {
+                        let src = (el.getAttribute('src') || '').trim();
+                        if (src.startsWith('//')) src = 'https:' + src;
+                        if (!src || /^cid:/i.test(src)) {
+                            el.remove();
+                            return;
+                        }
+                        el.setAttribute('src', src);
+                        el.setAttribute('referrerpolicy', 'no-referrer');
+                        if (!el.style.maxWidth) el.style.maxWidth = '100%';
+                    }
+                    // Only rescue white-on-transparent text if copied from a dark-mode page
+                    if (rootWasDark && (el.style?.color || el.hasAttribute('color'))) {
+                        const fg = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
+                        const bg = parseCssColorToRgba(extractBackgroundColorToken(el));
+                        const hasOwnDarkBg = Boolean(bg && bg.a >= 0.25 && relativeLuminanceRgb(bg.r, bg.g, bg.b) < 0.45);
+                        if (fg && !hasOwnDarkBg && relativeLuminanceRgb(fg.r, fg.g, fg.b) > 0.78) {
+                            el.style.color = '#202124';
+                            el.removeAttribute('color');
+                        }
+                    }
+                    if (el.style) {
+                        const rawBg = extractBackgroundColorToken(el);
+                        const bgRgba = parseCssColorToRgba(rawBg);
+                        if (rootWasDark && bgRgba && bgRgba.a >= 0.2 && relativeLuminanceRgb(bgRgba.r, bgRgba.g, bgRgba.b) < 0.22 && ['DIV', 'P', 'SPAN'].includes(el.tagName)) {
+                            el.style.backgroundColor = '';
+                            el.removeAttribute('bgcolor');
+                        }
+                    }
+                    if (el.getAttribute('style') === '') el.removeAttribute('style');
+                });
+
+                const outHtml = parsed.body.innerHTML.trim();
+                const hasVisual = Boolean(parsed.body.querySelector('img, table, hr') || (parsed.body.textContent || '').trim());
+                if (!hasVisual && fallbackPlainText) {
+                    return convertPlainTextToEmailHtml(fallbackPlainText);
+                }
+                return outHtml;
+            } catch (_) {
+                return fallbackPlainText ? convertPlainTextToEmailHtml(fallbackPlainText) : rawClipboardHtml;
+            }
+        }
+
         function inlineClipboardAndLegacyStyles(rawClipboardHtml, fallbackPlainText = '') {
             try {
                 // 1. Strip StartFragment/EndFragment and MSO conditional comments before parsing
@@ -3128,6 +3280,21 @@
                 function walkOutgoing(node, inheritedEffBg) {
                     [...node.children].forEach(el => {
                         const inSig = Boolean(el.closest('[data-pm-sig]'));
+                        if (inSig) {
+                            // Preserve exact signature styling, backgrounds, fonts, colors, and linked pictures
+                            if (el.style) el.style.removeProperty('--pm-fg');
+                            if (el.tagName === 'A' && el.getAttribute('href')) {
+                                el.setAttribute('target', '_blank');
+                                el.setAttribute('rel', 'noopener noreferrer');
+                            }
+                            if (el.tagName === 'IMG' && el.closest('a') && !el.style.border) {
+                                el.style.border = '0';
+                            }
+                            el.removeAttribute('data-pm-color');
+                            el.removeAttribute('data-pm-fontsize');
+                            walkOutgoing(el, inheritedEffBg);
+                            return;
+                        }
                         const inFwdMeta = Boolean(el.querySelector?.('[data-pm-fwd-heading]') || el.previousElementSibling?.hasAttribute?.('data-pm-fwd-heading'));
                         const isExplicitUserColor = el.hasAttribute('data-pm-color');
 
@@ -3267,20 +3434,65 @@
             if (references) hdrs.push(`References: ${references}`);
             hdrs.push('MIME-Version: 1.0');
 
-            const cleanHtml = prepareEmailHtmlForSend(htmlBody);
+            let cleanHtml = prepareEmailHtmlForSend(htmlBody);
+            const inlineCidParts = [];
+            try {
+                const doc = new DOMParser().parseFromString(cleanHtml, 'text/html');
+                doc.querySelectorAll('img[src^="data:image/"]').forEach((img, idx) => {
+                    const src = img.getAttribute('src') || '';
+                    const m = src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+                    if (!m) return;
+                    const mimeType = m[1].toLowerCase();
+                    const ext = (mimeType.split('/')[1] || 'png').replace('+xml', '').replace('jpeg', 'jpg');
+                    const cid = `pm_inline_${Date.now()}_${idx}@puremail.local`;
+                    inlineCidParts.push({
+                        cid,
+                        mimeType,
+                        name: `inline_${idx + 1}.${ext}`,
+                        base64Data: m[2].replace(/\s+/g, '')
+                    });
+                    img.setAttribute('src', `cid:${cid}`);
+                    if (img.closest('a')) {
+                        const parentA = img.closest('a');
+                        parentA.setAttribute('target', '_blank');
+                        parentA.setAttribute('rel', 'noopener noreferrer');
+                        if (!parentA.style.display) parentA.style.display = 'inline-block';
+                        img.style.border = '0';
+                    }
+                });
+                if (inlineCidParts.length) {
+                    cleanHtml = doc.body.innerHTML;
+                }
+            } catch (_) {}
+
+            const buildRelatedHtmlBlock = () => {
+                if (!inlineCidParts.length) {
+                    return { contentType: 'text/html; charset="UTF-8"', body: cleanHtml };
+                }
+                const relBnd = `pm_rel_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                let relBody = `--${relBnd}\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${cleanHtml}\r\n\r\n`;
+                inlineCidParts.forEach(p => {
+                    const wrapped = p.base64Data.match(/.{1,76}/g)?.join('\r\n') || '';
+                    relBody += `--${relBnd}\r\nContent-Type: ${p.mimeType}; name="${p.name}"\r\nContent-Disposition: inline; filename="${p.name}"\r\nContent-ID: <${p.cid}>\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrapped}\r\n\r\n`;
+                });
+                relBody += `--${relBnd}--`;
+                return { contentType: `multipart/related; boundary="${relBnd}"`, body: relBody };
+            };
+
+            const htmlBlock = buildRelatedHtmlBlock();
             if (attachments?.length) {
-                const bnd = `pm_${Date.now().toString(36)}`;
-                hdrs.push(`Content-Type: multipart/mixed; boundary="${bnd}"`);
-                let raw = hdrs.join('\r\n') + `\r\n\r\n--${bnd}\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${cleanHtml}\r\n\r\n`;
+                const mixBnd = `pm_mix_${Date.now().toString(36)}`;
+                hdrs.push(`Content-Type: multipart/mixed; boundary="${mixBnd}"`);
+                let raw = hdrs.join('\r\n') + `\r\n\r\n--${mixBnd}\r\nContent-Type: ${htmlBlock.contentType}\r\n\r\n${htmlBlock.body}\r\n\r\n`;
                 attachments.forEach(a => {
                     const cleanB64 = (a.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
                     const wrapped = cleanB64.match(/.{1,76}/g)?.join('\r\n') || '';
-                    raw += `--${bnd}\r\nContent-Type: ${a.mimeType || 'application/octet-stream'}; name="${a.name}"\r\nContent-Disposition: attachment; filename="${a.name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrapped}\r\n\r\n`;
+                    raw += `--${mixBnd}\r\nContent-Type: ${a.mimeType || 'application/octet-stream'}; name="${a.name}"\r\nContent-Disposition: attachment; filename="${a.name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrapped}\r\n\r\n`;
                 });
-                return b64EncodeUtf8(raw + `--${bnd}--`);
+                return b64EncodeUtf8(raw + `--${mixBnd}--`);
             }
-            hdrs.push('Content-Type: text/html; charset="UTF-8"');
-            return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + cleanHtml);
+            hdrs.push(`Content-Type: ${htmlBlock.contentType}`);
+            return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + htmlBlock.body);
         }
 
         async function compressImg(file, maxW = 540) {
@@ -4009,8 +4221,10 @@
                                 if (!v?.email) return;
                                 const fixed = savedV3 ? v : this.repairTruncatedEmailRecord(v);
                                 const prev = this.harvestedContacts.get(fixed.email);
+                                const mergedAccs = [...new Set([...(prev?.accounts || []), ...(fixed.accounts || [])])];
                                 this.harvestedContacts.set(fixed.email, {
                                     ...fixed,
+                                    accounts: mergedAccs,
                                     freq: Math.max(prev?.freq || 0, fixed.freq || 1)
                                 });
                             });
@@ -4296,8 +4510,36 @@
             // =====================================================================
             // CONTACTS DIRECTORY, MAIL GROUPS & REAL-TIME AUTOCOMPLETE
             // =====================================================================
+            mergeContactAccountsList(prevList, newAccEmail) {
+                const set = new Set((Array.isArray(prevList) ? prevList : []).map(x => String(x || '').toLowerCase()).filter(Boolean));
+                if (newAccEmail && newAccEmail !== 'ALL') set.add(String(newAccEmail).toLowerCase());
+                return [...set];
+            },
+
+            contactBelongsToScope(rec, scope = this.accountScope) {
+                if (!scope || scope === 'ALL') return true;
+                const scLow = scope.toLowerCase();
+                if (Array.isArray(rec?.accounts) && rec.accounts.length > 0) {
+                    return rec.accounts.some(a => String(a || '').toLowerCase() === scLow);
+                }
+                if (rec?.accountEmail) {
+                    return rec.accountEmail === 'ALL' || rec.accountEmail.toLowerCase() === scLow;
+                }
+                // Legacy un-tagged contact fallback: attribute to primary account until synced
+                const primaryLow = (this.accounts[0]?.email || '').toLowerCase();
+                return scLow === primaryLow;
+            },
+
+            getScopedContactGroups(scope = this.accountScope) {
+                const groups = this.meta.contactGroups || [];
+                if (!scope || scope === 'ALL') return groups;
+                const scLow = scope.toLowerCase();
+                return groups.filter(g => !g.accountEmail || g.accountEmail === 'ALL' || g.accountEmail.toLowerCase() === scLow);
+            },
+
             harvestContactsFromThread(t, freqBoost = 1) {
                 if (!t?.messages) return;
+                const accEm = (t.accountEmail || '').toLowerCase();
                 t.messages.forEach(m => {
                     if (m.senderEmail && m.senderEmail.includes('@')) {
                         const em = m.senderEmail.toLowerCase().trim();
@@ -4305,7 +4547,8 @@
                         this.harvestedContacts.set(em, {
                             name: m.senderName && m.senderName !== 'Unknown' ? m.senderName : (prev?.name || em.split('@')[0]),
                             email: em,
-                            freq: (prev?.freq || 0) + freqBoost
+                            freq: (prev?.freq || 0) + freqBoost,
+                            accounts: this.mergeContactAccountsList(prev?.accounts, accEm)
                         });
                     }
                     extractEmailsFromHeader(m.to).concat(extractEmailsFromHeader(m.cc)).forEach(rec => {
@@ -4313,7 +4556,8 @@
                         this.harvestedContacts.set(rec.email, {
                             name: rec.name || prev?.name || rec.email.split('@')[0],
                             email: rec.email,
-                            freq: (prev?.freq || 0) + freqBoost
+                            freq: (prev?.freq || 0) + freqBoost,
+                            accounts: this.mergeContactAccountsList(prev?.accounts, accEm)
                         });
                     });
                 });
@@ -4330,6 +4574,7 @@
                 let photosAdded = 0;
 
                 for (const acc of this.accounts) {
+                    const accLow = acc.email.toLowerCase();
                     // 1. Sync Google Contacts (connections) & Gmail "Other Contacts" (everyone emailed/interacted with)
                     const endpoints = [
                         'https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,photos,organizations,phoneNumbers&pageSize=500',
@@ -4362,18 +4607,25 @@
                                             email: em,
                                             company: company || prev?.company || '',
                                             phone: phone || prev?.phone || '',
-                                            freq: Math.max(prev?.freq || 0, d.connections ? 15 : 6)
+                                            freq: Math.max(prev?.freq || 0, d.connections ? 15 : 6),
+                                            accounts: this.mergeContactAccountsList(prev?.accounts, accLow)
                                         });
-                                        if (d.connections && !this.isContactSaved(em)) {
-                                            this.meta.contacts.push({
-                                                id: 'ct_' + Math.random().toString(36).slice(2, 9),
-                                                name: name || em.split('@')[0],
-                                                email: em,
-                                                company,
-                                                phone,
-                                                photoURL: realPhoto || '',
-                                                groups: []
-                                            });
+                                        if (d.connections) {
+                                            const existingSaved = (this.meta.contacts || []).find(c => c.email?.toLowerCase().trim() === em);
+                                            if (existingSaved) {
+                                                existingSaved.accounts = this.mergeContactAccountsList(existingSaved.accounts, accLow);
+                                            } else {
+                                                this.meta.contacts.push({
+                                                    id: 'ct_' + Math.random().toString(36).slice(2, 9),
+                                                    name: name || em.split('@')[0],
+                                                    email: em,
+                                                    company,
+                                                    phone,
+                                                    photoURL: realPhoto || '',
+                                                    groups: [],
+                                                    accounts: [accLow]
+                                                });
+                                            }
                                         }
                                     });
                                 });
@@ -4383,7 +4635,7 @@
                         }
                     }
 
-                    // 2. Deep Gmail Header Auto-Harvester (Sent + Anywhere) so 100% of mail contacts are indexed even without People API
+                    // 2. Deep Gmail Header Auto-Harvester (Sent + Anywhere) so 100% of mail contacts are indexed per account
                     const scanQueries = [
                         { q: 'in:sent', max: 140, weight: 5 },
                         { q: '-in:spam -in:trash', max: 180, weight: 2 }
@@ -4411,7 +4663,8 @@
                                                 this.harvestedContacts.set(rec.email, {
                                                     name: rec.name || prev?.name || rec.email.split('@')[0],
                                                     email: rec.email,
-                                                    freq: (prev?.freq || 0) + sq.weight
+                                                    freq: (prev?.freq || 0) + sq.weight,
+                                                    accounts: this.mergeContactAccountsList(prev?.accounts, accLow)
                                                 });
                                             });
                                         });
@@ -4423,6 +4676,7 @@
                 }
 
                 this.contactSyncing = false;
+                this._contactsDirty = true;
                 this.saveMeta();
                 this.schedulePersistContactsCache();
                 this.renderSidebar();
@@ -4439,26 +4693,22 @@
             },
 
             getUnifiedContactsCount() {
-                if (!this._contactsDirty && typeof this._cachedContactsCount === 'number') {
-                    return this._cachedContactsCount;
-                }
-                let extraSaved = 0;
-                (this.meta.contacts || []).forEach(c => {
-                    const em = c?.email?.toLowerCase()?.trim();
-                    if (em && !this.harvestedContacts.has(em)) extraSaved++;
-                });
-                this._cachedContactsCount = this.harvestedContacts.size + extraSaved;
-                return this._cachedContactsCount;
+                return this.getUnifiedContacts().length;
             },
 
-            getUnifiedContacts() {
-                if (!this._contactsDirty && Array.isArray(this._unifiedContactsCache)) {
+            getUnifiedContacts(scope = this.accountScope) {
+                const effScope = scope || 'ALL';
+                if (!this._contactsDirty && this._unifiedContactsScope === effScope && Array.isArray(this._unifiedContactsCache)) {
                     return this._unifiedContactsCache;
                 }
                 const map = new Map();
                 (this.meta.contacts || []).forEach(c => {
                     if (!c.email) return;
                     const em = c.email.toLowerCase().trim();
+                    const hc = this.harvestedContacts.get(em);
+                    const mergedAccs = [...new Set([...(c.accounts || []), ...(hc?.accounts || [])])];
+                    const candidate = { ...c, accounts: mergedAccs.length ? mergedAccs : c.accounts };
+                    if (!this.contactBelongsToScope(candidate, effScope)) return;
                     map.set(em, {
                         id: c.id,
                         name: c.name || em.split('@')[0],
@@ -4466,40 +4716,47 @@
                         company: c.company || '',
                         phone: c.phone || '',
                         groups: c.groups || [],
+                        accounts: mergedAccs,
                         saved: true,
-                        freq: 100 + (this.harvestedContacts.get(em)?.freq || 0)
+                        freq: 100 + (hc?.freq || 0)
                     });
                 });
                 this.harvestedContacts.forEach((hc, em) => {
-                    if (!map.has(em)) {
+                    if (!map.has(em) && this.contactBelongsToScope(hc, effScope)) {
                         map.set(em, {
                             id: null,
                             name: hc.name || em.split('@')[0],
                             email: em,
-                            company: '',
-                            phone: '',
+                            company: hc.company || '',
+                            phone: hc.phone || '',
                             groups: [],
+                            accounts: hc.accounts || [],
                             saved: false,
                             freq: hc.freq || 1
                         });
                     }
                 });
-                this._unifiedContactsCache = [...map.values()].sort((a, b) =>
+                const sorted = [...map.values()].sort((a, b) =>
                     (Number(b.saved) - Number(a.saved)) || (b.freq - a.freq) || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))
                 );
-                this._cachedContactsCount = this._unifiedContactsCache.length;
-                this._contactsDirty = false;
-                return this._unifiedContactsCache;
+                if (effScope === (this.accountScope || 'ALL')) {
+                    this._unifiedContactsCache = sorted;
+                    this._unifiedContactsScope = effScope;
+                    this._cachedContactsCount = sorted.length;
+                    this._contactsDirty = false;
+                }
+                return sorted;
             },
 
             isContactSaved(email) {
                 const em = (email || '').toLowerCase().trim();
-                return (this.meta.contacts || []).some(c => c.email.toLowerCase().trim() === em);
+                return (this.meta.contacts || []).some(c => c.email.toLowerCase().trim() === em && this.contactBelongsToScope(c));
             },
 
             quickSaveSenderContact(name, email) {
                 const em = (email || '').toLowerCase().trim();
                 if (!em) return;
+                const ownerAcc = (this.getActiveThreadAccountEmail() || (this.accountScope !== 'ALL' ? this.accountScope : this.accounts[0]?.email) || '').toLowerCase();
                 const existing = (this.meta.contacts || []).find(c => c.email.toLowerCase().trim() === em);
                 if (!existing) {
                     this.meta.contacts.unshift({
@@ -4508,13 +4765,20 @@
                         email: em,
                         company: '',
                         phone: '',
-                        groups: []
+                        groups: [],
+                        accounts: ownerAcc ? [ownerAcc] : []
                     });
+                    this._contactsDirty = true;
                     this.saveMeta();
                     this.renderSidebar();
                     if (this.activeKey) this.renderReader();
                     this.toast(`Saved ${name || em} to Contacts`);
                 } else {
+                    if (ownerAcc) {
+                        existing.accounts = this.mergeContactAccountsList(existing.accounts, ownerAcc);
+                        this._contactsDirty = true;
+                        this.saveMeta();
+                    }
                     this.openContactsModal(null, existing.id);
                 }
             },
@@ -4754,8 +5018,8 @@
 
                 // 1. Match Mail Groups first (for multi-recipient fields)
                 if (isMulti && q) {
-                    (this.meta.contactGroups || []).forEach(g => {
-                        const members = (this.meta.contacts || []).filter(c => (c.groups || []).includes(g.id));
+                    this.getScopedContactGroups().forEach(g => {
+                        const members = this.getUnifiedContacts().filter(c => (c.groups || []).includes(g.id));
                         if (members.length && g.name.toLowerCase().includes(q)) {
                             items.push({
                                 kind: 'group',
@@ -5084,12 +5348,13 @@
                 e.preventDefault();
                 const name = document.getElementById('cgNameIn').value.trim();
                 if (!name) return;
-                if (this.meta.contactGroups.some(g => g.name.toLowerCase() === name.toLowerCase())) {
-                    this.toast('Mail group already exists');
+                if (this.getScopedContactGroups().some(g => g.name.toLowerCase() === name.toLowerCase())) {
+                    this.toast('Mail group already exists for this account');
                     return;
                 }
                 const color = FOLDER_COLORS[this.meta.contactGroups.length % FOLDER_COLORS.length].id;
-                this.meta.contactGroups.push({ id: 'cg_' + Date.now(), name, color });
+                const groupOwner = (this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : 'ALL';
+                this.meta.contactGroups.push({ id: 'cg_' + Date.now(), name, color, accountEmail: groupOwner });
                 document.getElementById('cgNameIn').value = '';
                 this.saveMeta();
                 this.renderContactsModal();
@@ -5105,6 +5370,7 @@
                     c.groups = (c.groups || []).filter(id => id !== gid);
                 });
                 if (this.contactGroupFilter === gid) this.contactGroupFilter = 'ALL';
+                this._contactsDirty = true;
                 this.saveMeta();
                 this.renderContactsModal();
                 this.renderSidebar();
@@ -5112,7 +5378,7 @@
 
             emailEntireGroup(gid) {
                 const g = this.meta.contactGroups.find(x => x.id === gid);
-                const members = (this.meta.contacts || []).filter(c => (c.groups || []).includes(gid));
+                const members = this.getUnifiedContacts().filter(c => (c.groups || []).includes(gid));
                 if (!members.length) {
                     this.toast(`Add contacts to "${g?.name || 'group'}" first`);
                     return;
@@ -5140,7 +5406,7 @@
             renderContactFormGroups(selectedIds = []) {
                 const el = document.getElementById('ctFormGroupsCheckboxes');
                 if (!el) return;
-                el.innerHTML = (this.meta.contactGroups || []).map(g => {
+                el.innerHTML = this.getScopedContactGroups().map(g => {
                     const checked = selectedIds.includes(g.id);
                     return `
                         <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer">
@@ -5175,10 +5441,16 @@
                 if (!email) return;
 
                 const existingIdx = (this.meta.contacts || []).findIndex(c => c.id === editId || c.email.toLowerCase() === email);
+                const prevRec = existingIdx >= 0 ? this.meta.contacts[existingIdx] : null;
+                const ownerAcc = (this.accountScope && this.accountScope !== 'ALL')
+                    ? this.accountScope.toLowerCase()
+                    : (this.accounts[0]?.email || '').toLowerCase();
+                const mergedAccs = this.mergeContactAccountsList(prevRec?.accounts, ownerAcc);
                 const obj = {
-                    id: existingIdx >= 0 ? this.meta.contacts[existingIdx].id : ('ct_' + Date.now()),
+                    id: prevRec ? prevRec.id : ('ct_' + Date.now()),
                     name: name || email.split('@')[0],
-                    email, company, phone, groups
+                    email, company, phone, groups,
+                    accounts: mergedAccs
                 };
                 if (existingIdx >= 0) this.meta.contacts[existingIdx] = obj;
                 else this.meta.contacts.unshift(obj);
@@ -5220,8 +5492,9 @@
                 const scopeChip = document.getElementById('contactDirectoryScopeChip');
                 if (!chipsEl || !listEl) return;
 
-                chipsEl.innerHTML = (this.meta.contactGroups || []).map(g => {
-                    const count = (this.meta.contacts || []).filter(c => (c.groups || []).includes(g.id)).length;
+                const scopedContactsAll = this.getUnifiedContacts();
+                chipsEl.innerHTML = this.getScopedContactGroups().map(g => {
+                    const count = scopedContactsAll.filter(c => (c.groups || []).includes(g.id)).length;
                     const active = this.contactGroupFilter === g.id;
                     return `
                         <div class="px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 ${active ? 'bg-brand-50 dark:bg-brand-500/20 border border-brand-300 dark:border-brand-500/40' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800'}">
@@ -5238,8 +5511,9 @@
                     `;
                 }).join('');
 
-                const activeGrp = this.meta.contactGroups.find(g => g.id === this.contactGroupFilter);
-                scopeChip.textContent = activeGrp ? `Group: ${activeGrp.name}` : 'All Contacts';
+                const activeGrp = this.getScopedContactGroups().find(g => g.id === this.contactGroupFilter);
+                const scopeSuffix = this.accountScope === 'ALL' ? 'Unified' : this.accountScope;
+                scopeChip.textContent = activeGrp ? `${activeGrp.name} (${scopeSuffix})` : `Contacts (${scopeSuffix})`;
 
                 const q = (document.getElementById('contactSearchIn')?.value || '').toLowerCase().trim();
                 const unified = this.getUnifiedContacts().filter(c => {
@@ -5319,9 +5593,12 @@
 
                         if (!forcePlain && clipHtml && clipHtml.trim()) {
                             e.preventDefault();
-                            const cleanRichHtml = inlineClipboardAndLegacyStyles(clipHtml, clipPlain);
+                            const isSig = editorId === 'sigEditor';
+                            const cleanRichHtml = isSig
+                                ? sanitizeSignatureClipboardHtml(clipHtml, clipPlain)
+                                : inlineClipboardAndLegacyStyles(clipHtml, clipPlain);
                             document.execCommand('insertHTML', false, cleanRichHtml);
-                            sanitizeLiveEditorDom(ed);
+                            if (!isSig) sanitizeLiveEditorDom(ed);
                             this.saveEditorSelection(editorId);
                             this.syncEditorContentBuffer(editorId);
                             if (clipPlain && clipPlain.trim()) {
@@ -5625,6 +5902,7 @@
                 this.selectedImg.style.width = maxWidthVal === '100%' ? '' : maxWidthVal;
                 this.selectedImg.style.maxWidth = maxWidthVal;
                 this.selectedImg.style.height = 'auto';
+                this.syncEditorContentBuffer(this.activeEditorId);
                 this.positionBubbleNear(this.selectedImg);
             },
 
@@ -5632,26 +5910,31 @@
                 if (!this.selectedImg) return;
                 const parentA = this.selectedImg.closest('a');
                 if (parentA) { parentA.replaceWith(this.selectedImg); this.toast('Removed link from picture'); }
+                this.syncEditorContentBuffer(this.activeEditorId);
                 this.showImageBubble(this.activeEditorId, this.selectedImg);
             },
 
             removeSelectedImage() {
                 if (!this.selectedImg) return;
+                const edId = this.activeEditorId;
                 const parentA = this.selectedImg.closest('a');
                 if (parentA && parentA.childNodes.length === 1) parentA.remove();
                 else this.selectedImg.remove();
                 this.selectedImg = null;
                 this.hideMediaBubble();
+                this.syncEditorContentBuffer(edId);
             },
 
             unlinkSelectedAnchor() {
                 const a = this.selectedAnchor;
                 if (!a) return;
+                const edId = this.activeEditorId;
                 const frag = document.createDocumentFragment();
                 while (a.firstChild) frag.appendChild(a.firstChild);
                 a.replaceWith(frag);
                 this.selectedAnchor = null;
                 this.hideMediaBubble();
+                this.syncEditorContentBuffer(edId);
                 this.toast('Link removed');
             },
 
@@ -5748,16 +6031,26 @@
                 const href = normalizeHref(rawUrl, linkType === 'email');
                 if (!ed || !href) return;
 
-                if (mode === 'image' && targetImg) {
+                if (mode === 'image' && targetImg && ed.contains(targetImg)) {
                     let parentA = targetImg.closest('a');
                     if (parentA && ed.contains(parentA)) {
-                        parentA.href = href; parentA.target = '_blank'; parentA.rel = 'noopener noreferrer';
+                        parentA.setAttribute('href', href);
+                        parentA.setAttribute('target', '_blank');
+                        parentA.setAttribute('rel', 'noopener noreferrer');
+                        parentA.style.display = 'inline-block';
+                        parentA.style.textDecoration = 'none';
                     } else {
                         const a = document.createElement('a');
-                        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.display = 'inline-block';
+                        a.setAttribute('href', href);
+                        a.setAttribute('target', '_blank');
+                        a.setAttribute('rel', 'noopener noreferrer');
+                        a.style.display = 'inline-block';
+                        a.style.textDecoration = 'none';
                         targetImg.parentNode.insertBefore(a, targetImg);
                         a.appendChild(targetImg);
                     }
+                    targetImg.style.border = '0';
+                    this.syncEditorContentBuffer(editorId);
                     this.closeModal('linkModal');
                     this.selectEditorImage(editorId, targetImg);
                     this.toast('Link attached to picture');
@@ -5766,8 +6059,13 @@
 
                 const labelText = document.getElementById('linkTextIn').value.trim() || rawUrl;
                 if (mode === 'anchor' && targetAnchor && ed.contains(targetAnchor)) {
-                    targetAnchor.href = href; targetAnchor.target = '_blank'; targetAnchor.rel = 'noopener noreferrer';
-                    targetAnchor.textContent = labelText;
+                    targetAnchor.setAttribute('href', href);
+                    targetAnchor.setAttribute('target', '_blank');
+                    targetAnchor.setAttribute('rel', 'noopener noreferrer');
+                    if (!targetAnchor.querySelector('img')) {
+                        targetAnchor.textContent = labelText;
+                    }
+                    this.syncEditorContentBuffer(editorId);
                     this.closeModal('linkModal');
                     this.toast('Link updated');
                     return;
@@ -5775,7 +6073,10 @@
 
                 const range = this.restoreEditorSelection(editorId);
                 const a = document.createElement('a');
-                a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = labelText;
+                a.setAttribute('href', href);
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener noreferrer');
+                a.textContent = labelText;
                 if (range && ed.contains(range.commonAncestorContainer)) {
                     range.deleteContents();
                     range.insertNode(a);
@@ -5787,6 +6088,7 @@
                 } else {
                     ed.appendChild(a);
                 }
+                this.syncEditorContentBuffer(editorId);
                 this.closeModal('linkModal');
                 this.toast('Link inserted');
             },
@@ -6249,6 +6551,7 @@
                     p.appendChild(node);
                     ed.appendChild(p);
                 }
+                this.syncEditorContentBuffer(editorId);
                 setTimeout(() => this.selectEditorImage(editorId, img), 30);
             },
 
@@ -6470,9 +6773,44 @@
                 this.renderThreadList();
             },
 
+            getTaskAccountEmail(tk) {
+                if (tk?.accountEmail && tk.accountEmail !== 'ALL') return tk.accountEmail;
+                if (tk?.threadKey && tk.threadKey.includes('::')) return tk.threadKey.split('::')[0];
+                return this.accounts[0]?.email || '';
+            },
+
+            getScopedTasks(scope = this.accountScope) {
+                const all = this.meta.tasks || [];
+                if (!scope || scope === 'ALL') return all;
+                const scLow = scope.toLowerCase();
+                return all.filter(tk => this.getTaskAccountEmail(tk).toLowerCase() === scLow);
+            },
+
+            getScopedFilterRules(scope = this.accountScope) {
+                const all = this.meta.filterRules || [];
+                if (!scope || scope === 'ALL') return all;
+                const scLow = scope.toLowerCase();
+                const primaryLow = (this.accounts[0]?.email || '').toLowerCase();
+                return all.filter(r => {
+                    if (!r.accountEmail) return scLow === primaryLow;
+                    return r.accountEmail === 'ALL' || r.accountEmail.toLowerCase() === scLow;
+                });
+            },
+
+            getScopedSnippets(scope = this.accountScope) {
+                const all = this.meta.snippets || [];
+                if (!scope || scope === 'ALL') return all;
+                const scLow = scope.toLowerCase();
+                const primaryLow = (this.accounts[0]?.email || '').toLowerCase();
+                return all.filter(s => {
+                    if (!s.accountEmail) return scLow === primaryLow;
+                    return s.accountEmail === 'ALL' || s.accountEmail.toLowerCase() === scLow;
+                });
+            },
+
             getScopedCustomFolders(scope = this.accountScope) {
                 const folders = this.meta.customFolders || [];
-                if (scope === 'ALL') return folders;
+                if (!scope || scope === 'ALL') return folders;
                 return folders.filter(cf => Boolean(cf.gmailLabelIds && cf.gmailLabelIds[scope]));
             },
 
@@ -6874,7 +7212,7 @@
                 if (!sel) return;
                 sel.innerHTML = [
                     `<option value="">-- Do not move to folder --</option>`,
-                    ...this.meta.customFolders.map(f => `<option value="${esc(f.id)}">Folder: ${esc(f.name)}</option>`),
+                    ...this.getScopedCustomFolders().map(f => `<option value="${esc(f.id)}">Folder: ${esc(f.name)}</option>`),
                     `<option value="__NEW__">+ Create new folder inline...</option>`
                 ].join('');
                 document.getElementById('frQuickFolderWrap')?.classList.add('hidden');
@@ -7002,6 +7340,7 @@
 
                 const rule = {
                     id: 'rule_' + Date.now(),
+                    accountEmail: (this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : 'ALL',
                     from, to, subject, has, not, hasAtt,
                     folderId,
                     category: document.getElementById('frCategorySelect').value,
@@ -7062,11 +7401,12 @@
             renderActiveFiltersList() {
                 const el = document.getElementById('activeFiltersListEl');
                 if (!el) return;
-                if (!this.meta.filterRules.length) {
-                    el.innerHTML = `<div class="text-slate-400 py-3 text-center">No filter rules yet. Create one above to auto-categorize messages!</div>`;
+                const rules = this.getScopedFilterRules();
+                if (!rules.length) {
+                    el.innerHTML = `<div class="text-slate-400 py-3 text-center">No filter rules for ${this.accountScope === 'ALL' ? 'any account' : esc(this.accountScope)} yet.</div>`;
                     return;
                 }
-                el.innerHTML = this.meta.filterRules.map(r => {
+                el.innerHTML = rules.map(r => {
                     const folderName = this.meta.customFolders.find(f => f.id === r.folderId)?.name;
                     const conds = [
                         r.from ? `from:${r.from}` : '',
@@ -8437,7 +8777,7 @@
                         for (const { summary, isNewOrReply } of updatedThreads) {
                             anyInboxChanged = true;
                             if (isNewOrReply) {
-                                for (const rule of this.meta.filterRules) {
+                                for (const rule of this.getScopedFilterRules(acc.email)) {
                                     if (this.threadMatchesRule(summary, rule)) {
                                         await this.applyRuleActionsToThread(summary, rule);
                                     }
@@ -8915,7 +9255,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const active = this.currentFolder === f.id;
                     const isFirst = idx === 0;
                     const isLast = idx === orderedFolders.length - 1;
-                    const snoozedCount = f.id === 'snoozed' ? Object.keys(this.meta.snoozed || {}).length : 0;
+                    const snoozedCount = f.id === 'snoozed'
+                        ? Object.values(this.meta.snoozed || {}).filter(t => this.accountScope === 'ALL' || t.accountEmail === this.accountScope).length
+                        : 0;
                     const badge = f.id === 'inbox' && totalUnread > 0
                         ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">${totalUnread}</span>`
                         : (snoozedCount > 0 ? `<span class="ml-auto text-[10px] font-semibold px-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">${snoozedCount}</span>` : '');
@@ -8940,7 +9282,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.setHtmlIfChanged(document.getElementById('systemFolderList'), sysFoldersHtml);
 
                 const folderCountMap = {};
-                Object.values(this.meta.threadFolders || {}).forEach(arr => {
+                Object.entries(this.meta.threadFolders || {}).forEach(([ck, arr]) => {
+                    if (this.accountScope !== 'ALL' && !ck.startsWith(`${this.accountScope}::`)) return;
                     if (Array.isArray(arr)) {
                         for (let i = 0; i < arr.length; i++) {
                             folderCountMap[arr[i]] = (folderCountMap[arr[i]] || 0) + 1;
@@ -8998,10 +9341,10 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const sgList = document.getElementById('sidebarGroupsList');
                 if (sgList) {
                     const groupCountMap = {};
-                    (this.meta.contacts || []).forEach(c => {
+                    this.getUnifiedContacts().forEach(c => {
                         (c.groups || []).forEach(gid => { groupCountMap[gid] = (groupCountMap[gid] || 0) + 1; });
                     });
-                    const sgHtml = (this.meta.contactGroups || []).map(g => {
+                    const sgHtml = this.getScopedContactGroups().map(g => {
                         const cnt = groupCountMap[g.id] || 0;
                         return `
                             <li class="group flex items-center justify-between px-2.5 py-1 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -9017,7 +9360,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                     this.setHtmlIfChanged(sgList, sgHtml);
                 }
 
-                document.getElementById('activeRulesCount').textContent = this.meta.filterRules.length;
+                const scopedRulesCount = this.getScopedFilterRules().length;
+                document.getElementById('activeRulesCount').textContent = scopedRulesCount;
 
                 // Populate Minimized Compact Icon Rail (#sidebarCollapsedNav)
                 const colNav = document.getElementById('sidebarCollapsedNav');
@@ -9056,7 +9400,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         <button onclick="app.openContactsModal()" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
                             <i class="ph-bold ph-address-book text-lg"></i>
                         </button>
-                        <button onclick="app.openFilterModal()" title="Filter Rules (${this.meta.filterRules.length})" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/15">
+                        <button onclick="app.openFilterModal()" title="Filter Rules (${scopedRulesCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/15">
                             <i class="ph-bold ph-funnel text-lg"></i>
                         </button>
                         <button onclick="app.toggleSidebar()" title="Expand Folder Panel" class="mt-auto w-10 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
@@ -9202,23 +9546,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     banner.classList.remove('flex');
                 }
 
-                const bulkBar = document.getElementById('bulkBar');
-                if (this.selectedKeys.size > 0) {
-                    bulkBar.classList.remove('hidden');
-                    bulkBar.classList.add('flex');
-                    document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
-                    document.getElementById('bulkMoveMenu').innerHTML = this.getScopedCustomFolders().map(f => `
-                        <button onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
-                            <span>${esc(f.name)}</span>
-                        </button>
-                    `).join('');
-                } else {
-                    bulkBar.classList.add('hidden');
-                    bulkBar.classList.remove('flex');
-                    const sa = document.getElementById('selectAllBox');
-                    if (sa) sa.checked = false;
-                }
+                this.syncBulkBarUI();
 
                 if (!visible.length) {
                     if (this.isPaginating) {
@@ -9367,9 +9695,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                             </div>
                             <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
                                 <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-amber-50 dark:hover:bg-amber-500/20 ${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500 hover:text-amber-600 dark:hover:text-amber-400'}" title="Pin to Tasks (Select Date &amp; Time)"><i class="${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'ph-fill' : 'ph'} ph-push-pin text-xs"></i></button>
-                                ${!inTrash ? `<button onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>` : ''}
-                                <button onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
-                                <button onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${inTrash ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
+                                ${(inTrash || this.currentFolder === 'spam' || t.inTrash || t.inSpam)
+                                    ? `<button type="button" onclick="app.quickRestoreThread('${esc(t.compositeKey)}')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-[10px] font-semibold inline-flex items-center gap-1 transition-colors" title="Restore to Inbox"><i class="ph-bold ph-arrow-u-up-left text-xs"></i><span>Restore</span></button>`
+                                    : `<button type="button" onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>`}
+                                <button type="button" onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
+                                <button type="button" onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${(inTrash || t.inTrash) ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
                             </div>
                         </div>
                     `;
@@ -9396,22 +9726,69 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
             },
 
+            buildBulkMoveMenuHtml() {
+                const selectedThreads = [...this.selectedKeys]
+                    .map(ck => this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck))
+                    .filter(Boolean);
+                const selectedAccEmails = [...new Set(selectedThreads.map(t => t.accountEmail))];
+                const folders = selectedAccEmails.length === 1
+                    ? this.getScopedCustomFolders(selectedAccEmails[0])
+                    : this.getScopedCustomFolders(this.accountScope);
+
+                const itemsHtml = folders.length
+                    ? folders.map(f => `
+                        <button type="button" onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium transition-colors">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
+                            <span class="truncate">${esc(f.name)}</span>
+                        </button>
+                    `).join('')
+                    : `<div class="px-3 py-2.5 text-[11px] text-slate-400 italic">No custom folders for this Mail ID yet.</div>`;
+
+                return `
+                    <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">Move ${this.selectedKeys.size} Selected To</div>
+                    <div class="py-1">${itemsHtml}</div>
+                    <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left hover:bg-brand-50 dark:hover:bg-slate-800 text-brand-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                            <i class="ph-bold ph-folder-plus"></i><span>+ Create New Folder</span>
+                        </button>
+                    </div>
+                `;
+            },
+
+            toggleBulkMoveMenu(btnEl) {
+                const menu = document.getElementById('bulkMoveMenu');
+                if (!menu) return;
+                const wasHidden = menu.classList.contains('hidden');
+                this.closeAllPopovers();
+                if (!wasHidden) return;
+                menu.innerHTML = this.buildBulkMoveMenuHtml();
+                this.positionFloatingPopover(menu, btnEl || document.getElementById('bulkFolderBtn'), true, 280);
+            },
+
             syncBulkBarUI() {
                 const bulkBar = document.getElementById('bulkBar');
                 if (!bulkBar) return;
+                const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam';
+                const restoreBtn = document.getElementById('bulkRestoreBtn');
+                const archiveBtn = document.getElementById('bulkArchiveBtn');
+                if (restoreBtn) {
+                    restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
+                    restoreBtn.classList.toggle('inline-flex', inTrashOrSpam);
+                }
+                if (archiveBtn) archiveBtn.classList.toggle('hidden', inTrashOrSpam);
+
                 if (this.selectedKeys.size > 0) {
                     bulkBar.classList.remove('hidden');
                     bulkBar.classList.add('flex');
                     document.getElementById('bulkCountLabel').textContent = `${this.selectedKeys.size} selected`;
-                    this.setHtmlIfChanged(document.getElementById('bulkMoveMenu'), this.getScopedCustomFolders().map(f => `
-                        <button onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
-                            <span>${esc(f.name)}</span>
-                        </button>
-                    `).join(''));
+                    const menu = document.getElementById('bulkMoveMenu');
+                    if (menu && !menu.classList.contains('hidden')) {
+                        menu.innerHTML = this.buildBulkMoveMenuHtml();
+                    }
                 } else {
                     bulkBar.classList.add('hidden');
                     bulkBar.classList.remove('flex');
+                    document.getElementById('bulkMoveMenu')?.classList.add('hidden');
                     const sa = document.getElementById('selectAllBox');
                     if (sa) sa.checked = false;
                 }
@@ -10030,6 +10407,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.minimizedComposes.forEach((cid, idx) => {
                     const sess = this.composeSessions.find(s => s.id === cid);
                     if (!sess) return;
+                    if (this.accountScope && this.accountScope !== 'ALL' && sess.fromEmail && sess.fromEmail.toLowerCase() !== this.accountScope.toLowerCase()) return;
                     const sub = (sess.subject || '').trim() || `New Message${this.minimizedComposes.length > 1 ? ` (${idx + 1})` : ''}`;
                     const toHint = (sess.to || '').replace(/"/g, '').split(',')[0].trim();
                     pills.push(`
@@ -10050,6 +10428,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
 
                 this.minimizedThreads.forEach(ck => {
+                    if (this.accountScope && this.accountScope !== 'ALL' && !ck.startsWith(`${this.accountScope}::`)) return;
                     const t = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
                     if (!t) return;
                     pills.push(`
@@ -10291,6 +10670,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.hideContactHoverCardNow();
                         document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');
+                        document.getElementById('bulkMoveMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
                         document.getElementById('editorSizePopover')?.classList.add('hidden');
                     }, { passive: true });
@@ -11995,22 +12375,31 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
             },
 
-            async restoreActiveThread() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+            async quickRestoreThread(ck, silent = false) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
-                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash');
+                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash' || (t.labelIds || []).includes('TRASH'));
+                const wasActive = this.activeKey === ck;
                 t.inTrash = false;
                 t.inSpam = false;
                 t.labelIds = [...new Set([...(t.labelIds || []).filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
-                this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
-                this.removeThreadFromSessionViews(t.compositeKey, vk => vk.includes('::trash::') || vk.includes('::spam::'));
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.selectedKeys.delete(ck);
+                this.removeThreadFromSessionViews(ck, vk => vk.includes('::trash::') || vk.includes('::spam::'));
                 ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
-                this.activeKey = null;
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                }
 
-                this.updateSplitPaneLayout();
-                this.renderSidebar();
-                this.renderThreadList();
-                this.toast('Restored to Inbox');
+                if (!silent) {
+                    if (wasActive) this.updateSplitPaneLayout();
+                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    this.syncBulkBarUI();
+                    this.renderSidebar();
+                    this.schedulePersistFastCache();
+                    this.toast('Restored to Inbox');
+                }
 
                 (async () => {
                     try {
@@ -12018,8 +12407,28 @@ ${(first.snippet || '').slice(0, 110)}`;
                         await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                             method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
                         });
-                    } catch (err) { this.toast(err.message); }
+                    } catch (err) { if (!silent) this.toast(err.message); }
                 })();
+            },
+
+            async bulkRestore() {
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                for (const ck of keys) {
+                    await this.quickRestoreThread(ck, true);
+                }
+                this.updateSplitPaneLayout();
+                this.syncBulkBarUI();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.schedulePersistFastCache();
+                this.toast(`Restored ${keys.length} conversation(s) to Inbox`);
+            },
+
+            async restoreActiveThread() {
+                if (!this.activeKey) return;
+                await this.quickRestoreThread(this.activeKey, false);
             },
 
             async unsnoozeActiveThread() {
@@ -12344,6 +12753,7 @@ ${(first.snippet || '').slice(0, 110)}`;
             // =====================================================================
             async selectAccountScope(scope) {
                 this.accountScope = scope;
+                this._contactsDirty = true;
                 if (scope && scope !== 'ALL') {
                     this.prefs.lastSingleAccount = scope;
                     this.savePrefs();
@@ -12352,11 +12762,18 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const stillVisible = this.getScopedCustomFolders(scope).some(cf => cf.id === this.currentFolder);
                     if (!stillVisible) this.currentFolder = 'inbox';
                 }
+                if (this.contactGroupFilter !== 'ALL' && !this.getScopedContactGroups(scope).some(g => g.id === this.contactGroupFilter)) {
+                    this.contactGroupFilter = 'ALL';
+                }
                 this.activeKey = null;
+                this.readerOnlyMode = false;
                 this.selectedKeys.clear();
                 this.closeAllPopovers();
                 this.resetListScroll();
                 this.resetReaderScroll();
+                this.renderTasks();
+                this.renderMinimizedDock();
+                this.renderSnippetBars();
                 await this.loadCurrentMailbox();
             },
 
@@ -13281,10 +13698,12 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             saveSnippetFromSigModal() {
+                const activeSc = this.sigStudioState?.activeScope || this.accountScope || 'ALL';
+                const accEmail = activeSc === 'GLOBAL' ? 'ALL' : activeSc;
                 const title = document.getElementById('snippetNameIn').value.trim() || `Snippet ${this.meta.snippets.length + 1}`;
                 const html = document.getElementById('sigEditor').innerHTML.trim();
                 if (!html) { this.toast('Write text or add an image first'); return; }
-                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html });
+                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html, accountEmail: accEmail });
                 document.getElementById('snippetNameIn').value = '';
                 this.saveMeta();
                 this.renderSigModalSnippets();
@@ -13296,8 +13715,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const html = document.getElementById('composeEditor').innerHTML.trim();
                 if (!html) { this.toast('Write content in Compose first'); return; }
                 const sub = document.getElementById('compSubject').value.trim();
+                const fromEmail = document.getElementById('compFrom')?.value || (this.accountScope !== 'ALL' ? this.accountScope : 'ALL');
                 const title = sub ? sub.slice(0, 22) : `Template ${this.meta.snippets.length + 1}`;
-                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html });
+                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html, accountEmail: fromEmail });
                 this.saveMeta();
                 this.renderSnippetBars();
                 this.toast(`Saved "${title}" to 1-click snippets`);
@@ -13313,7 +13733,9 @@ ${(first.snippet || '').slice(0, 110)}`;
             renderSigModalSnippets() {
                 const el = document.getElementById('sigSnippetsList');
                 if (!el) return;
-                el.innerHTML = this.meta.snippets.map(s => `
+                const sigSc = this.sigStudioState?.activeScope;
+                const list = (!sigSc || sigSc === 'GLOBAL') ? (this.meta.snippets || []) : this.getScopedSnippets(sigSc);
+                el.innerHTML = list.map(s => `
                     <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
                         <span class="truncate font-medium">${esc(s.title)}</span>
                         <button type="button" onclick="app.deleteSnippet('${esc(s.id)}')" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-trash"></i></button>
@@ -13322,13 +13744,15 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             renderSnippetBars() {
-                const makeBtns = (editorId) => this.meta.snippets.map(s => `
+                const compScope = document.getElementById('compFrom')?.value || this.accountScope;
+                const inlineScope = this.getActiveThreadAccountEmail() || this.accountScope;
+                const makeBtns = (editorId, sc) => this.getScopedSnippets(sc).map(s => `
                     <button type="button" onclick="app.insertSnippet('${esc(s.id)}','${editorId}')" class="px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 text-[11px] font-medium whitespace-nowrap">${esc(s.title)}</button>
                 `).join('');
                 const cBar = document.getElementById('composeSnippetsBar');
                 const iBar = document.getElementById('inlineSnippetsBar');
-                if (cBar) cBar.innerHTML = makeBtns('composeEditor');
-                if (iBar) iBar.innerHTML = makeBtns('inlineReplyEditor');
+                if (cBar) cBar.innerHTML = makeBtns('composeEditor', compScope);
+                if (iBar) iBar.innerHTML = makeBtns('inlineReplyEditor', inlineScope);
             },
 
             insertSnippet(id, editorId) {
@@ -14563,8 +14987,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                     return;
                 }
 
+                const taskOwnerEmail = (threadKey && threadKey.includes('::'))
+                    ? threadKey.split('::')[0]
+                    : ((this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : (this.accounts[0]?.email || ''));
                 this.meta.tasks.unshift({
                     id: 'tsk_' + Date.now(),
+                    accountEmail: taskOwnerEmail,
                     title,
                     due,
                     dueTime,
@@ -14603,8 +15031,12 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const dueTime = timeEl?.value || '';
                 const dueAt = this.computeTaskDueTimestamp(due, dueTime);
 
+                const manualOwnerEmail = (this.accountScope && this.accountScope !== 'ALL')
+                    ? this.accountScope
+                    : (this.accounts[0]?.email || '');
                 this.meta.tasks.unshift({
                     id: 'tsk_' + Date.now(),
+                    accountEmail: manualOwnerEmail,
                     title,
                     due,
                     dueTime,
@@ -14704,7 +15136,7 @@ ${(first.snippet || '').slice(0, 110)}`;
             },
 
             renderTasks() {
-                const tasks = this.meta.tasks || [];
+                const tasks = this.getScopedTasks();
                 const open = tasks.filter(t => !t.done).length;
                 const badgeEl = document.getElementById('taskCountBadge');
                 if (badgeEl) badgeEl.textContent = open;
@@ -14712,24 +15144,33 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (headerBtn) {
                     headerBtn.classList.toggle('pm-tasks-has-open', open > 0);
                     headerBtn.classList.toggle('pm-tasks-empty', open === 0);
+                    headerBtn.title = this.accountScope === 'ALL'
+                        ? `Unified Work Tasks (${open} open across all accounts)`
+                        : `Work Tasks for ${this.accountScope} (${open} open)`;
                 }
                 const el = document.getElementById('tasksListEl');
                 if (!el) return;
+                const scopeNote = this.accountScope === 'ALL'
+                    ? `<div class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between"><span>Unified View (All Mail IDs)</span><span>${open} open</span></div>`
+                    : `<div class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2"><span class="truncate">${esc(this.accountScope)}</span><span class="shrink-0 text-slate-400">${open} open</span></div>`;
                 if (!tasks.length) {
-                    el.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">No tasks yet. Hover any conversation, click Pin on any reply, or add a task above.</div>`;
+                    el.innerHTML = `${scopeNote}<div class="text-center py-8 text-xs text-slate-400">No tasks for ${this.accountScope === 'ALL' ? 'any connected account' : esc(this.accountScope)} yet. Hover any conversation, click Pin on any reply, or add a task above.</div>`;
                     return;
                 }
                 const now = Date.now();
+                const showAccPill = this.accountScope === 'ALL' && this.accounts.length > 1;
                 const sorted = [...tasks].sort((a, b) => {
                     if (Number(a.done) !== Number(b.done)) return Number(a.done) - Number(b.done);
                     const aMs = a.dueAt || this.computeTaskDueTimestamp(a.due, a.dueTime) || Infinity;
                     const bMs = b.dueAt || this.computeTaskDueTimestamp(b.due, b.dueTime) || Infinity;
                     return aMs - bMs;
                 });
-                el.innerHTML = sorted.map(t => {
+                el.innerHTML = scopeNote + sorted.map(t => {
                     const dueMs = t.dueAt || this.computeTaskDueTimestamp(t.due, t.dueTime);
                     const isOverdue = !t.done && Boolean(dueMs && now > dueMs);
                     const dueLabel = this.formatTaskDueLabel(t.due, t.dueTime);
+                    const ownerEm = this.getTaskAccountEmail(t);
+                    const accIdx = Math.max(0, this.accounts.findIndex(a => a.email.toLowerCase() === ownerEm.toLowerCase()));
                     const dueChipCls = t.done
                         ? 'text-slate-400'
                         : (isOverdue
@@ -14744,6 +15185,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 <div class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} break-words">${esc(t.title)}</div>
                                 ${t.msgId && t.senderLabel ? `<div class="text-[10px] text-slate-400 truncate mt-0.5"><i class="ph-bold ph-arrow-bend-up-left"></i> Reply from ${esc(t.senderLabel)}</div>` : ''}
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px]">
+                                    ${showAccPill && ownerEm ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}" title="${esc(ownerEm)}">${esc(ownerEm.split('@')[0])}</span>` : ''}
                                     ${dueLabel ? `<button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="inline-flex items-center gap-1 hover:underline ${dueChipCls}" title="Click to change date &amp; time"><i class="ph-bold ${t.dueTime ? 'ph-clock' : 'ph-calendar-blank'} text-[10px]"></i><span>${esc(dueLabel)}${isOverdue ? ' (Overdue)' : ''}</span></button>` : ''}
                                     ${t.threadKey ? `<button type="button" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline ml-auto">${t.msgId ? 'Open Reply' : 'Open Mail'}</button>` : ''}
                                 </div>
@@ -15074,7 +15516,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     if (!inContactCard && !e.target.closest('[data-contact-email]')) {
                         this.hideContactHoverCardNow();
                     }
-                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal') && !e.target.closest('#pasteModePill')) {
+                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal') && !e.target.closest('#imgUrlModal') && !e.target.closest('#pasteModePill') && !e.target.closest('[onclick*="openLinkModal"]')) {
                         this.clearSelectedImage();
                         this.hideMediaBubble();
                         this.hidePasteModePill();
@@ -15095,12 +15537,19 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const editing = document.activeElement?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
                     if (e.key === 'Escape') {
                         this.closeAllPopovers();
-                        this.clearSelectedImage();
                         this.hideMediaBubble();
                         this.hidePasteModePill();
                         this.hideContactHoverCardNow();
                         document.getElementById('acDropdown')?.classList.add('hidden');
-                        ['linkModal', 'imgUrlModal', 'contactsModal', 'filterModal', 'newFolderModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal', 'confirmModal'].forEach(id => this.closeModal(id));
+                        for (const topModalId of ['confirmModal', 'linkModal', 'imgUrlModal']) {
+                            const mEl = document.getElementById(topModalId);
+                            if (mEl && !mEl.classList.contains('hidden')) {
+                                this.closeModal(topModalId);
+                                return;
+                            }
+                        }
+                        this.clearSelectedImage();
+                        ['contactsModal', 'filterModal', 'newFolderModal', 'folderAccountsModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal'].forEach(id => this.closeModal(id));
                         return;
                     }
                     if (editing || !this.accounts.length) return;
