@@ -40,14 +40,69 @@
         @media (min-width: 1024px) {
             .email-row:hover .quick-actions { opacity: 1; pointer-events: auto; }
         }
-        .gmail-html-body { width: 100%; max-width: 100%; overflow-x: auto; overflow-wrap: anywhere; word-break: break-word; box-sizing: border-box; }
-        .gmail-html-body pre { white-space: pre-wrap; word-break: break-word; max-width: 100%; }
-        .gmail-html-body img {
-            display: inline-block; max-width: 100%; height: auto;
+        #readingPane, #activeReader, #readerScroll, #threadHeadEl, #threadMsgsEl {
+            min-width: 0;
+            max-width: 100%;
+            overflow-x: hidden;
         }
-        .rich-editor table,
+        .gmail-html-body {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            overflow-x: hidden !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+            box-sizing: border-box !important;
+        }
+        .gmail-html-body *,
+        .gmail-html-body *::before,
+        .gmail-html-body *::after {
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+        }
+        .gmail-html-body *:not(img):not(svg) {
+            min-width: 0 !important;
+        }
+        .gmail-html-body,
+        .gmail-html-body div:not(.whitespace-pre-wrap),
+        .gmail-html-body p,
+        .gmail-html-body span,
+        .gmail-html-body td,
+        .gmail-html-body th,
+        .gmail-html-body li,
+        .gmail-html-body a,
+        .gmail-html-body blockquote,
+        .gmail-html-body font,
+        .gmail-html-body center,
+        .gmail-html-body nobr,
+        .gmail-html-body section,
+        .gmail-html-body article,
+        .gmail-html-body header,
+        .gmail-html-body footer {
+            white-space: normal !important;
+        }
+        .gmail-html-body .whitespace-pre-wrap,
+        .gmail-html-body pre,
+        .gmail-html-body code {
+            white-space: pre-wrap !important;
+            word-break: break-word !important;
+            overflow-wrap: anywhere !important;
+            max-width: 100% !important;
+            overflow-x: hidden !important;
+        }
+        .gmail-html-body img {
+            display: inline-block;
+            max-width: 100% !important;
+            height: auto !important;
+        }
+        .rich-editor table {
+            border-collapse: collapse;
+        }
         .gmail-html-body table {
             border-collapse: collapse;
+            max-width: 100% !important;
         }
         .rich-editor table[border]:not([border="0"]):not([role="presentation"]),
         .gmail-html-body table[border]:not([border="0"]) {
@@ -2248,12 +2303,56 @@
         function sanitizeHtml(raw) {
             const docP = new DOMParser().parseFromString(raw || '', 'text/html');
             docP.querySelectorAll('script,iframe,object,embed,meta,base').forEach(e => e.remove());
+            docP.querySelectorAll('style').forEach(st => {
+                if (st.textContent) {
+                    st.textContent = st.textContent
+                        .replace(/white-space\s*:\s*nowrap(\s*!important)?/gi, 'white-space: normal')
+                        .replace(/min-width\s*:\s*[^;}]+/gi, 'min-width: 0');
+                }
+            });
+            const fluidLayoutTags = new Set([
+                'TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR', 'TD', 'TH', 'COL', 'COLGROUP',
+                'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'CENTER', 'BLOCKQUOTE'
+            ]);
             docP.querySelectorAll('*').forEach(el => {
                 [...el.attributes].forEach(a => {
                     if (a.name.toLowerCase().startsWith('on')) el.removeAttribute(a.name);
                 });
+                el.removeAttribute('nowrap');
                 if (el.tagName === 'A') { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
                 if (isThinDividerElement(el)) el.setAttribute('data-pm-divider', '1');
+
+                if (el.style) {
+                    const ws = (el.style.whiteSpace || '').trim().toLowerCase();
+                    if (ws === 'nowrap') el.style.whiteSpace = 'normal';
+                    else if (ws === 'pre') el.style.whiteSpace = 'pre-wrap';
+
+                    if (el.tagName !== 'IMG' && el.style.minWidth) {
+                        el.style.minWidth = '0';
+                    }
+                    if (parseFloat(el.style.marginLeft) < 0) el.style.marginLeft = '0px';
+                    if (parseFloat(el.style.marginRight) < 0) el.style.marginRight = '0px';
+                }
+
+                if (fluidLayoutTags.has(el.tagName) && !el.hasAttribute('data-pm-divider')) {
+                    const wAttrRaw = (el.getAttribute('width') || '').trim();
+                    const wStyleRaw = (el.style?.width || '').trim();
+                    const parseFixedPx = (v) => {
+                        if (!v || v.endsWith('%')) return 0;
+                        const n = parseFloat(v);
+                        if (isNaN(n)) return 0;
+                        return v.toLowerCase().endsWith('pt') ? n * (4 / 3) : n;
+                    };
+                    const fixedPx = Math.max(parseFixedPx(wAttrRaw), parseFixedPx(wStyleRaw));
+                    if (fixedPx > 260) {
+                        el.removeAttribute('width');
+                        if (el.style) {
+                            el.style.width = (el.tagName === 'TD' || el.tagName === 'TH' || el.tagName === 'COL') ? 'auto' : '100%';
+                            el.style.maxWidth = '100%';
+                        }
+                    }
+                }
+
                 // Rescue incoming emails that arrived with white/near-white text & no dark background (prevents invisible text in White Page Mode)
                 if (el.style?.color || el.hasAttribute('color')) {
                     const fgRgba = parseCssColorToRgba(el.style?.color || el.getAttribute('color'));
@@ -2309,9 +2408,9 @@
                     el.removeAttribute('loading');
                     el.setAttribute('decoding', 'async');
                     el.setAttribute('referrerpolicy', 'no-referrer');
-                    // Prevent CSS table auto-layout from collapsing explicit-width email logos/icons to 0px
+                    // Only lock minWidth for tiny icons (<= 48px) so banner/grid images shrink freely
                     const wAttr = parseInt(el.getAttribute('width') || '', 10);
-                    if (wAttr >= 2 && wAttr <= 240 && el.closest('table') && el.style.display !== 'none' && !el.style.minWidth) {
+                    if (wAttr >= 2 && wAttr <= 48 && el.closest('table') && el.style.display !== 'none' && !el.style.minWidth) {
                         el.style.minWidth = `${wAttr}px`;
                     }
                 }
@@ -11496,7 +11595,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 const loadingSkeleton = (!t.fullLoaded && this.currentFolder !== 'snoozed' && mVisIdx === visibleMsgs.length - 1)
                                     ? `<div class="mt-3 space-y-2 animate-pulse"><div class="h-2.5 w-3/4 rounded bg-slate-200/80 dark:bg-slate-800"></div><div class="h-2.5 w-1/2 rounded bg-slate-200/70 dark:bg-slate-800"></div></div>`
                                     : '';
-                                return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed overflow-x-auto">
+                                return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 max-w-full overflow-x-hidden break-words">
                                     ${m.bodyHtml}
                                     ${loadingSkeleton}
                                     ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-xs leading-none tracking-widest inline-flex items-center transition-colors" title="Show / hide trimmed quoted history">&bull;&bull;&bull;</button>` : ''}
@@ -11525,6 +11624,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     `;
                 }).join('');
                 this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
+                this.fitReaderContentToPane();
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
                 const convBar = document.getElementById('convActionButtonsBar');
@@ -11584,7 +11684,101 @@ ${(first.snippet || '').slice(0, 110)}`;
 
             toggleMsgQuotedHistory(btnEl) {
                 const bodyWrap = btnEl?.parentElement?.querySelector?.('.gmail-html-body');
-                if (bodyWrap) bodyWrap.classList.toggle('pm-show-quotes');
+                if (bodyWrap) {
+                    bodyWrap.classList.toggle('pm-show-quotes');
+                    this.fitReaderContentToPane();
+                }
+            },
+
+            fitReaderContentToPane() {
+                const msgsRoot = document.getElementById('threadMsgsEl');
+                if (!msgsRoot) return;
+
+                const readerScroll = document.getElementById('readerScroll');
+                if (readerScroll && !this._readerResizeObs && typeof ResizeObserver !== 'undefined') {
+                    this._readerResizeObs = new ResizeObserver(() => {
+                        if (this._readerFitRaf) cancelAnimationFrame(this._readerFitRaf);
+                        this._readerFitRaf = requestAnimationFrame(() => this.fitReaderContentToPane());
+                    });
+                    this._readerResizeObs.observe(readerScroll);
+                }
+
+                msgsRoot.querySelectorAll('.gmail-html-body').forEach(bodyEl => {
+                    const availW = bodyEl.clientWidth;
+                    if (availW <= 0) return;
+
+                    // Ensure cached messages from earlier versions also have rigid widths/nowrap normalized
+                    if (bodyEl.dataset.pmWrapCleaned !== '1') {
+                        bodyEl.querySelectorAll('style').forEach(st => {
+                            if (st.textContent) {
+                                st.textContent = st.textContent
+                                    .replace(/white-space\s*:\s*nowrap(\s*!important)?/gi, 'white-space: normal')
+                                    .replace(/min-width\s*:\s*[^;}]+/gi, 'min-width: 0');
+                            }
+                        });
+                        bodyEl.querySelectorAll('[nowrap]').forEach(el => el.removeAttribute('nowrap'));
+                        bodyEl.querySelectorAll('[width], [style*="width"]').forEach(el => {
+                            if (el.tagName === 'IMG' || el.hasAttribute('data-pm-divider')) return;
+                            const wAttrRaw = (el.getAttribute('width') || '').trim();
+                            const wStyleRaw = (el.style?.width || '').trim();
+                            const parsePx = (v) => {
+                                if (!v || v.endsWith('%')) return 0;
+                                const n = parseFloat(v);
+                                if (isNaN(n)) return 0;
+                                return v.toLowerCase().endsWith('pt') ? n * (4 / 3) : n;
+                            };
+                            const fixedPx = Math.max(parsePx(wAttrRaw), parsePx(wStyleRaw));
+                            if (fixedPx > 260) {
+                                el.removeAttribute('width');
+                                if (el.style) {
+                                    el.style.width = (el.tagName === 'TD' || el.tagName === 'TH' || el.tagName === 'COL') ? 'auto' : '100%';
+                                    el.style.maxWidth = '100%';
+                                }
+                            }
+                        });
+                        bodyEl.dataset.pmWrapCleaned = '1';
+                    }
+
+                    bodyEl.querySelectorAll('table').forEach(tbl => {
+                        if (tbl.style.tableLayout === 'fixed' && tbl.dataset.pmFittedW === String(availW)) return;
+                        if (tbl.dataset.pmFitted === '1') {
+                            tbl.style.removeProperty('table-layout');
+                            tbl.style.removeProperty('width');
+                        }
+                        const parentAvail = tbl.parentElement?.clientWidth || availW;
+                        if (tbl.scrollWidth > parentAvail + 1 || tbl.offsetWidth > parentAvail + 1) {
+                            tbl.removeAttribute('width');
+                            tbl.querySelectorAll('col, colgroup').forEach(c => {
+                                c.removeAttribute('width');
+                                c.style?.removeProperty('width');
+                            });
+                            const keepIconMaxPx = Math.min(96, Math.floor(parentAvail * 0.28));
+                            let narrowSum = 0;
+                            const directCells = [...tbl.querySelectorAll('th, td')].filter(c => c.closest('table') === tbl);
+                            directCells.forEach(cell => {
+                                if (cell.hasAttribute('data-pm-divider')) return;
+                                const rawW = (cell.getAttribute('width') || cell.style?.width || '').trim();
+                                const px = rawW && !rawW.endsWith('%') ? parseFloat(rawW) : 0;
+                                if (px > 0 && px <= keepIconMaxPx && (narrowSum + px) < parentAvail * 0.5) {
+                                    narrowSum += px;
+                                } else if (px > keepIconMaxPx || rawW) {
+                                    cell.removeAttribute('width');
+                                    if (cell.style?.width && !cell.style.width.endsWith('%')) {
+                                        cell.style.width = 'auto';
+                                    }
+                                }
+                            });
+                            tbl.querySelectorAll('img').forEach(img => {
+                                if (parseFloat(img.style?.minWidth) > 48) img.style.minWidth = '0';
+                            });
+                            tbl.style.setProperty('width', '100%', 'important');
+                            tbl.style.setProperty('max-width', '100%', 'important');
+                            tbl.style.setProperty('table-layout', 'fixed', 'important');
+                            tbl.dataset.pmFitted = '1';
+                            tbl.dataset.pmFittedW = String(availW);
+                        }
+                    });
+                });
             },
 
             useSmartReply(txt) {
