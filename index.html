@@ -1292,6 +1292,9 @@
                     </div>
                     <div class="flex items-center justify-between gap-1.5 pt-0.5">
                         <div class="flex items-center gap-1">
+                            <button type="button" id="taskNewStarBtn" onclick="app.toggleNewTaskStar()" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-[10px] font-medium text-slate-500 dark:text-slate-300 inline-flex items-center gap-1 transition-colors" title="Mark new task as Starred">
+                                <i id="taskNewStarIcon" class="ph ph-star text-xs"></i>
+                            </button>
                             <button type="button" onclick="app.applyDrawerTaskPreset('today17')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[10px] font-medium text-slate-600 dark:text-slate-300">5 PM</button>
                             <button type="button" onclick="app.applyDrawerTaskPreset('tmrw9')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[10px] font-medium text-slate-600 dark:text-slate-300">Tmrw 9 AM</button>
                         </div>
@@ -1904,11 +1907,17 @@
                 </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
-                    <input id="ptModalOpenDrawerCb" type="checkbox" class="rounded text-brand-600">
-                    <span>Open Tasks panel after saving</span>
-                </label>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400 cursor-pointer select-none">
+                        <input id="ptModalStarCb" type="checkbox" class="rounded text-amber-500">
+                        <i class="ph-fill ph-star text-amber-400 text-xs"></i><span>Star task</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                        <input id="ptModalOpenDrawerCb" type="checkbox" class="rounded text-brand-600">
+                        <span>Open Tasks panel</span>
+                    </label>
+                </div>
                 <div class="flex items-center gap-2 ml-auto">
                     <button type="button" onclick="app.closeModal('pinTaskModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Cancel</button>
                     <button type="submit" id="ptModalSubmitBtn" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm">
@@ -4337,10 +4346,13 @@
                         this.syncGmailLabelsWithCustomFolders();
                         this.renderSidebar();
                     });
-                    setTimeout(() => {
-                        this.refreshAttachmentIdsIndex();
+                    // Defer heavy background attachment & contact indexing so opening conversations right after boot has 100% bandwidth
+                    setTimeout(async () => {
+                        await this.waitForUserPriorityClear();
+                        await this.refreshAttachmentIdsIndex();
+                        await this.waitForUserPriorityClear();
                         this.autoSyncAllMailContacts(false);
-                    }, 2200);
+                    }, 6500);
                 }
             },
 
@@ -4613,6 +4625,14 @@
                             this.harvestContactsFromThread(v);
                         });
                     }
+                    const savedFullLRU = await FastDB.get('fullThreadsLRU_v1');
+                    if (Array.isArray(savedFullLRU)) {
+                        savedFullLRU.forEach(([k, v]) => {
+                            if (v?.compositeKey && v.fullLoaded && v.schemaV === 2) {
+                                this.threadCache.set(k, v);
+                            }
+                        });
+                    }
                     const savedActiveFull = await FastDB.get('activeThreadFull_v1');
                     if (savedActiveFull?.compositeKey) {
                         this.threadCache.set(savedActiveFull.compositeKey, savedActiveFull);
@@ -4680,6 +4700,18 @@
                 return false;
             },
 
+            markUserPriorityWindow(ms = 2600) {
+                this._userPriorityUntil = Math.max(this._userPriorityUntil || 0, Date.now() + ms);
+            },
+
+            async waitForUserPriorityClear() {
+                let loops = 0;
+                while (loops < 25 && ((this._activeUserOpenCount || 0) > 0 || Date.now() < (this._userPriorityUntil || 0))) {
+                    loops++;
+                    await sleep(140);
+                }
+            },
+
             schedulePersistFastCache() {
                 if (this.idbSaveTimer) clearTimeout(this.idbSaveTimer);
                 this.idbSaveTimer = setTimeout(() => {
@@ -4700,6 +4732,37 @@
                             }]);
                             FastDB.set('threadCache_v1', liteEntries);
                             FastDB.set('folderCache_v1', [...this.folderCache.entries()]);
+
+                            // Persist up to 45 full-body conversations (prioritizing task-linked + active + recent top threads) for 0ms instant open after reload
+                            const taskThreadKeys = new Set((this.meta.tasks || []).filter(tk => !tk.done && tk.threadKey).map(tk => tk.threadKey));
+                            const fullCandidates = [...this.threadCache.entries()]
+                                .filter(([, t]) => t?.fullLoaded && t.schemaV === 2 && !t._hasDeferredMedia)
+                                .sort(([ka, ta], [kb, tb]) => {
+                                    const aPin = Number(taskThreadKeys.has(ka) || ka === this.activeKey);
+                                    const bPin = Number(taskThreadKeys.has(kb) || kb === this.activeKey);
+                                    if (aPin !== bPin) return bPin - aPin;
+                                    return (tb._lastOpenedAt || tb._fullVerifiedAt || tb.lastDate || 0) - (ta._lastOpenedAt || ta._fullVerifiedAt || ta.lastDate || 0);
+                                })
+                                .slice(0, 45)
+                                .map(([k, t]) => {
+                                    const totalHtmlLen = (t.messages || []).reduce((s, m) => s + (m.bodyHtml?.length || 0), 0);
+                                    if (totalHtmlLen > 650000) return null;
+                                    return [k, {
+                                        ...t,
+                                        messages: (t.messages || []).map(m => ({
+                                            ...m,
+                                            plainBodyText: '',
+                                            attachments: (m.attachments || []).map(a => ({
+                                                ...a,
+                                                inlineData: null,
+                                                previewUrl: (a.previewUrl && a.previewUrl.length <= 120000) ? a.previewUrl : ''
+                                            }))
+                                        }))
+                                    }];
+                                })
+                                .filter(Boolean);
+                            FastDB.set('fullThreadsLRU_v1', fullCandidates);
+
                             if (this.activeKey) {
                                 const actT = this.threadCache.get(this.activeKey);
                                 if (actT?.fullLoaded) FastDB.set('activeThreadFull_v1', actT);
@@ -4715,6 +4778,7 @@
 
             saveMeta() {
                 this._contactsDirty = true;
+                this.meta.metaUpdatedAt = Date.now();
                 if (this._localMetaSaveTimer) clearTimeout(this._localMetaSaveTimer);
                 this._localMetaSaveTimer = setTimeout(() => {
                     try { localStorage.setItem(KEYS.META, JSON.stringify(this.meta)); } catch (_) {}
@@ -5005,13 +5069,17 @@
                         }
                     }
 
-                    // 2. Deep Gmail Header Auto-Harvester (Sent + Anywhere) so 100% of mail contacts are indexed per account
-                    const scanQueries = [
-                        { q: 'in:sent', max: 140, weight: 5 },
-                        { q: '-in:spam -in:trash', max: 180, weight: 2 }
-                    ];
+                    // 2. Deep Gmail Header Auto-Harvester (Batched & Priority-Yielding — zero Gmail burst congestion!)
+                    const alreadyRich = !manualToast && this.harvestedContacts.size >= 60;
+                    const scanQueries = alreadyRich
+                        ? [{ q: 'in:sent', max: 60, weight: 5 }]
+                        : [
+                            { q: 'in:sent', max: 100, weight: 5 },
+                            { q: '-in:spam -in:trash', max: 100, weight: 2 }
+                        ];
                     for (const sq of scanQueries) {
                         try {
+                            if (!manualToast) await this.waitForUserPriorityClear();
                             const list = await this.gmailReq(acc.email, `/threads?maxResults=${sq.max}&q=${encodeURIComponent(sq.q)}`);
                             const rawItems = list.threads || [];
                             const missingIds = [];
@@ -5020,27 +5088,12 @@
                                 if (cached) this.harvestContactsFromThread(cached, sq.weight);
                                 else missingIds.push(it.id);
                             });
-                            await batchRun(missingIds.slice(0, 120), 6, async (tid) => {
-                                try {
-                                    const th = await this.gmailReq(acc.email, `/threads/${tid}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Reply-To`);
-                                    (th.messages || []).forEach(m => {
-                                        const hdrs = m.payload?.headers || [];
-                                        ['From', 'To', 'Cc', 'Reply-To'].forEach(hn => {
-                                            const val = hdrs.find(h => h.name.toLowerCase() === hn.toLowerCase())?.value || '';
-                                            extractEmailsFromHeader(val).forEach(rec => {
-                                                const prev = this.harvestedContacts.get(rec.email);
-                                                if (!prev) discovered++;
-                                                this.harvestedContacts.set(rec.email, {
-                                                    name: rec.name || prev?.name || rec.email.split('@')[0],
-                                                    email: rec.email,
-                                                    freq: (prev?.freq || 0) + sq.weight,
-                                                    accounts: this.mergeContactAccountsList(prev?.accounts, accLow)
-                                                });
-                                            });
-                                        });
-                                    });
-                                } catch (_) {}
-                            });
+                            if (missingIds.length) {
+                                if (!manualToast) await this.waitForUserPriorityClear();
+                                const prevCount = this.harvestedContacts.size;
+                                await this.fetchThreadsBatchMetadata(acc.email, missingIds.slice(0, 80), false);
+                                discovered += Math.max(0, this.harvestedContacts.size - prevCount);
+                            }
                         } catch (_) {}
                     }
                 }
@@ -7109,14 +7162,32 @@
                 const acc = this.accounts.find(a => a.email === email);
                 if (!acc) throw new Error('Account missing');
 
-                const res = await fetch(`${GMAIL_BASE}${path}`, {
-                    ...opts,
-                    headers: {
-                        Authorization: `Bearer ${acc.accessToken}`,
-                        'Content-Type': 'application/json',
-                        ...(opts.headers || {})
+                const isGet = !opts.method || opts.method.toUpperCase() === 'GET';
+                const timeoutMs = opts.timeoutMs || (isGet ? 8500 : 20000);
+                const ctrl = (!opts.signal && typeof AbortController !== 'undefined') ? new AbortController() : null;
+                const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs) : null;
+
+                let res;
+                try {
+                    res = await fetch(`${GMAIL_BASE}${path}`, {
+                        ...opts,
+                        signal: opts.signal || ctrl?.signal,
+                        headers: {
+                            Authorization: `Bearer ${acc.accessToken}`,
+                            'Content-Type': 'application/json',
+                            ...(opts.headers || {})
+                        }
+                    });
+                } catch (netErr) {
+                    if (timer) clearTimeout(timer);
+                    if (isGet && retry < 1) {
+                        await sleep(150);
+                        return this.gmailReq(email, path, opts, retry + 1);
                     }
-                });
+                    throw netErr;
+                } finally {
+                    if (timer) clearTimeout(timer);
+                }
 
                 if (res.status === 401) {
                     const renewed = await this.silentRenewToken(acc);
@@ -7891,8 +7962,8 @@
                     const isBodyText = mime === 'text/html' || mime === 'text/plain';
                     const sizeBytes = Number(p.body?.size || 0);
                     if (!p.body?.data && p.body?.attachmentId && (hasCid || isBodyText || (imgMime && sizeBytes <= 10 * 1024 * 1024))) {
-                        // Only block initial render on missing HTML/plain text OR tiny inline signature icons (<= 80KB) in expanded message!
-                        if (isBodyText || (isExpandedMsg && hasCid && sizeBytes <= 81920)) {
+                        // Only block initial render on missing HTML/plain text body parts — ALL inline CID images hydrate asynchronously in Stage 2!
+                        if (isBodyText && isExpandedMsg) {
                             urgent.push({ msgId: msg.id, part: p });
                         } else {
                             deferred.push({ msgId: msg.id, part: p });
@@ -8283,7 +8354,7 @@
                     const normalized = this.normalizeRawThreadObject(email, raw, format, stubHistoryId || cached?.historyId || '');
                     if (normalized && deferredItems.length > 0) {
                         normalized._hasDeferredMedia = true;
-                        // Stage 2: Hydrate larger inline CID screenshots/photos in the background without blocking conversation render!
+                        // Stage 2: Hydrate inline CID screenshots/icons in the background without blocking conversation render or aborting task focus!
                         this.fetchMessageAttachmentPartsFast(email, deferredItems).then(() => {
                             const upgraded = this.normalizeRawThreadObject(email, raw, 'full', normalized.historyId);
                             if (upgraded) {
@@ -8294,8 +8365,13 @@
                                     const rs = document.getElementById('readerScroll');
                                     const keepTop = rs ? rs.scrollTop : 0;
                                     this.renderReader();
-                                    if (rs) rs.scrollTop = keepTop;
+                                    if (this._pendingFocusLock && this._pendingFocusLock.ck === ck && Date.now() < this._pendingFocusLock.until) {
+                                        this.scrollReaderToTargetMessage(ck, this._pendingFocusLock.msgId, false);
+                                    } else if (rs) {
+                                        rs.scrollTop = keepTop;
+                                    }
                                     FastDB.set('activeThreadFull_v1', upgraded);
+                                    this.schedulePersistFastCache();
                                 }
                             }
                         }).catch(() => {});
@@ -8428,23 +8504,41 @@
                 this._prewarmTimer = setTimeout(() => {
                     const runWarm = async () => {
                         if (this._prewarmGen !== gen || !this.accounts.length) return;
+                        await this.waitForUserPriorityClear();
+                        if (this._prewarmGen !== gen) return;
                         const vis = this.getVisibleThreads();
-                        // Prioritize unread conversations + top 8 visible threads so clicking them opens in 0ms!
+                        // Also prewarm open Work Task linked threads so clicking any task opens in 0ms!
+                        const taskSpecs = (this.meta.tasks || [])
+                            .filter(tk => !tk.done && tk.threadKey && tk.threadKey.includes('::'))
+                            .map(tk => {
+                                const existing = this.threadCache.get(tk.threadKey);
+                                if (existing) return existing;
+                                const sep = tk.threadKey.indexOf('::');
+                                const accEmail = tk.threadKey.slice(0, sep);
+                                const tid = tk.threadKey.slice(sep + 2);
+                                if (!this.accounts.some(a => a.email === accEmail) || !tid) return null;
+                                return { compositeKey: tk.threadKey, accountEmail: accEmail, id: tid, fullLoaded: false, schemaV: 0 };
+                            })
+                            .filter(Boolean);
                         const candidates = [
+                            ...taskSpecs.slice(0, 6),
                             ...vis.slice(0, 15).filter(t => t.unread),
-                            ...vis.slice(0, 8)
+                            ...vis.slice(0, 10)
                         ].filter((t, idx, arr) =>
                             t && (!t.fullLoaded || t.schemaV !== 2) && arr.findIndex(x => x.compositeKey === t.compositeKey) === idx
-                        ).slice(0, 8);
+                        ).slice(0, 12);
                         if (!candidates.length) return;
                         await batchRun(candidates, 2, async (t) => {
                             if (this._prewarmGen !== gen) return;
+                            await this.waitForUserPriorityClear();
+                            if (this._prewarmGen !== gen) return;
                             await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
                         });
+                        this.schedulePersistFastCache();
                     };
                     if (window.requestIdleCallback) window.requestIdleCallback(() => runWarm(), { timeout: 1200 });
                     else runWarm();
-                }, 160);
+                }, 220);
             },
 
             cancelHoverPrefetch() {
@@ -9092,6 +9186,10 @@
 
                 while (this.loadReqId === reqId && pageNum < maxPagesToFetch) {
                     pageNum++;
+                    if (pageNum > 1) {
+                        await this.waitForUserPriorityClear();
+                        if (this.loadReqId !== reqId) return;
+                    }
                     const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
                     if (!activeAccs.length) break;
 
@@ -10347,7 +10445,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                                             const openTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
                                             if (!openTask) return '';
                                             const dueBadge = this.formatTaskDueShort(openTask.due, openTask.dueTime);
-                                            return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTask.title)}"><i class="ph-fill ph-push-pin text-[10px]"></i><span>${esc(dueBadge || 'Task')}</span></span>`;
+                                            return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTask.title)}">${openTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}<span>${esc(dueBadge || 'Task')}</span></span>`;
                                         })()}
                                         ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ${rowHasDraft ? '' : 'ml-auto'}" title="Has attachment"></i>` : ''}
                                         ${draftInlineBtns}
@@ -10806,9 +10904,140 @@ ${(first.snippet || '').slice(0, 110)}`;
                 return stateChanged;
             },
 
+            renderReaderLoadingSkeleton(compositeKey, placeholderMeta = null) {
+                const sep = (compositeKey || '').indexOf('::');
+                const accEmail = sep > 0 ? compositeKey.slice(0, sep) : '';
+                const subj = placeholderMeta?.subject || 'Loading conversation…';
+                const sender = placeholderMeta?.sender || accEmail || 'Fetching message';
+                const snip = placeholderMeta?.snippet || 'Retrieving full message content from Gmail…';
+                const headEl = document.getElementById('threadHeadEl');
+                const msgsEl = document.getElementById('threadMsgsEl');
+                if (headEl) {
+                    headEl.innerHTML = `
+                        <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 block">Loading Conversation</span>
+                            <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug break-words">${esc(subj)}</h1>
+                            ${accEmail ? `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${esc(accEmail)}</span>` : ''}
+                        </div>
+                    `;
+                }
+                if (msgsEl) {
+                    msgsEl.innerHTML = `
+                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3 animate-pulse">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+                                <div class="space-y-1.5 flex-1 min-w-0">
+                                    <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">${esc(sender)}</div>
+                                    <div class="h-2.5 w-1/3 rounded bg-slate-200 dark:bg-slate-800"></div>
+                                </div>
+                            </div>
+                            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                                <div class="text-xs text-slate-500 dark:text-slate-400">${esc(snip)}</div>
+                                <div class="h-3 w-5/6 rounded bg-slate-200/80 dark:bg-slate-800"></div>
+                                <div class="h-3 w-2/3 rounded bg-slate-200/70 dark:bg-slate-800"></div>
+                            </div>
+                        </article>
+                    `;
+                }
+                document.getElementById('smartRepliesEl').innerHTML = '';
+                const convBar = document.getElementById('convActionButtonsBar');
+                if (convBar) convBar.innerHTML = '';
+            },
+
+            scrollReaderToTargetMessage(ck, focusMsgId = null, applyPulse = true) {
+                if (this.activeKey !== ck) return;
+                const rs = document.getElementById('readerScroll');
+                if (!rs) return;
+
+                if (focusMsgId) {
+                    this.hiddenMsgIds[ck]?.delete(focusMsgId);
+                    this.collapsedMsgIds[ck]?.delete(focusMsgId);
+                }
+
+                const findTargetCard = () => {
+                    if (focusMsgId) {
+                        const exact = document.getElementById(`msgCard_${focusMsgId}`);
+                        if (exact) return exact;
+                    }
+                    const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
+                    return allCards[allCards.length - 1] || null;
+                };
+
+                const alignCard = (smooth = false) => {
+                    if (this.activeKey !== ck) return;
+                    const card = findTargetCard();
+                    if (!card) return;
+                    const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
+                    if (!focusMsgId && allCards.length <= 1) {
+                        rs.scrollTop = 0;
+                    } else if (focusMsgId && allCards[0] === card) {
+                        rs.scrollTop = 0;
+                    } else {
+                        const rsRect = rs.getBoundingClientRect();
+                        const cardRect = card.getBoundingClientRect();
+                        const targetTop = Math.max(0, rs.scrollTop + (cardRect.top - rsRect.top) - 12);
+                        if (smooth && Math.abs(rs.scrollTop - targetTop) > 40) {
+                            rs.scrollTo({ top: targetTop, left: 0, behavior: 'smooth' });
+                        } else {
+                            rs.scrollTop = targetTop;
+                        }
+                    }
+
+                    if (applyPulse) {
+                        const resolvedMid = focusMsgId || (card.id || '').replace(/^msgCard_/, '');
+                        if (this._jumpHighlightTimer) clearTimeout(this._jumpHighlightTimer);
+                        document.querySelectorAll('.pm-reply-jump-highlight').forEach(el => el.classList.remove('pm-reply-jump-highlight'));
+                        this._activeJumpHighlight = { ck, msgId: resolvedMid, until: Date.now() + 2600 };
+                        card.classList.add('pm-reply-jump-highlight');
+                        this._jumpHighlightTimer = setTimeout(() => {
+                            card.classList.remove('pm-reply-jump-highlight');
+                            if (resolvedMid) document.getElementById(`msgCard_${resolvedMid}`)?.classList.remove('pm-reply-jump-highlight');
+                            this._activeJumpHighlight = null;
+                        }, 2600);
+                    }
+                };
+
+                alignCard(false);
+                requestAnimationFrame(() => {
+                    alignCard(false);
+                    setTimeout(() => {
+                        if (this._pendingFocusLock && this._pendingFocusLock.ck === ck && !this._pendingFocusLock.userScrolled) {
+                            alignCard(false);
+                        }
+                    }, 120);
+                });
+            },
+
             async openThread(compositeKey, opts = {}) {
+                const openSeq = ++this._openThreadSeq || (this._openThreadSeq = 1);
+                this.cancelHoverPrefetch();
+                this.markUserPriorityWindow(2800);
+                if (this._prewarmTimer) clearTimeout(this._prewarmTimer);
+                this._prewarmGen = (this._prewarmGen || 0) + 1;
+
                 const prevKey = this.activeKey;
                 const nextReaderOnly = Boolean(opts.readerOnly);
+                const focusMsgId = opts.focusMsgId ? String(opts.focusMsgId).trim() : null;
+                const shouldHighlightFocus = Boolean(opts.highlightOnOpen || focusMsgId);
+
+                if (shouldHighlightFocus) {
+                    this._pendingFocusLock = {
+                        ck: compositeKey,
+                        msgId: focusMsgId,
+                        until: Date.now() + 3500,
+                        userScrolled: false
+                    };
+                    const rs = document.getElementById('readerScroll');
+                    if (rs && !rs._pmWheelBound) {
+                        rs._pmWheelBound = true;
+                        const markManual = () => { if (this._pendingFocusLock) this._pendingFocusLock.userScrolled = true; };
+                        rs.addEventListener('wheel', markManual, { passive: true });
+                        rs.addEventListener('touchmove', markManual, { passive: true });
+                    }
+                } else if (prevKey !== compositeKey) {
+                    this._pendingFocusLock = null;
+                }
+
                 // Capture the exact visual offset of the clicked row BEFORE right-panel expansion narrows #listPane
                 const rowAnchor = !nextReaderOnly ? this.captureThreadListAnchor(compositeKey) : null;
                 if (rowAnchor?.wasVisible) {
@@ -10825,25 +11054,48 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 this.hideContactHoverCardNow?.();
 
+                const rBar = document.getElementById('readerLoadingBar');
+                const snoozedT = this.meta.snoozed?.[compositeKey] || null;
                 const cachedT = this.threadCache.get(compositeKey);
                 const listT = this.threads.find(x => x.compositeKey === compositeKey);
                 let t = (cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
                     ? cachedT
-                    : (listT || cachedT);
+                    : (listT || cachedT || snoozedT);
+
+                // If thread is not in memory yet (e.g. clicked from Tasks right after boot or archived thread), open Reader immediately in 0ms with skeleton!
                 if (!t && compositeKey && compositeKey.includes('::')) {
                     const sep = compositeKey.indexOf('::');
                     const accEmail = compositeKey.slice(0, sep);
                     const threadId = compositeKey.slice(sep + 2);
                     if (this.accounts.some(a => a.email === accEmail) && threadId) {
-                        try { t = await this.fetchThreadSummary(accEmail, threadId, 'full'); } catch (_) {}
+                        this.updateSplitPaneLayout();
+                        if (wasDocked) this.renderMinimizedDock();
+                        rBar?.classList.remove('hidden');
+                        this.renderReaderLoadingSkeleton(compositeKey, opts.placeholderMeta || null);
+                        this.resetReaderScroll();
+                        this._activeUserOpenCount = (this._activeUserOpenCount || 0) + 1;
+                        try {
+                            t = await this.fetchThreadSummary(accEmail, threadId, 'full', Boolean(opts.forceFreshCheck));
+                        } catch (_) {} finally {
+                            this._activeUserOpenCount = Math.max(0, (this._activeUserOpenCount || 1) - 1);
+                        }
+                        if (this._openThreadSeq !== openSeq || this.activeKey !== compositeKey) return;
                     }
                 }
+
                 if (!t) {
+                    rBar?.classList.add('hidden');
                     this.activeKey = null;
                     this.readerOnlyMode = false;
                     this.updateSplitPaneLayout();
                     this.toast('Could not load linked conversation.');
                     return;
+                }
+
+                t._lastOpenedAt = Date.now();
+                if (focusMsgId) {
+                    this.hiddenMsgIds[compositeKey]?.delete(focusMsgId);
+                    this.collapsedMsgIds[compositeKey]?.delete(focusMsgId);
                 }
 
                 // Check unread state across ALL references (both listT and cachedT) so prewarmed threads never miss marking read!
@@ -10898,7 +11150,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                 if (wasDocked) this.renderMinimizedDock();
                 this.renderReader();
 
-                if (typeof opts.restoreReaderScrollTop === 'number') {
+                if (shouldHighlightFocus && (t.fullLoaded || !focusMsgId || t.messages?.some(m => m.id === focusMsgId))) {
+                    this.scrollReaderToTargetMessage(compositeKey, focusMsgId, true);
+                } else if (typeof opts.restoreReaderScrollTop === 'number') {
                     const rs = document.getElementById('readerScroll');
                     if (rs) {
                         rs.scrollTop = opts.restoreReaderScrollTop;
@@ -10923,34 +11177,37 @@ ${(first.snippet || '').slice(0, 110)}`;
                     }
                 });
 
-                // Pause background pre-warmer briefly while user's selected conversation opens so it gets 100% network priority
-                if (this._prewarmTimer) clearTimeout(this._prewarmTimer);
-                this._prewarmGen = (this._prewarmGen || 0) + 1;
-
-                const rBar = document.getElementById('readerLoadingBar');
                 if (t.fullLoaded && t.schemaV === 2) {
                     rBar?.classList.add('hidden');
                     FastDB.set('activeThreadFull_v1', t);
+                    this.schedulePersistFastCache();
                     this.saveViewState();
-                    // Silent non-blocking accuracy revalidation if cached thread hasn't been checked in >15s
-                    if (this.currentFolder !== 'snoozed' && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 15000))) {
+                    // Silent non-blocking accuracy revalidation if cached thread hasn't been checked in >25s
+                    if (this.currentFolder !== 'snoozed' && !t.snoozedUntil && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 25000))) {
                         this.verifyAndRefreshOpenThreadIfChanged(compositeKey).catch(() => {});
                     }
                     return;
                 }
 
                 this.saveViewState();
-                if (this.currentFolder !== 'snoozed') {
+                if (this.currentFolder !== 'snoozed' && !t.snoozedUntil) {
                     rBar?.classList.remove('hidden');
+                    this._activeUserOpenCount = (this._activeUserOpenCount || 0) + 1;
                     try {
                         const full = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(opts.forceFreshCheck), t.historyId || '');
+                        if (this._openThreadSeq !== openSeq) return;
                         if (full) {
                             full.unread = false;
                             full.labelIds = (full.labelIds || []).filter(l => l !== 'UNREAD');
+                            full._lastOpenedAt = Date.now();
                             this.replaceThreadEverywhere(full);
                             this.applyThreadReadStateLocally(compositeKey, false, { syncBadges: false, syncDom: !this.readerOnlyMode, persist: true });
                             FastDB.set('activeThreadFull_v1', full);
                             if (this.activeKey === compositeKey) {
+                                if (focusMsgId) {
+                                    this.hiddenMsgIds[compositeKey]?.delete(focusMsgId);
+                                    this.collapsedMsgIds[compositeKey]?.delete(focusMsgId);
+                                }
                                 const rs = document.getElementById('readerScroll');
                                 const currentScroll = rs?.scrollTop || 0;
                                 const targetScroll = typeof opts.restoreReaderScrollTop === 'number'
@@ -10958,7 +11215,9 @@ ${(first.snippet || '').slice(0, 110)}`;
                                     : currentScroll;
                                 const userAlreadyScrolled = targetScroll > 40;
                                 this.renderReader();
-                                if (typeof opts.restoreReaderScrollTop === 'number' || userAlreadyScrolled) {
+                                if (shouldHighlightFocus) {
+                                    this.scrollReaderToTargetMessage(compositeKey, focusMsgId, true);
+                                } else if (typeof opts.restoreReaderScrollTop === 'number' || userAlreadyScrolled) {
                                     if (rs) {
                                         rs.scrollTop = targetScroll;
                                         requestAnimationFrame(() => { rs.scrollTop = targetScroll; });
@@ -10973,6 +11232,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                             }
                         }
                     } catch (_) {} finally {
+                        this._activeUserOpenCount = Math.max(0, (this._activeUserOpenCount || 1) - 1);
                         if (this.activeKey === compositeKey) rBar?.classList.add('hidden');
                     }
                 }
@@ -11608,14 +11868,20 @@ ${(first.snippet || '').slice(0, 110)}`;
                     `;
                 }).join('');
 
-                // Initialize default collapse state for multi-message threads (expand newest AND any search-matched messages!)
+                // Initialize default collapse state for multi-message threads (expand newest, search-matched, AND any task-focused reply!)
                 const matchedMsgSet = new Set(this.searchQuery ? (t._searchMatchedMsgIds || []) : []);
-                if (!this.collapsedMsgIds[t.compositeKey]) {
+                if (this._pendingFocusLock && this._pendingFocusLock.ck === t.compositeKey && this._pendingFocusLock.msgId) {
+                    matchedMsgSet.add(this._pendingFocusLock.msgId);
+                }
+                if (!this._collapsedInitCount) this._collapsedInitCount = {};
+                const prevInitCount = this._collapsedInitCount[t.compositeKey] || 0;
+                if (!this.collapsedMsgIds[t.compositeKey] || (t.fullLoaded && prevInitCount < t.messages.length)) {
                     const defCollapsed = new Set();
                     t.messages.slice(0, -1).forEach(m => {
                         if (!matchedMsgSet.has(m.id) && !m.isDraft) defCollapsed.add(m.id);
                     });
                     this.collapsedMsgIds[t.compositeKey] = defCollapsed;
+                    this._collapsedInitCount[t.compositeKey] = t.messages.length;
                 } else if (matchedMsgSet.size > 0) {
                     matchedMsgSet.forEach(mid => this.collapsedMsgIds[t.compositeKey].delete(mid));
                 }
@@ -15901,6 +16167,57 @@ ${(first.snippet || '').slice(0, 110)}`;
                 this.saveViewState();
             },
 
+            toggleNewTaskStar() {
+                this._newTaskStarred = !this._newTaskStarred;
+                const btn = document.getElementById('taskNewStarBtn');
+                const icon = document.getElementById('taskNewStarIcon');
+                if (icon) {
+                    icon.className = this._newTaskStarred ? 'ph-fill ph-star text-amber-400 text-xs' : 'ph ph-star text-xs';
+                }
+                if (btn) {
+                    btn.classList.toggle('border-amber-400', Boolean(this._newTaskStarred));
+                    btn.classList.toggle('bg-amber-50', Boolean(this._newTaskStarred));
+                }
+            },
+
+            setTaskFilterMode(mode) {
+                this._taskFilterMode = mode === 'starred' ? 'starred' : 'all';
+                this.renderTasks();
+            },
+
+            toggleTaskStar(id) {
+                const t = (this.meta.tasks || []).find(x => x.id === id);
+                if (!t) return;
+                t.starred = !t.starred;
+                this.saveMeta();
+                this.renderTasks();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+            },
+
+            moveTask(id, direction) {
+                const all = this.meta.tasks || [];
+                const scoped = this.getScopedTasks();
+                const filterStarred = this._taskFilterMode === 'starred';
+                const targetTask = scoped.find(x => x.id === id);
+                if (!targetTask) return;
+
+                // Reorder within the currently displayed group (active tasks reorder freely among active tasks; completed among completed)
+                const groupList = scoped.filter(x => Boolean(x.done) === Boolean(targetTask.done) && (!filterStarred || x.starred));
+                const idxInGroup = groupList.findIndex(x => x.id === id);
+                const swapIdxInGroup = idxInGroup + direction;
+                if (idxInGroup < 0 || swapIdxInGroup < 0 || swapIdxInGroup >= groupList.length) return;
+
+                const neighbor = groupList[swapIdxInGroup];
+                const posA = all.findIndex(x => x.id === targetTask.id);
+                const posB = all.findIndex(x => x.id === neighbor.id);
+                if (posA < 0 || posB < 0) return;
+
+                [all[posA], all[posB]] = [all[posB], all[posA]];
+                this.saveMeta();
+                this.renderTasks();
+            },
+
             openPinTaskModal(compositeKey = null, msgId = null, editTaskId = null) {
                 this.closeAllPopovers();
                 const ctxBox = document.getElementById('ptModalContextBox');
@@ -15911,6 +16228,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const titleIn = document.getElementById('ptModalTitleIn');
                 const dateIn = document.getElementById('ptModalDateIn');
                 const timeIn = document.getElementById('ptModalTimeIn');
+                const starCb = document.getElementById('ptModalStarCb');
                 const headingEl = document.getElementById('ptModalHeading');
                 const submitBtn = document.getElementById('ptModalSubmitBtn');
 
@@ -15943,6 +16261,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     titleIn.value = existing.title || '';
                     dateIn.value = existing.due || this.getLocalDateStr();
                     timeIn.value = existing.dueTime || '';
+                    if (starCb) starCb.checked = Boolean(existing.starred);
                     this.openModal('pinTaskModal');
                     setTimeout(() => titleIn.focus(), 40);
                     return;
@@ -15992,6 +16311,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const defDt = this.getDefaultNextHalfHourTime();
                 dateIn.value = defDt.dateStr;
                 timeIn.value = defDt.timeStr;
+                if (starCb) starCb.checked = false;
 
                 this.openModal('pinTaskModal');
                 setTimeout(() => {
@@ -16007,6 +16327,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const due = document.getElementById('ptModalDateIn')?.value || this.getLocalDateStr();
                 const dueTime = document.getElementById('ptModalTimeIn')?.value || '';
                 const dueAt = this.computeTaskDueTimestamp(due, dueTime);
+                const starred = Boolean(document.getElementById('ptModalStarCb')?.checked);
                 const openDrawerAfter = Boolean(document.getElementById('ptModalOpenDrawerCb')?.checked);
 
                 const { editTaskId, threadKey, msgId, senderLabel, snippetPreview } = this.pinTaskState || {};
@@ -16018,6 +16339,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         existing.due = due;
                         existing.dueTime = dueTime;
                         existing.dueAt = dueAt;
+                        existing.starred = starred;
                         existing.notifiedDue = false;
                     }
                     this.closeModal('pinTaskModal');
@@ -16039,6 +16361,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     due,
                     dueTime,
                     dueAt,
+                    starred,
                     done: false,
                     notifiedDue: false,
                     threadKey: threadKey || null,
@@ -16046,6 +16369,11 @@ ${(first.snippet || '').slice(0, 110)}`;
                     senderLabel: senderLabel || '',
                     snippetPreview: snippetPreview || ''
                 });
+
+                if (threadKey && threadKey.includes('::')) {
+                    this.prefetchThreadOnHover(threadKey, true);
+                    this.schedulePersistFastCache();
+                }
 
                 this.closeModal('pinTaskModal');
                 this.saveMeta();
@@ -16072,6 +16400,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 const due = dueEl?.value || this.getLocalDateStr();
                 const dueTime = timeEl?.value || '';
                 const dueAt = this.computeTaskDueTimestamp(due, dueTime);
+                const isStarred = Boolean(this._newTaskStarred);
 
                 const manualOwnerEmail = (this.accountScope && this.accountScope !== 'ALL')
                     ? this.accountScope
@@ -16083,6 +16412,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     due,
                     dueTime,
                     dueAt,
+                    starred: isStarred,
                     done: false,
                     notifiedDue: false,
                     threadKey: null,
@@ -16092,6 +16422,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                 });
                 if (titleEl) titleEl.value = '';
                 if (timeEl) timeEl.value = '';
+                if (this._newTaskStarred) this.toggleNewTaskStar();
                 this.saveMeta();
                 this.renderTasks();
                 const scheduleSummary = this.formatTaskDueLabel(due, dueTime);
@@ -16120,58 +16451,22 @@ ${(first.snippet || '').slice(0, 110)}`;
             async openTaskLinkedMail(taskId) {
                 const tk = (this.meta.tasks || []).find(x => x.id === taskId);
                 if (!tk?.threadKey) return;
-                // Close Tasks drawer and open in Right-Panel-Only reader mode for unobstructed full-width reading
+                // Close Tasks drawer immediately and hand exact focusMsgId + placeholderMeta directly to openThread!
                 this.toggleTasksDrawer(false, true);
                 if (tk.msgId) {
                     this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
                     this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
                 }
-                await this.openThread(tk.threadKey, { readerOnly: true });
-                const rs = document.getElementById('readerScroll');
-                const applyJumpHighlight = (cardEl, msgIdVal) => {
-                    if (!cardEl) return;
-                    if (this._jumpHighlightTimer) clearTimeout(this._jumpHighlightTimer);
-                    document.querySelectorAll('.pm-reply-jump-highlight').forEach(el => el.classList.remove('pm-reply-jump-highlight'));
-                    this._activeJumpHighlight = { ck: tk.threadKey, msgId: msgIdVal, until: Date.now() + 2400 };
-                    void cardEl.offsetWidth;
-                    cardEl.classList.add('pm-reply-jump-highlight');
-                    this._jumpHighlightTimer = setTimeout(() => {
-                        cardEl.classList.remove('pm-reply-jump-highlight');
-                        document.getElementById(`msgCard_${msgIdVal}`)?.classList.remove('pm-reply-jump-highlight');
-                        this._activeJumpHighlight = null;
-                    }, 2400);
-                };
-                if (tk.msgId) {
-                    this.hiddenMsgIds[tk.threadKey]?.delete(tk.msgId);
-                    this.collapsedMsgIds[tk.threadKey]?.delete(tk.msgId);
-                    this.renderReader();
-                    requestAnimationFrame(() => {
-                        const card = document.getElementById(`msgCard_${tk.msgId}`);
-                        if (rs && card) {
-                            const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
-                            if (allCards.length <= 1 || allCards[0] === card) {
-                                rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-                            } else {
-                                const rsRect = rs.getBoundingClientRect();
-                                const cardRect = card.getBoundingClientRect();
-                                const targetTop = Math.max(0, rs.scrollTop + (cardRect.top - rsRect.top) - 12);
-                                rs.scrollTo({ top: targetTop, left: 0, behavior: 'smooth' });
-                            }
-                            applyJumpHighlight(card, tk.msgId);
-                        }
-                    });
-                } else if (rs) {
-                    rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-                    requestAnimationFrame(() => {
-                        rs.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-                        const allCards = [...rs.querySelectorAll('#threadMsgsEl > article')];
-                        const targetCard = allCards[allCards.length - 1] || null;
-                        if (targetCard) {
-                            const fallbackMsgId = (targetCard.id || '').replace(/^msgCard_/, '');
-                            applyJumpHighlight(targetCard, fallbackMsgId);
-                        }
-                    });
-                }
+                await this.openThread(tk.threadKey, {
+                    readerOnly: true,
+                    focusMsgId: tk.msgId || null,
+                    highlightOnOpen: true,
+                    placeholderMeta: {
+                        subject: tk.title || 'Linked Task Conversation',
+                        sender: tk.senderLabel || '',
+                        snippet: tk.snippetPreview || ''
+                    }
+                });
             },
 
             checkDueTaskReminders() {
@@ -16200,6 +16495,7 @@ ${(first.snippet || '').slice(0, 110)}`;
             renderTasks() {
                 const tasks = this.getScopedTasks();
                 const open = tasks.filter(t => !t.done).length;
+                const starredCount = tasks.filter(t => !t.done && t.starred).length;
                 const badgeEl = document.getElementById('taskCountBadge');
                 if (badgeEl) badgeEl.textContent = open;
                 const headerBtn = document.getElementById('headerTasksBtn');
@@ -16212,22 +16508,37 @@ ${(first.snippet || '').slice(0, 110)}`;
                 }
                 const el = document.getElementById('tasksListEl');
                 if (!el) return;
+
+                const filterStarred = this._taskFilterMode === 'starred';
+                const filterPills = `
+                    <div class="inline-flex items-center rounded-md bg-white dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700 shrink-0 text-[10px]">
+                        <button type="button" onclick="app.setTaskFilterMode('all')" class="px-1.5 py-0.5 rounded font-semibold transition-colors ${!filterStarred ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'}">All (${open})</button>
+                        <button type="button" onclick="app.setTaskFilterMode('starred')" class="px-1.5 py-0.5 rounded font-semibold inline-flex items-center gap-0.5 transition-colors ${filterStarred ? 'bg-amber-500 text-white' : 'text-slate-500 hover:text-amber-500'}"><i class="ph-fill ph-star ${filterStarred ? 'text-white' : 'text-amber-400'} text-[9px]"></i><span>${starredCount}</span></button>
+                    </div>
+                `;
                 const scopeNote = this.accountScope === 'ALL'
-                    ? `<div class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between"><span>Unified View (All Mail IDs)</span><span>${open} open</span></div>`
-                    : `<div class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2"><span class="truncate">${esc(this.accountScope)}</span><span class="shrink-0 text-slate-400">${open} open</span></div>`;
-                if (!tasks.length) {
-                    el.innerHTML = `${scopeNote}<div class="text-center py-8 text-xs text-slate-400">No tasks for ${this.accountScope === 'ALL' ? 'any connected account' : esc(this.accountScope)} yet. Hover any conversation, click Pin on any reply, or add a task above.</div>`;
+                    ? `<div class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1.5"><span class="truncate">Unified Tasks</span>${filterPills}</div>`
+                    : `<div class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-1.5"><span class="truncate">${esc(this.accountScope.split('@')[0])}</span>${filterPills}</div>`;
+
+                const filteredTasks = filterStarred ? tasks.filter(t => t.starred) : tasks;
+                if (!filteredTasks.length) {
+                    el.innerHTML = `${scopeNote}<div class="text-center py-8 text-xs text-slate-400">${filterStarred ? 'No starred tasks yet. Click the ★ icon beside any task to star it.' : `No tasks for ${this.accountScope === 'ALL' ? 'any connected account' : esc(this.accountScope)} yet. Hover any conversation, click Pin on any reply, or add a task above.`}</div>`;
                     return;
                 }
                 const now = Date.now();
                 const showAccPill = this.accountScope === 'ALL' && this.accounts.length > 1;
-                const sorted = [...tasks].sort((a, b) => {
-                    if (Number(a.done) !== Number(b.done)) return Number(a.done) - Number(b.done);
-                    const aMs = a.dueAt || this.computeTaskDueTimestamp(a.due, a.dueTime) || Infinity;
-                    const bMs = b.dueAt || this.computeTaskDueTimestamp(b.due, b.dueTime) || Infinity;
-                    return aMs - bMs;
-                });
-                el.innerHTML = scopeNote + sorted.map(t => {
+
+                // Preserve exact user-chosen manual order within Open tasks and Completed tasks!
+                const openGroup = filteredTasks.filter(t => !t.done);
+                const doneGroup = filteredTasks.filter(t => t.done);
+                const ordered = [...openGroup, ...doneGroup];
+
+                el.innerHTML = scopeNote + ordered.map(t => {
+                    const groupArr = t.done ? doneGroup : openGroup;
+                    const idxInGroup = groupArr.findIndex(x => x.id === t.id);
+                    const isFirstInGroup = idxInGroup <= 0;
+                    const isLastInGroup = idxInGroup < 0 || idxInGroup >= groupArr.length - 1;
+
                     const dueMs = t.dueAt || this.computeTaskDueTimestamp(t.due, t.dueTime);
                     const isOverdue = !t.done && Boolean(dueMs && now > dueMs);
                     const dueLabel = this.formatTaskDueLabel(t.due, t.dueTime);
@@ -16240,20 +16551,41 @@ ${(first.snippet || '').slice(0, 110)}`;
                             : (t.dueTime
                                 ? 'px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
                                 : 'text-slate-400'));
+                    const cardBorderCls = t.done
+                        ? 'opacity-60 bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800'
+                        : (t.starred
+                            ? 'bg-amber-50/35 dark:bg-slate-800 border-amber-300/80 dark:border-amber-500/40 shadow-2xs'
+                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700');
+                    const linkedClickAttr = t.threadKey
+                        ? `onclick="app.openTaskLinkedMail('${esc(t.id)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}')"`
+                        : '';
                     return `
-                        <div class="p-2.5 rounded-xl border text-xs ${t.done ? 'opacity-60 bg-slate-50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'} flex items-start gap-2">
-                            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="mt-0.5 rounded text-brand-600 cursor-pointer shrink-0">
+                        <div class="p-2.5 rounded-xl border text-xs transition-colors ${cardBorderCls} flex items-start gap-2">
+                            <div class="flex flex-col items-center gap-1.5 pt-0.5 shrink-0">
+                                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="rounded text-brand-600 cursor-pointer" title="Mark complete / incomplete">
+                                <button type="button" onclick="event.stopPropagation();app.toggleTaskStar('${esc(t.id)}')" class="p-0.5 rounded transition-colors ${t.starred ? 'text-amber-400 hover:text-amber-500' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}" title="${t.starred ? 'Unstar task' : 'Star task'}">
+                                    <i class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm leading-none"></i>
+                                </button>
+                            </div>
                             <div class="flex-1 min-w-0">
-                                <div class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} break-words">${esc(t.title)}</div>
-                                ${t.msgId && t.senderLabel ? `<div class="text-[10px] text-slate-400 truncate mt-0.5"><i class="ph-bold ph-arrow-bend-up-left"></i> Reply from ${esc(t.senderLabel)}</div>` : ''}
+                                <div ${linkedClickAttr} class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} ${t.threadKey ? 'cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition-colors' : ''} break-words" ${t.threadKey ? 'title="Click to open exact linked conversation"' : ''}>${esc(t.title)}</div>
+                                ${t.msgId && t.senderLabel ? `<div ${linkedClickAttr} class="text-[10px] text-slate-400 truncate mt-0.5 ${t.threadKey ? 'cursor-pointer hover:underline' : ''}"><i class="ph-bold ph-arrow-bend-up-left"></i> Reply from ${esc(t.senderLabel)}</div>` : ''}
                                 <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px]">
                                     ${showAccPill && ownerEm ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}" title="${esc(ownerEm)}">${esc(ownerEm.split('@')[0])}</span>` : ''}
                                     ${dueLabel ? `<button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="inline-flex items-center gap-1 hover:underline ${dueChipCls}" title="Click to change date &amp; time"><i class="ph-bold ${t.dueTime ? 'ph-clock' : 'ph-calendar-blank'} text-[10px]"></i><span>${esc(dueLabel)}${isOverdue ? ' (Overdue)' : ''}</span></button>` : ''}
-                                    ${t.threadKey ? `<button type="button" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline ml-auto">${t.msgId ? 'Open Reply' : 'Open Mail'}</button>` : ''}
+                                    ${t.threadKey ? `<button type="button" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}', true)" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white font-semibold inline-flex items-center gap-1 ml-auto transition-colors"><i class="ph-bold ph-arrow-square-out text-[10px]"></i><span>${t.msgId ? 'Open Reply' : 'Open Mail'}</span></button>` : ''}
                                 </div>
                             </div>
                             <div class="flex items-center gap-0.5 shrink-0">
-                                <button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400" title="Edit task date &amp; time"><i class="ph ph-pencil-simple"></i></button>
+                                <div class="flex flex-col mr-0.5">
+                                    <button type="button" ${isFirstInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', -1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task up">
+                                        <i class="ph-bold ph-caret-up text-[11px]"></i>
+                                    </button>
+                                    <button type="button" ${isLastInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', 1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task down">
+                                        <i class="ph-bold ph-caret-down text-[11px]"></i>
+                                    </button>
+                                </div>
+                                <button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400" title="Edit task"><i class="ph ph-pencil-simple"></i></button>
                                 <button type="button" onclick="app.deleteTask('${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Delete task"><i class="ph ph-trash"></i></button>
                             </div>
                         </div>
@@ -16274,6 +16606,8 @@ ${(first.snippet || '').slice(0, 110)}`;
                         this.meta = {
                             ...this.meta,
                             ...data,
+                            tasks: localNewer ? (this.meta.tasks || data.tasks || []) : (data.tasks || this.meta.tasks || []),
+                            folderOrder: localNewer ? (this.meta.folderOrder || data.folderOrder) : (data.folderOrder || this.meta.folderOrder),
                             signatures: localNewer ? (this.meta.signatures || data.signatures || {}) : (data.signatures || this.meta.signatures || {}),
                             signatureCatalog: localNewer ? (this.meta.signatureCatalog || data.signatureCatalog || {}) : (data.signatureCatalog || this.meta.signatureCatalog || {}),
                             signatureDefaults: localNewer ? (this.meta.signatureDefaults || data.signatureDefaults || {}) : (data.signatureDefaults || this.meta.signatureDefaults || {}),
