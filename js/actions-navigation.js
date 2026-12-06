@@ -1,0 +1,970 @@
+// PureMail v45 — Mail Actions (Delete/Archive/Spam/Snooze/Bulk), Navigation & Adv Search
+import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js';
+
+export const actionsNavigationMethods = {
+            // =====================================================================
+            // MAIL ACTIONS: DELETE, ARCHIVE, SPAM, SNOOZE, IMPORTANT & BULK
+            // =====================================================================
+            surgicallyRemoveThreadRow(ck, splitLayoutChanged = false) {
+                const listEl = document.getElementById('threadListEl');
+                const visible = this.getVisibleThreads();
+                const cntEl = document.getElementById('listCount');
+                if (cntEl) cntEl.textContent = visible.length;
+
+                if (!listEl || visible.length === 0) {
+                    this.renderThreadList();
+                    return;
+                }
+                const rowEl = listEl.querySelector(`[data-ck="${CSS.escape(ck)}"]`);
+                if (rowEl) {
+                    rowEl.remove();
+                    listEl._pmLastHtml = null;
+                    if (splitLayoutChanged) {
+                        // Update subject line clamping class in-place without regenerating 80 DOM rows!
+                        listEl.querySelectorAll('.email-row [title]').forEach(subEl => {
+                            subEl.classList.remove('line-clamp-2', 'break-words');
+                            subEl.classList.add('truncate');
+                        });
+                    }
+                    if (this.selectedKeys.has(ck)) {
+                        this.selectedKeys.delete(ck);
+                        this.syncBulkBarUI();
+                    }
+                } else {
+                    this.renderThreadList();
+                }
+            },
+
+            purgeThreadLocally(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                this.purgeComposeSessionsForThread(ck, t?.id || null);
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.removeThreadFromSessionViews(ck);
+                this.threadCache.delete(ck);
+                this.selectedKeys.delete(ck);
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
+                if (t) this.knownIds[t.accountEmail]?.delete(t.id);
+                if (this.activeKey === ck) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                }
+            },
+
+            async quickDeleteThread(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+
+                if (this.currentFolder === 'trash' || t.inTrash) {
+                    this.confirm('Delete Forever?', `Permanently delete "${t.subject}" from Gmail? This cannot be undone.`, () => {
+                        const accEmail = t.accountEmail;
+                        const tid = t.id;
+                        const wasActive = this.activeKey === ck;
+                        this.purgeThreadLocally(ck);
+                        if (wasActive) this.updateSplitPaneLayout();
+                        this.surgicallyRemoveThreadRow(ck, wasActive);
+                        this.renderMinimizedDock();
+                        this.schedulePersistFastCache();
+                        this.toast('Permanently deleted forever');
+                        this.gmailReq(accEmail, `/threads/${tid}`, { method: 'DELETE' }).catch(err => {
+                            this.toast(`Permanent delete failed: ${err.message}`);
+                        });
+                    });
+                    return;
+                }
+
+                let unreadChanged = false;
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) { acc.unread--; unreadChanged = true; }
+                }
+                const wasActive = this.activeKey === ck;
+                const hadDocked = this.minimizedThreads.includes(ck);
+
+                this.purgeComposeSessionsForThread(ck, t.id);
+                t.inTrash = true;
+                t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.selectedKeys.delete(ck);
+                this.minimizedThreads = this.minimizedThreads.filter(k => k !== ck);
+                this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'trash', 'ALL', '')));
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                    this.updateSplitPaneLayout();
+                }
+
+                this.surgicallyRemoveThreadRow(ck, wasActive);
+                this.syncBulkBarUI();
+                if (hadDocked) this.renderMinimizedDock();
+                if (unreadChanged) {
+                    this.updateDocTitle();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                }
+                this.schedulePersistFastCache();
+
+                this.toast('Moved to Trash', async () => {
+                    t.inTrash = false;
+                    t.labelIds = [...(t.labelIds || []).filter(l => l !== 'TRASH'), 'INBOX'];
+                    this.completedViews.clear();
+                    await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' }).catch(() => {});
+                    await this.loadCurrentMailbox(true);
+                });
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' }).catch(err => {
+                    this.toast(`Trash failed: ${err.message}`);
+                });
+            },
+
+            deleteActiveThread() { if (this.activeKey) this.quickDeleteThread(this.activeKey); },
+
+            emptyTrashNow() {
+                const trashItems = [...this.threads];
+                if (!trashItems.length) return;
+                this.confirm('Empty Trash Now?', `Permanently delete all ${trashItems.length} conversation(s) in Trash forever?`, () => {
+                    trashItems.forEach(t => this.purgeThreadLocally(t.compositeKey));
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                    this.renderMinimizedDock();
+                    this.schedulePersistFastCache();
+                    this.toast('Trash emptied permanently');
+                    batchRun(trashItems, 8, (t) =>
+                        this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {})
+                    );
+                });
+            },
+
+            async quickRestoreThread(ck, silent = false) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash' || (t.labelIds || []).includes('TRASH'));
+                const wasActive = this.activeKey === ck;
+                t.inTrash = false;
+                t.inSpam = false;
+                t.labelIds = [...new Set([...(t.labelIds || []).filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.selectedKeys.delete(ck);
+                this.removeThreadFromSessionViews(ck, vk => vk.includes('::trash::') || vk.includes('::spam::'));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                }
+
+                if (!silent) {
+                    if (wasActive) this.updateSplitPaneLayout();
+                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    this.syncBulkBarUI();
+                    this.renderSidebar();
+                    this.schedulePersistFastCache();
+                    this.toast('Restored to Inbox');
+                }
+
+                (async () => {
+                    try {
+                        if (wasTrash) await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
+                        await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
+                        });
+                    } catch (err) { if (!silent) this.toast(err.message); }
+                })();
+            },
+
+            async bulkRestore() {
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                for (const ck of keys) {
+                    await this.quickRestoreThread(ck, true);
+                }
+                this.updateSplitPaneLayout();
+                this.syncBulkBarUI();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.schedulePersistFastCache();
+                this.toast(`Restored ${keys.length} conversation(s) to Inbox`);
+            },
+
+            async restoreActiveThread() {
+                if (!this.activeKey) return;
+                await this.quickRestoreThread(this.activeKey, false);
+            },
+
+            async unsnoozeActiveThread() {
+                const ck = this.activeKey;
+                const t = this.meta.snoozed?.[ck] || this.threadCache.get(ck);
+                if (!t) return;
+                delete t.snoozedUntil;
+                delete this.meta.snoozed[ck];
+                t.labelIds = [...new Set([...(t.labelIds || []), 'INBOX'])];
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
+                this.activeKey = null;
+                this.saveMeta();
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast('Unsnoozed back to Inbox');
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'] })
+                }).catch(() => {});
+            },
+
+            async toggleImportantActive() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                t.important = !t.important;
+                t.labelIds = t.important ? [...new Set([...(t.labelIds || []), 'IMPORTANT'])] : (t.labelIds || []).filter(l => l !== 'IMPORTANT');
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'important', 'ALL', '')));
+
+                const impBtn = document.getElementById('readerImportantBtn');
+                if (impBtn) impBtn.innerHTML = `<i class="${t.important ? 'ph-fill text-amber-500' : 'ph'} ph-bookmark-simple text-lg"></i>`;
+                if (this.currentFolder === 'important' && !t.important) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== t.compositeKey);
+                    this.activeKey = null;
+                    this.updateSplitPaneLayout();
+                }
+                this.renderThreadList();
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST', body: JSON.stringify(t.important ? { addLabelIds: ['IMPORTANT'] } : { removeLabelIds: ['IMPORTANT'] })
+                }).catch(() => {});
+            },
+
+            async quickArchiveThread(ck, silent = false) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                let unreadChanged = false;
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) { acc.unread--; unreadChanged = true; }
+                }
+                const wasActive = this.activeKey === ck;
+                t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::'));
+                if (wasActive) {
+                    this.closeInlineReplyBox(false);
+                    this.activeKey = null;
+                }
+
+                if (!silent) {
+                    if (wasActive) this.updateSplitPaneLayout();
+                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    if (unreadChanged) {
+                        this.updateDocTitle();
+                        this.renderAccountControls();
+                        this.renderSidebar();
+                    }
+                    this.schedulePersistFastCache();
+                    this.toast('Conversation archived');
+                }
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST', body: JSON.stringify({ removeLabelIds: ['INBOX'] })
+                }).catch(() => {});
+            },
+
+            archiveActiveThread() { if (this.activeKey) this.quickArchiveThread(this.activeKey); },
+
+            async spamActiveThread() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                const ck = t.compositeKey;
+                if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc && acc.unread > 0) acc.unread--;
+                }
+                t.inSpam = true;
+                t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'SPAM'];
+                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                this.removeThreadFromSessionViews(ck, vk => !vk.includes('::spam::'));
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'spam', 'ALL', '')));
+                this.activeKey = null;
+
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast('Reported as Spam');
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST', body: JSON.stringify({ addLabelIds: ['SPAM'], removeLabelIds: ['INBOX'] })
+                }).catch(() => {});
+            },
+
+            async toggleStarThread(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                t.starred = !t.starred;
+                t.labelIds = t.starred ? [...new Set([...(t.labelIds || []), 'STARRED'])] : (t.labelIds || []).filter(l => l !== 'STARRED');
+                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'starred', 'ALL', '')));
+
+                // 0ms surgical DOM update without rebuilding list or reader!
+                if (this.currentFolder === 'starred' && !t.starred) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                    if (this.activeKey === ck) this.activeKey = null;
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                } else {
+                    const rowStar = document.querySelector(`#threadListEl [data-ck="${CSS.escape(ck)}"] [data-row-star="1"]`);
+                    if (rowStar) rowStar.className = `${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm`;
+                }
+                if (this.activeKey === ck) {
+                    this.renderReader();
+                }
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST', body: JSON.stringify(t.starred ? { addLabelIds: ['STARRED'] } : { removeLabelIds: ['STARRED'] })
+                }).catch(() => {});
+            },
+
+            async quickToggleUnread(ck) {
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!t) return;
+                const nextUnread = !t.unread;
+                this.applyThreadReadStateLocally(ck, nextUnread, {
+                    syncBadges: true,
+                    syncDom: this.quickTab !== 'unread',
+                    persist: true
+                });
+                if (this.quickTab === 'unread') {
+                    this.renderThreadList();
+                }
+
+                this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST',
+                    body: JSON.stringify(nextUnread ? { addLabelIds: ['UNREAD'] } : { removeLabelIds: ['UNREAD'] })
+                }).then(() => {
+                    const opt = this._optimisticReadState?.get(ck);
+                    if (opt && opt.unread === nextUnread) opt.until = Date.now() + 8000;
+                }).catch(() => {});
+            },
+
+            markActiveUnread() {
+                if (!this.activeKey) return;
+                const ck = this.activeKey;
+                const rowAnchor = this.captureThreadListAnchor(ck) || this.captureThreadListAnchor();
+                this.activeKey = null;
+                this.resetReaderScroll();
+                this._suppressListAutoAnchor = true;
+                try {
+                    this.updateSplitPaneLayout();
+                    this.quickToggleUnread(ck);
+                    if (rowAnchor) this.restoreThreadListAnchor(rowAnchor);
+                } finally {
+                    this._suppressListAutoAnchor = false;
+                }
+            },
+
+            snoozeActive(untilLabel) {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                if (!t) return;
+                this.closeAllPopovers();
+                t.snoozedUntil = untilLabel;
+                this.meta.snoozed[t.compositeKey] = t;
+                this.saveMeta();
+                this.quickArchiveThread(t.compositeKey, true);
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.toast(`Snoozed until ${untilLabel}`);
+            },
+
+            toggleSelectThread(ck, checked) {
+                if (checked) this.selectedKeys.add(ck);
+                else this.selectedKeys.delete(ck);
+                // 0ms surgical update — no 80-row list rebuild on checkbox click!
+                const rowCb = document.querySelector(`#threadListEl [data-ck="${CSS.escape(ck)}"] [data-row-cb="1"]`);
+                if (rowCb && rowCb.checked !== checked) rowCb.checked = checked;
+                this.syncBulkBarUI();
+            },
+
+            toggleSelectAll(checked) {
+                const vis = this.getVisibleThreads();
+                if (checked) vis.forEach(t => this.selectedKeys.add(t.compositeKey));
+                else this.selectedKeys.clear();
+                document.querySelectorAll('#threadListEl [data-row-cb="1"]').forEach(cb => { cb.checked = checked; });
+                this.syncBulkBarUI();
+            },
+
+            clearSelection() {
+                if (!this.selectedKeys.size) return;
+                this.selectedKeys.clear();
+                document.querySelectorAll('#threadListEl [data-row-cb="1"]').forEach(cb => { cb.checked = false; });
+                const sa = document.getElementById('selectAllBox');
+                if (sa) {
+                    sa.checked = false;
+                    sa.indeterminate = false;
+                }
+                this.syncBulkBarUI();
+            },
+
+            async bulkRead(markRead) {
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                const targets = [];
+                const nextUnread = !markRead;
+                for (const ck of keys) {
+                    const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                    if (!t || Boolean(t.unread) === nextUnread) continue;
+                    this.applyThreadReadStateLocally(ck, nextUnread, {
+                        syncBadges: false,
+                        syncDom: this.quickTab !== 'unread',
+                        persist: false
+                    });
+                    targets.push(t);
+                }
+                this.syncBulkBarUI();
+                this.updateDocTitle();
+                this.renderAccountControls();
+                this.renderSidebar();
+                if (this.quickTab === 'unread') {
+                    this.renderThreadList();
+                }
+                this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                this.schedulePersistFastCache();
+                this.toast(`Marked ${keys.length} conversation(s) as ${markRead ? 'read' : 'unread'}`);
+
+                batchRun(targets, 8, (t) =>
+                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                        method: 'POST',
+                        body: JSON.stringify(markRead ? { removeLabelIds: ['UNREAD'] } : { addLabelIds: ['UNREAD'] })
+                    }).catch(() => {})
+                );
+            },
+
+            async bulkMoveToFolder(folderId) {
+                this.closeAllPopovers();
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                const skipInbox = this.currentFolder === 'inbox';
+                for (const ck of keys) {
+                    this.assignThreadToCustomFolder(ck, folderId, skipInbox, true);
+                }
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                this.toast(`Moved ${keys.length} conversation(s) to ${f?.name || 'folder'}`);
+            },
+
+            async bulkArchive() {
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                for (const ck of keys) {
+                    this.quickArchiveThread(ck, true);
+                }
+                this.updateDocTitle();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderThreadList();
+                this.schedulePersistFastCache();
+                this.toast(`Archived ${keys.length} conversation(s)`);
+            },
+
+            async bulkDeleteAction() {
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                if (this.currentFolder === 'trash') {
+                    this.confirm('Delete Selected Forever?', `Permanently delete ${keys.length} conversation(s)?`, () => {
+                        const targets = keys.map(ck => this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck)).filter(Boolean);
+                        this.selectedKeys.clear();
+                        keys.forEach(ck => this.purgeThreadLocally(ck));
+                        this.updateSplitPaneLayout();
+                        this.renderThreadList();
+                        this.renderMinimizedDock();
+                        this.schedulePersistFastCache();
+                        this.toast(`Permanently deleted ${targets.length} conversation(s)`);
+                        batchRun(targets, 8, (t) =>
+                            this.gmailReq(t.accountEmail, `/threads/${t.id}`, { method: 'DELETE' }).catch(() => {})
+                        );
+                    });
+                } else {
+                    const keySet = new Set(keys);
+                    const targets = [];
+                    this.selectedKeys.clear();
+                    for (const ck of keys) {
+                        const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                        if (t) {
+                            if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                                const acc = this.accounts.find(a => a.email === t.accountEmail);
+                                if (acc && acc.unread > 0) acc.unread--;
+                            }
+                            this.purgeComposeSessionsForThread(ck, t.id);
+                            t.inTrash = true;
+                            t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
+                            targets.push(t);
+                        } else {
+                            this.purgeComposeSessionsForThread(ck, null);
+                        }
+                        this.removeThreadFromSessionViews(ck, vk => !vk.includes('::trash::'));
+                        if (this.activeKey === ck) {
+                            this.activeKey = null;
+                            this.resetInlineReplyDOM();
+                        }
+                    }
+                    this.threads = this.threads.filter(x => !keySet.has(x.compositeKey));
+                    this.completedViews.delete(this.getViewCacheKey(this.accountScope, 'trash', 'ALL', ''));
+                    this.updateDocTitle();
+                    this.updateSplitPaneLayout();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    this.schedulePersistFastCache();
+                    this.toast(`Moved ${keys.length} conversation(s) to Trash`);
+
+                    batchRun(targets, 8, (t) =>
+                        this.gmailReq(t.accountEmail, `/threads/${t.id}/trash`, { method: 'POST' }).catch(() => {})
+                    );
+                }
+            },
+
+            // =====================================================================
+            // NAVIGATION & ADVANCED GMAIL SEARCH
+            // =====================================================================
+            async selectAccountScope(scope) {
+                this.accountScope = scope;
+                this._contactsDirty = true;
+                if (scope && scope !== 'ALL') {
+                    this.prefs.lastSingleAccount = scope;
+                    this.savePrefs();
+                }
+                if (this.meta.customFolders.some(cf => cf.id === this.currentFolder)) {
+                    const stillVisible = this.getScopedCustomFolders(scope).some(cf => cf.id === this.currentFolder);
+                    if (!stillVisible) this.currentFolder = 'inbox';
+                }
+                if (this.contactGroupFilter !== 'ALL' && !this.getScopedContactGroups(scope).some(g => g.id === this.contactGroupFilter)) {
+                    this.contactGroupFilter = 'ALL';
+                }
+                this.activeKey = null;
+                this.readerOnlyMode = false;
+                this.selectedKeys.clear();
+                this.closeAllPopovers();
+                this.resetListScroll();
+                this.resetReaderScroll();
+                this.renderTasks();
+                this.renderMinimizedDock();
+                this.renderSnippetBars();
+                await this.loadCurrentMailbox();
+            },
+
+            async selectFolder(folderId) {
+                this.currentFolder = folderId;
+                this.activeKey = null;
+                this.searchQuery = '';
+                document.getElementById('searchInput').value = '';
+                document.getElementById('clearSearchBtn').classList.add('hidden');
+                this.selectedKeys.clear();
+                this.toggleMobileSidebar(false);
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox();
+            },
+
+            async selectCategory(catId) {
+                this.currentCategory = catId;
+                this.activeKey = null;
+                this.resetListScroll();
+                this.resetReaderScroll();
+                const allInboxKey = this.getViewCacheKey(this.accountScope, 'inbox', 'ALL', '');
+                if (this.currentFolder === 'inbox' && !this.searchQuery && this.completedViews.has(allInboxKey) && this.viewMap.has(allInboxKey)) {
+                    const allInbox = this.viewMap.get(allInboxKey) || [];
+                    const filtered = catId === 'ALL' ? allInbox : allInbox.filter(t => t.category === catId);
+                    const catKey = this.getViewCacheKey();
+                    this.viewMap.set(catKey, filtered);
+                    this.completedViews.add(catKey);
+                    this.threads = filtered;
+                    this.updateSplitPaneLayout();
+                    this.renderCategoryTabs();
+                    this.renderThreadList();
+                    this.saveViewState();
+                    return;
+                }
+                await this.loadCurrentMailbox();
+            },
+
+            setQuickTab(tab) {
+                this.quickTab = tab;
+                this.renderLimit = 80;
+                document.querySelectorAll('.qtab-btn').forEach(b => {
+                    const on = b.dataset.qtab === tab;
+                    b.className = on
+                        ? 'qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs'
+                        : 'qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500';
+                });
+                this.resetListScroll();
+                this.renderThreadList();
+                this.saveViewState();
+            },
+
+            syncSearchClearBtn() {
+                const inp = document.getElementById('searchInput');
+                const clearBtn = document.getElementById('clearSearchBtn');
+                if (!clearBtn) return;
+                const hasText = Boolean((inp?.value || '').length > 0 || this.searchQuery);
+                clearBtn.classList.toggle('hidden', !hasText);
+            },
+
+            syncAdvInputClearBtn(inp) {
+                if (!inp?.id) return;
+                const btn = document.querySelector(`[data-adv-clear="${CSS.escape(inp.id)}"]`);
+                if (btn) btn.classList.toggle('hidden', !(inp.value || '').length);
+            },
+
+            clearAdvInput(inputId) {
+                const inp = document.getElementById(inputId);
+                if (!inp) return;
+                inp.value = '';
+                this.syncAdvInputClearBtn(inp);
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                inp.focus();
+            },
+
+            closeAdvSearchPopover() {
+                document.getElementById('advSearchPopover')?.classList.add('hidden');
+                document.getElementById('acDropdown')?.classList.add('hidden');
+            },
+
+            syncSearchAttModeButtonUI() {
+                const btn = document.getElementById('searchAttModeBtn');
+                if (btn) {
+                    if (this.searchIncludeAttachments) {
+                        btn.className = 'px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-emerald-600 text-white shadow-2xs shrink-0';
+                        btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">+ Attach</span>';
+                        btn.title = 'Attachment Search ON (Searching Mail + Inside Attachments) — Click for Mail Text Only';
+                    } else {
+                        btn.className = 'px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0';
+                        btn.innerHTML = '<i class="ph-bold ph-paperclip text-xs opacity-60"></i><span class="hidden sm:inline">Mail Only</span>';
+                        btn.title = 'Attachment Search OFF (Mail Text Only — Excludes words inside attachments) — Click to include attachments';
+                    }
+                }
+                const advAttCb = document.getElementById('asSearchInAtt');
+                if (advAttCb) advAttCb.checked = Boolean(this.searchIncludeAttachments);
+            },
+
+            async toggleSearchIncludeAttachments() {
+                await this.setSearchIncludeAttachments(!this.searchIncludeAttachments);
+            },
+
+            async setSearchIncludeAttachments(includeAtt) {
+                this.searchIncludeAttachments = Boolean(includeAtt);
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
+                const inp = document.getElementById('searchInput');
+                if (!document.getElementById('acDropdown')?.classList.contains('hidden') && inp) {
+                    this.updateAutocompleteForInput(inp);
+                }
+                if (this.searchQuery) {
+                    this.resetListScroll();
+                    await this.loadCurrentMailbox(true);
+                } else {
+                    this.toast(this.searchIncludeAttachments
+                        ? 'Search mode: Mail + Attachments enabled'
+                        : 'Search mode: Mail Text Only (attachments excluded)');
+                }
+            },
+
+            async runSearchWithAttachmentChoice(includeAtt) {
+                this._suppressOutsideCloseUntil = Date.now() + 400;
+                this.searchIncludeAttachments = Boolean(includeAtt);
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                const inp = document.getElementById('searchInput');
+                this.searchQuery = (inp?.value || '').trim();
+                if (!this.searchQuery) return;
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.remove('hidden');
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            openAdvSearchPopover() {
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.renderScopeDropdownInSearch();
+                // Pre-fill Advanced Search fields from current search box if user typed plain words
+                const curIn = document.getElementById('searchInput')?.value?.trim() || '';
+                if (curIn) {
+                    const ast = parseSearchQueryAST(curIn);
+                    const asHasEl = document.getElementById('asHas');
+                    if (asHasEl && !asHasEl.value.trim() && (ast.plainWords.length || ast.quotedPhrases.length)) {
+                        const rebuilt = [
+                            ...ast.quotedPhrases.map(p => `"${p}"`),
+                            ...ast.plainWords
+                        ].join(' ');
+                        asHasEl.value = rebuilt;
+                    }
+                }
+                const exactEl = document.getElementById('asExactWord');
+                if (exactEl) exactEl.checked = this.searchExactMatch !== false;
+                const searchInAttEl = document.getElementById('asSearchInAtt');
+                if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
+                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) this.syncAdvInputClearBtn(el);
+                });
+                this.syncAdvChipHighlights();
+                this.togglePopover('advSearchPopover');
+            },
+
+            async runQuickOperatorSearch(qStr) {
+                this._suppressOutsideCloseUntil = Date.now() + 400;
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                const inp = document.getElementById('searchInput');
+                if (inp) inp.value = qStr;
+                this.searchQuery = qStr.trim();
+                this.activeKey = null;
+                document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            setSearchSort(mode) {
+                this.searchSortBy = mode;
+                this.threads = this.sortSearchResults(this.threads);
+                this.resetListScroll();
+                this.renderAll();
+            },
+
+            async setSearchPrecision(exact) {
+                this.searchExactMatch = Boolean(exact);
+                this.searchFallbackUsed = false;
+                const exactCb = document.getElementById('asExactWord');
+                if (exactCb) exactCb.checked = this.searchExactMatch;
+                this.resetListScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            async setSearchPlace(placeMode) {
+                this.searchScopeMode = placeMode;
+                this.resetListScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            async runSearchForm(e) {
+                e.preventDefault();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.searchQuery = document.getElementById('searchInput').value.trim();
+                this.activeKey = null;
+                if (this.quickTab !== 'all') this.setQuickTab('all');
+                document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
+                this.closeAllPopovers();
+                this.resetListScroll();
+                this.resetReaderScroll();
+                if (!this.searchQuery) {
+                    await this.loadCurrentMailbox();
+                    return;
+                }
+                // Default to searching the entire mail place with relevance ranking
+                if (!this.searchScopeMode) this.searchScopeMode = 'anywhere';
+                await this.loadCurrentMailbox(true);
+            },
+
+            async clearSearch() {
+                const hadActiveSearch = Boolean(this.searchQuery);
+                this.searchQuery = '';
+                this.searchFallbackUsed = false;
+                const sInp = document.getElementById('searchInput');
+                if (sInp) sInp.value = '';
+                this.syncSearchClearBtn();
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.resetAdvSearch();
+                if (!hadActiveSearch) {
+                    sInp?.focus();
+                    return;
+                }
+                this.activeKey = null;
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox();
+            },
+
+            syncAdvChipHighlights() {
+                this.advSelectedChips = this.advSelectedChips || new Set();
+                const unreadOn = Boolean(document.getElementById('asUnread')?.checked);
+                const attOn = Boolean(document.getElementById('asAtt')?.checked);
+                const starredOn = this.advSelectedChips.has('is:starred');
+                const impOn = this.advSelectedChips.has('is:important');
+                const last7dOn = document.getElementById('asDateWithin')?.value === '7d';
+                const larger5MOn = document.getElementById('asSizeOp')?.value === 'larger'
+                    && document.getElementById('asSizeVal')?.value.trim() === '5'
+                    && document.getElementById('asSizeUnit')?.value === 'M';
+
+                const stateMap = {
+                    'is:unread': unreadOn,
+                    'has:attachment': attOn,
+                    'is:starred': starredOn,
+                    'is:important': impOn,
+                    'newer_than:7d': last7dOn,
+                    'larger:5M': larger5MOn
+                };
+
+                document.querySelectorAll('[data-adv-chip]').forEach(btn => {
+                    const key = btn.dataset.advChip;
+                    const active = Boolean(stateMap[key]);
+                    btn.className = active
+                        ? 'px-2.5 py-1 rounded-full bg-brand-600 text-white font-semibold shadow-2xs transition-colors'
+                        : 'px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-slate-700 font-medium transition-colors';
+                });
+            },
+
+            quickChip(op) {
+                this.advSelectedChips = this.advSelectedChips || new Set();
+                if (op === 'is:unread') {
+                    const cb = document.getElementById('asUnread');
+                    if (cb) cb.checked = !cb.checked;
+                } else if (op === 'has:attachment') {
+                    const cb = document.getElementById('asAtt');
+                    if (cb) cb.checked = !cb.checked;
+                } else if (op === 'is:starred' || op === 'is:important') {
+                    if (this.advSelectedChips.has(op)) this.advSelectedChips.delete(op);
+                    else this.advSelectedChips.add(op);
+                } else if (op === 'newer_than:7d') {
+                    const sel = document.getElementById('asDateWithin');
+                    if (sel) sel.value = sel.value === '7d' ? '' : '7d';
+                } else if (op === 'larger:5M') {
+                    const opEl = document.getElementById('asSizeOp');
+                    const valEl = document.getElementById('asSizeVal');
+                    const unitEl = document.getElementById('asSizeUnit');
+                    if (opEl && valEl && unitEl) {
+                        const isCurrently5M = opEl.value === 'larger' && valEl.value.trim() === '5' && unitEl.value === 'M';
+                        if (isCurrently5M) {
+                            valEl.value = '';
+                        } else {
+                            opEl.value = 'larger';
+                            valEl.value = '5';
+                            unitEl.value = 'M';
+                        }
+                    }
+                }
+                this.syncAdvChipHighlights();
+            },
+
+            resetAdvSearch() {
+                this.advSelectedChips = new Set();
+                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename', 'asSizeVal', 'asDateWithin', 'asDateAfter', 'asDateBefore'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.value = '';
+                        this.syncAdvInputClearBtn(el);
+                    }
+                });
+                const scopeEl = document.getElementById('asScope');
+                if (scopeEl) scopeEl.value = 'in:anywhere';
+                const exactEl = document.getElementById('asExactWord');
+                if (exactEl) exactEl.checked = true;
+                const searchInAttEl = document.getElementById('asSearchInAtt');
+                if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
+                const attEl = document.getElementById('asAtt');
+                const unreadEl = document.getElementById('asUnread');
+                if (attEl) attEl.checked = false;
+                if (unreadEl) unreadEl.checked = false;
+                this.syncAdvChipHighlights();
+            },
+
+            formatAdvAddressClause(op, rawVal) {
+                const trimmed = (rawVal || '').trim();
+                if (!trimmed) return '';
+                const extracted = extractEmailsFromHeader(trimmed);
+                if (extracted.length === 1) return `${op}:${extracted[0].email}`;
+                if (extracted.length > 1) return `${op}:(${extracted.map(x => x.email).join(' OR ')})`;
+                return trimmed.includes(' ') ? `${op}:("${trimmed.replace(/"/g, '')}")` : `${op}:${trimmed}`;
+            },
+
+            async applyAdvSearch() {
+                this.advSelectedChips = this.advSelectedChips || new Set();
+                const parts = [];
+                const scope = document.getElementById('asScope')?.value || 'in:anywhere';
+                const accScopeSel = document.getElementById('asAccountScope')?.value || this.accountScope || this.accounts[0]?.email;
+
+                if (accScopeSel === 'ALL') {
+                    this.accountScope = 'ALL';
+                } else if (this.accounts.some(a => a.email === accScopeSel)) {
+                    this.accountScope = accScopeSel;
+                    this.prefs.lastSingleAccount = accScopeSel;
+                    this.savePrefs();
+                }
+
+                const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
+                this.searchExactMatch = exactWordChecked;
+                const searchInAttChecked = Boolean(document.getElementById('asSearchInAtt')?.checked) || Boolean(document.getElementById('asFilename')?.value?.trim());
+                this.searchIncludeAttachments = searchInAttChecked;
+                this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.savePrefs();
+                this.syncSearchAttModeButtonUI();
+
+                if (scope === 'in:anywhere') {
+                    this.searchScopeMode = 'anywhere';
+                } else if (scope === '-in:spam -in:trash') {
+                    this.searchScopeMode = 'nospamtrash';
+                } else {
+                    this.searchScopeMode = 'anywhere';
+                    parts.push(scope);
+                }
+
+                const fv = (id) => (document.getElementById(id)?.value || '').trim();
+
+                const fromClause = this.formatAdvAddressClause('from', fv('asFrom'));
+                const toClause = this.formatAdvAddressClause('to', fv('asTo'));
+                if (fromClause) parts.push(fromClause);
+                if (toClause) parts.push(toClause);
+                if (fv('asSubject')) parts.push(`subject:(${fv('asSubject')})`);
+                if (fv('asFilename')) {
+                    const fnVal = fv('asFilename');
+                    parts.push(fnVal.includes(' ') ? `filename:"${fnVal.replace(/"/g, '')}"` : `filename:${fnVal}`);
+                }
+
+                const hasWordsRaw = fv('asHas');
+                if (hasWordsRaw) {
+                    const tokens = hasWordsRaw.match(/"[^"]+"|\S+/g) || [hasWordsRaw];
+                    tokens.forEach(tok => parts.push(tok));
+                }
+
+                if (fv('asNot')) {
+                    const notTokens = fv('asNot').match(/"[^"]+"|\S+/g) || [];
+                    notTokens.filter(Boolean).forEach(w => parts.push(w.startsWith('-') ? w : `-${w}`));
+                }
+                if (fv('asSizeVal')) parts.push(`${document.getElementById('asSizeOp').value}:${fv('asSizeVal')}${document.getElementById('asSizeUnit').value}`);
+                if (fv('asDateWithin')) parts.push(`newer_than:${fv('asDateWithin')}`);
+                if (fv('asDateAfter')) parts.push(`after:${fv('asDateAfter').replace(/-/g, '/')}`);
+                if (fv('asDateBefore')) parts.push(`before:${fv('asDateBefore').replace(/-/g, '/')}`);
+                if (document.getElementById('asAtt')?.checked) parts.push('has:attachment');
+                if (document.getElementById('asUnread')?.checked) parts.push('is:unread');
+                if (this.advSelectedChips.has('is:starred')) parts.push('is:starred');
+                if (this.advSelectedChips.has('is:important')) parts.push('is:important');
+
+                // If user only selected a specific folder scope (e.g. Sent or Spam) without other criteria, run that scope query cleanly
+                if (!parts.length && scope === '-in:spam -in:trash') {
+                    parts.push('-in:spam -in:trash');
+                } else if (!parts.length && scope === 'in:anywhere') {
+                    this.toast('Enter at least one word or filter criterion to search');
+                    return;
+                }
+
+                this.searchQuery = parts.join(' ').trim();
+                this.activeKey = null;
+                if (this.quickTab !== 'all') this.setQuickTab('all');
+                document.getElementById('searchInput').value = this.searchQuery;
+                document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
+                document.getElementById('acDropdown')?.classList.add('hidden');
+                this.closeAllPopovers();
+                this.resetListScroll();
+                this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+};

@@ -1,0 +1,2019 @@
+// PureMail v45 — Session Mailbox Loading, Batch Fetching, Search Execution & OS Alerts
+import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet } from './shared.js';
+
+export const mailboxSyncMethods = {
+            // =====================================================================
+            // ONE-TIME COMPLETE SESSION LOADING + MULTI-PAGE STREAMING + 0MS SWITCH
+            // =====================================================================
+            getTargetAccounts() {
+                return this.accountScope === 'ALL' ? this.accounts : this.accounts.filter(a => a.email === this.accountScope);
+            },
+
+            getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
+                if (q) {
+                    const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
+                    const attKey = this.searchIncludeAttachments ? 'WITH_ATT' : 'MAIL_ONLY';
+                    return `SEARCH::${scope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
+                }
+                const effCat = folder === 'inbox' ? cat : 'ALL';
+                return `${scope}::${folder}::${effCat}::`;
+            },
+
+            detectThreadCategory(labelIds, ck) {
+                if (this.meta.threadCategories[ck]) return this.meta.threadCategories[ck];
+                if (labelIds.includes('CATEGORY_PROMOTIONS')) return 'PROMOTIONS';
+                if (labelIds.includes('CATEGORY_SOCIAL')) return 'SOCIAL';
+                if (labelIds.includes('CATEGORY_UPDATES')) return 'UPDATES';
+                if (labelIds.includes('CATEGORY_FORUMS')) return 'FORUMS';
+                return 'PRIMARY';
+            },
+
+            projectThreadsFromMemory(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory) {
+                const sys = SYSTEM_FOLDERS.find(s => s.id === folder);
+                const customF = this.meta.customFolders.find(f => f.id === folder);
+                const out = [];
+                this.threadCache.forEach((t, ck) => {
+                    if (scope !== 'ALL' && t.accountEmail !== scope) return;
+                    if (customF) {
+                        if ((this.meta.threadFolders[ck] || []).includes(customF.id)) out.push(t);
+                        return;
+                    }
+                    const lbls = t.labelIds || [];
+                    if (sys?.labelMatch === 'ALLMAIL') {
+                        if (!lbls.includes('TRASH') && !lbls.includes('SPAM')) out.push(t);
+                    } else if (sys?.labelMatch && lbls.includes(sys.labelMatch)) {
+                        if (folder === 'inbox' && cat !== 'ALL' && t.category !== cat) return;
+                        out.push(t);
+                    }
+                });
+                return out.sort((a, b) => b.lastDate - a.lastDate);
+            },
+
+            collectMessageMimePartRequests(msg, isExpandedMsg = true) {
+                const urgent = [];
+                const deferred = [];
+                function scan(p) {
+                    if (!p) return;
+                    const mime = (p.mimeType || '').toLowerCase();
+                    const getH = (n) => (p.headers || []).find(h => h.name.toLowerCase() === n)?.value || '';
+                    const hasCid = Boolean(getH('content-id') || getH('x-attachment-id'));
+                    const imgMime = inferImageMime(mime, p.filename || getH('content-id') || getH('content-location'));
+                    const isBodyText = mime === 'text/html' || mime === 'text/plain';
+                    const sizeBytes = Number(p.body?.size || 0);
+                    if (!p.body?.data && p.body?.attachmentId && (hasCid || isBodyText || (imgMime && sizeBytes <= 10 * 1024 * 1024))) {
+                        // Only block initial render on missing HTML/plain text body parts — ALL inline CID images hydrate asynchronously in Stage 2!
+                        if (isBodyText && isExpandedMsg) {
+                            urgent.push({ msgId: msg.id, part: p });
+                        } else {
+                            deferred.push({ msgId: msg.id, part: p });
+                        }
+                    }
+                    if (p.parts?.length) p.parts.forEach(scan);
+                }
+                scan(msg.payload);
+                return { urgent, deferred };
+            },
+
+            async fetchMessageAttachmentPartsFast(email, reqItems) {
+                if (!reqItems?.length) return;
+                const acc = this.accounts.find(a => a.email === email);
+                // If 2+ parts, combine into a single 1-round-trip Gmail Multipart Batch Request!
+                if (acc?.accessToken && reqItems.length >= 2 && reqItems.length <= 40) {
+                    const boundary = `pm_att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                    const bodyParts = reqItems.map((it, idx) => [
+                        `--${boundary}`,
+                        'Content-Type: application/http',
+                        `Content-ID: <att_${idx}>`,
+                        '',
+                        `GET /gmail/v1/users/me/messages/${encodeURIComponent(it.msgId)}/attachments/${encodeURIComponent(it.part.body.attachmentId)}`,
+                        ''
+                    ].join('\r\n')).join('\r\n') + `\r\n--${boundary}--`;
+                    const remaining = new Set(reqItems.map((_, idx) => idx));
+                    try {
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const segments = rawText.split(`--${respBoundary}`);
+                                for (const seg of segments) {
+                                    const idMatch = seg.match(/Content-ID:\s*<response-att_(\d+)>/i);
+                                    const jsonStart = seg.indexOf('{');
+                                    const jsonEnd = seg.lastIndexOf('}');
+                                    if (idMatch && jsonStart !== -1 && jsonEnd > jsonStart) {
+                                        const idx = parseInt(idMatch[1], 10);
+                                        try {
+                                            const obj = JSON.parse(seg.slice(jsonStart, jsonEnd + 1));
+                                            if (obj?.data && reqItems[idx]) {
+                                                reqItems[idx].part.body.data = obj.data;
+                                                remaining.delete(idx);
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {}
+                    if (remaining.size === 0) return;
+                    reqItems = [...remaining].map(i => reqItems[i]);
+                }
+
+                await batchRun(reqItems, 8, async (it) => {
+                    try {
+                        const attRes = await this.gmailReq(email, `/messages/${it.msgId}/attachments/${it.part.body.attachmentId}`);
+                        if (attRes?.data) it.part.body.data = attRes.data;
+                    } catch (_) {}
+                });
+            },
+
+            async hydrateMessageMimeParts(email, msg) {
+                const { urgent, deferred } = this.collectMessageMimePartRequests(msg, true);
+                const all = [...urgent, ...deferred];
+                if (all.length) await this.fetchMessageAttachmentPartsFast(email, all);
+            },
+
+            async refreshAccurateUnreadCount(email) {
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return;
+                const inboxViewKey = this.getViewCacheKey(email, 'inbox', 'ALL', '');
+                if (this.completedViews.has(inboxViewKey) && this.viewMap.has(inboxViewKey)) {
+                    const liveThreads = this.viewMap.get(inboxViewKey) || [];
+                    acc.unread = liveThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
+                    this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
+                    return;
+                }
+                try {
+                    const res = await this.gmailReq(email, '/threads?labelIds=INBOX&labelIds=UNREAD&maxResults=500');
+                    acc.unread = (res.threads || []).length;
+                    this.updateDocTitle();
+                    this.renderSidebar();
+                    this.renderAccountControls();
+                } catch (_) {}
+            },
+
+            reconcileAccountUnreadFromLoadedInbox(email, inboxThreads) {
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc || !Array.isArray(inboxThreads)) return;
+                acc.unread = inboxThreads.filter(t => t.unread && (t.labelIds || []).includes('INBOX')).length;
+            },
+
+            normalizeRawThreadObject(email, raw, format = 'metadata', stubHistoryId = '') {
+                if (!raw?.id) return null;
+                const ck = `${email}::${raw.id}`;
+                const cached = this.threadCache.get(ck);
+                const msgs = raw.messages || [];
+                if (!msgs.length) return null;
+
+                const allLabels = new Set();
+                const allAtts = [];
+                let maxMsgHistoryId = '';
+                const parsedMsgs = msgs.map(m => {
+                    (m.labelIds || []).forEach(l => allLabels.add(l));
+                    if (m.historyId && (!maxMsgHistoryId || BigInt(m.historyId) > BigInt(maxMsgHistoryId))) {
+                        try { maxMsgHistoryId = String(m.historyId); } catch (_) { maxMsgHistoryId = String(m.historyId); }
+                    }
+                    const hdr = (n) => (m.payload?.headers || []).find(h => h.name.toLowerCase() === n.toLowerCase())?.value || '';
+                    const fromRaw = hdr('From');
+                    const parsedFrom = extractEmailsFromHeader(fromRaw)[0];
+                    const senderEmail = (parsedFrom?.email || fromRaw).trim();
+                    const senderName = (parsedFrom?.name || (senderEmail.includes('@') ? senderEmail.split('@')[0] : fromRaw) || 'Unknown').replace(/"/g, '').trim();
+                    const mAtts = [];
+                    const attNamesFromMime = [];
+                    const docFlagObj = { hasBinaryDoc: false };
+                    const plainBodyText = format === 'full'
+                        ? extractSearchablePayloadText(m.payload, attNamesFromMime, docFlagObj)
+                        : '';
+                    const bodyHtml = format === 'full'
+                        ? parseGmailBody(m.payload, m.id, mAtts)
+                        : `<p>${esc(m.snippet || '')}</p>`;
+                    allAtts.push(...mAtts);
+                    const dt = Number(m.internalDate || Date.now());
+                    const msgLabelIds = m.labelIds || [];
+                    return {
+                        id: m.id,
+                        isDraft: msgLabelIds.includes('DRAFT'),
+                        labelIds: msgLabelIds,
+                        senderName,
+                        senderEmail,
+                        to: hdr('To'),
+                        cc: hdr('Cc'),
+                        bcc: hdr('Bcc'),
+                        replyTo: hdr('Reply-To'),
+                        subject: hdr('Subject'),
+                        messageIdHeader: hdr('Message-ID'),
+                        inReplyToHeader: hdr('In-Reply-To'),
+                        referencesHeader: hdr('References'),
+                        internalDate: dt,
+                        timestamp: new Date(dt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+                        snippet: decodeHtmlEntities(m.snippet || ''),
+                        plainBodyText,
+                        attNames: mAtts.length ? mAtts.map(a => a.name) : attNamesFromMime,
+                        hasBinaryDoc: docFlagObj.hasBinaryDoc || mAtts.length > 0,
+                        bodyHtml,
+                        attachments: mAtts
+                    };
+                });
+
+                this.meta.customFolders.forEach(cf => {
+                    const gid = cf.gmailLabelIds?.[email];
+                    if (gid && allLabels.has(gid)) {
+                        const set = new Set(this.meta.threadFolders[ck] || []);
+                        set.add(cf.id);
+                        this.meta.threadFolders[ck] = [...set];
+                    }
+                });
+
+                const last = parsedMsgs[parsedMsgs.length - 1];
+                let labelArr = [...allLabels];
+                const hasAttIndexed = Boolean(this.attachmentIdsByAcc[email]?.has(raw.id));
+                const resolvedHistId = String(stubHistoryId || raw.historyId || maxMsgHistoryId || cached?.historyId || '');
+
+                // Prevent in-flight metadata/full fetches from reverting a conversation that was just opened or marked read/unread
+                if (!this._optimisticReadState) this._optimisticReadState = new Map();
+                const optRead = this._optimisticReadState.get(ck);
+                let resolvedUnread = labelArr.includes('UNREAD');
+                if (optRead) {
+                    const sameLatestMsg = !optRead.lastMsgId || !last?.id || optRead.lastMsgId === last.id;
+                    if (Date.now() < optRead.until && (sameLatestMsg || this.activeKey === ck)) {
+                        resolvedUnread = optRead.unread;
+                    } else if (Date.now() >= optRead.until) {
+                        this._optimisticReadState.delete(ck);
+                    }
+                }
+                if (this.activeKey === ck) {
+                    resolvedUnread = false;
+                }
+                if (!resolvedUnread) {
+                    labelArr = labelArr.filter(l => l !== 'UNREAD');
+                    parsedMsgs.forEach(pm => {
+                        pm.labelIds = (pm.labelIds || []).filter(l => l !== 'UNREAD');
+                    });
+                } else if (!labelArr.includes('UNREAD')) {
+                    labelArr.push('UNREAD');
+                }
+
+                const sameMessageIds = Boolean(
+                    cached?.fullLoaded &&
+                    cached.schemaV === 2 &&
+                    cached.messages?.length === parsedMsgs.length &&
+                    cached.messages.every((cm, idx) => cm.id === parsedMsgs[idx]?.id && !parsedMsgs[idx]?.isDraft)
+                );
+
+                const threadObj = {
+                    compositeKey: ck,
+                    id: raw.id,
+                    accountEmail: email,
+                    subject: (parsedMsgs[0].subject || last.subject || '').trim() || '(No Subject)',
+                    snippet: last.snippet || '',
+                    unread: resolvedUnread,
+                    starred: labelArr.includes('STARRED'),
+                    important: labelArr.includes('IMPORTANT'),
+                    isDraft: labelArr.includes('DRAFT'),
+                    inTrash: labelArr.includes('TRASH'),
+                    inSpam: labelArr.includes('SPAM'),
+                    labelIds: labelArr,
+                    category: this.detectThreadCategory(labelArr, ck),
+                    hasAttachment: allAtts.length > 0 || hasAttIndexed || cached?.hasAttachment || false,
+                    lastDate: last.internalDate,
+                    timeShort: formatInboxDateTime(last.internalDate),
+                    historyId: resolvedHistId,
+                    messages: (format === 'metadata' && sameMessageIds)
+                        ? cached.messages.map((cm, idx) => ({
+                            ...cm,
+                            isDraft: parsedMsgs[idx]?.isDraft ?? cm.isDraft ?? false,
+                            labelIds: parsedMsgs[idx]?.labelIds || cm.labelIds || [],
+                            snippet: parsedMsgs[idx]?.snippet || cm.snippet
+                        }))
+                        : parsedMsgs,
+                    attachments: allAtts.length ? allAtts : (sameMessageIds ? (cached?.attachments || []) : []),
+                    fullLoaded: format === 'full' || sameMessageIds,
+                    schemaV: (format === 'full' || sameMessageIds) ? 2 : 1,
+                    _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0)
+                };
+                this.threadCache.set(ck, threadObj);
+
+                // Keep in-memory list & cached views synchronized when background prewarm upgrades a thread
+                const listIdx = this.threads.findIndex(x => x.compositeKey === ck);
+                if (listIdx >= 0) {
+                    const prevListObj = this.threads[listIdx];
+                    if (prevListObj._searchScore !== undefined) {
+                        threadObj._searchScore = prevListObj._searchScore;
+                        threadObj._searchSnippet = prevListObj._searchSnippet;
+                        threadObj._searchMatchedMsgIds = prevListObj._searchMatchedMsgIds;
+                        threadObj._searchMatchedAttName = prevListObj._searchMatchedAttName;
+                        threadObj._searchInsideAttOnly = prevListObj._searchInsideAttOnly;
+                    }
+                    this.threads[listIdx] = threadObj;
+                }
+                this.viewMap.forEach((arr) => {
+                    const vIdx = arr.findIndex(x => x.compositeKey === ck);
+                    if (vIdx >= 0) arr[vIdx] = threadObj;
+                });
+
+                this.harvestContactsFromThread(threadObj);
+                return threadObj;
+            },
+
+            async fetchThreadsBatchMetadata(email, threadIds, forceRefresh = false, stubHistoryMap = null) {
+                if (!threadIds.length) return [];
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return [];
+
+                const results = [];
+                const toFetch = [];
+                for (const tid of threadIds) {
+                    const cached = this.threadCache.get(`${email}::${tid}`);
+                    const stubHist = stubHistoryMap?.get?.(tid) || '';
+                    // Smart historyId Delta Hit: even on manual Refresh, if Gmail's historyId on the thread stub matches our cached thread, 0 bytes need re-fetching!
+                    const unchangedOnServer = Boolean(cached && cached.historyId && stubHist && String(cached.historyId) === String(stubHist));
+                    if (cached && (!forceRefresh || unchangedOnServer)) {
+                        results.push(cached);
+                    } else {
+                        toFetch.push(tid);
+                    }
+                }
+                if (!toFetch.length) return results;
+
+                const metaQuery = 'format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References';
+
+                const chunks = [];
+                for (let i = 0; i < toFetch.length; i += 80) {
+                    chunks.push(toFetch.slice(i, i + 80));
+                }
+
+                await batchRun(chunks, 4, async (chunkIds) => {
+                    const boundary = `pm_batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+                    const bodyParts = chunkIds.map((tid, idx) =>
+                        [
+                            `--${boundary}`,
+                            'Content-Type: application/http',
+                            `Content-ID: <item${idx}>`,
+                            '',
+                            `GET /gmail/v1/users/me/threads/${tid}?${metaQuery}`,
+                            ''
+                        ].join('\r\n')
+                    ).join('\r\n') + `\r\n--${boundary}--`;
+
+                    const missingInChunk = new Set(chunkIds);
+                    try {
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const parts = rawText.split(`--${respBoundary}`);
+                                for (const part of parts) {
+                                    const jsonStart = part.indexOf('{');
+                                    const jsonEnd = part.lastIndexOf('}');
+                                    if (jsonStart !== -1 && jsonEnd > jsonStart) {
+                                        try {
+                                            const obj = JSON.parse(part.slice(jsonStart, jsonEnd + 1));
+                                            if (obj?.id && obj?.messages) {
+                                                const stubH = stubHistoryMap?.get?.(obj.id) || '';
+                                                const th = this.normalizeRawThreadObject(email, obj, 'metadata', stubH);
+                                                if (th) {
+                                                    results.push(th);
+                                                    missingInChunk.delete(obj.id);
+                                                }
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {}
+
+                    if (missingInChunk.size > 0) {
+                        const fallbackFetched = await batchRun([...missingInChunk], 16, (tid) =>
+                            this.fetchThreadSummary(email, tid, 'metadata', true, stubHistoryMap?.get?.(tid) || '').catch(() => null)
+                        );
+                        fallbackFetched.filter(Boolean).forEach(th => results.push(th));
+                    }
+                });
+
+                return results;
+            },
+
+            async fetchThreadSummary(email, threadId, format = 'metadata', forceRefresh = false, stubHistoryId = '') {
+                const ck = `${email}::${threadId}`;
+                const cached = this.threadCache.get(ck);
+                if (!forceRefresh && cached && (format === 'metadata' || (cached.fullLoaded && cached.schemaV === 2 && !cached._hasDeferredMedia))) {
+                    return cached;
+                }
+
+                // In-flight Promise deduplication: hover/pointerdown prefetch + openThread click share ONE single network request!
+                if (!this._inFlightFullFetches) this._inFlightFullFetches = new Map();
+                const inFlightKey = `${format}::${ck}`;
+                if (!forceRefresh && this._inFlightFullFetches.has(inFlightKey)) {
+                    return this._inFlightFullFetches.get(inFlightKey);
+                }
+
+                const runPromise = (async () => {
+                    const qParams = format === 'metadata'
+                        ? '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Bcc&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=References'
+                        : '?format=full';
+                    const raw = await this.gmailReq(email, `/threads/${threadId}${qParams}`);
+                    const msgs = raw.messages || [];
+                    if (!msgs.length) return null;
+
+                    let deferredItems = [];
+                    if (format === 'full') {
+                        const urgentItems = [];
+                        msgs.forEach((m, idx) => {
+                            const isExpanded = (idx === msgs.length - 1) || Boolean(m.labelIds?.includes('DRAFT'));
+                            const { urgent, deferred } = this.collectMessageMimePartRequests(m, isExpanded);
+                            urgentItems.push(...urgent);
+                            deferredItems.push(...deferred);
+                        });
+                        if (urgentItems.length) {
+                            await this.fetchMessageAttachmentPartsFast(email, urgentItems);
+                        }
+                    }
+
+                    const normalized = this.normalizeRawThreadObject(email, raw, format, stubHistoryId || cached?.historyId || '');
+                    if (normalized && deferredItems.length > 0) {
+                        normalized._hasDeferredMedia = true;
+                        // Stage 2: Hydrate inline CID screenshots/icons in the background without blocking conversation render or aborting task focus!
+                        this.fetchMessageAttachmentPartsFast(email, deferredItems).then(() => {
+                            const upgraded = this.normalizeRawThreadObject(email, raw, 'full', normalized.historyId);
+                            if (upgraded) {
+                                upgraded._hasDeferredMedia = false;
+                                upgraded.unread = normalized.unread;
+                                this.replaceThreadEverywhere(upgraded);
+                                if (this.activeKey === ck) {
+                                    const rs = document.getElementById('readerScroll');
+                                    const keepTop = rs ? rs.scrollTop : 0;
+                                    this.renderReader();
+                                    if (this._pendingFocusLock && this._pendingFocusLock.ck === ck && Date.now() < this._pendingFocusLock.until) {
+                                        this.scrollReaderToTargetMessage(ck, this._pendingFocusLock.msgId, false);
+                                    } else if (rs) {
+                                        rs.scrollTop = keepTop;
+                                    }
+                                    FastDB.set('activeThreadFull_v1', upgraded);
+                                    this.schedulePersistFastCache();
+                                }
+                            }
+                        }).catch(() => {});
+                    }
+                    return normalized;
+                })();
+
+                this._inFlightFullFetches.set(inFlightKey, runPromise);
+                try {
+                    return await runPromise;
+                } finally {
+                    if (this._inFlightFullFetches.get(inFlightKey) === runPromise) {
+                        this._inFlightFullFetches.delete(inFlightKey);
+                    }
+                }
+            },
+
+            buildThreadListParams(email) {
+                if (this.searchQuery) {
+                    const spamTrashParam = this.searchIncludeSpamTrash ? '&includeSpamTrash=true' : '';
+                    return `q=${encodeURIComponent(this.searchQuery)}${spamTrashParam}`;
+                }
+                const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                if (customF) {
+                    const gid = customF.gmailLabelIds?.[email];
+                    if (gid) return `labelIds=${encodeURIComponent(gid)}`;
+                    return `q=${encodeURIComponent(`label:${customF.name.includes(' ') ? `"${customF.name}"` : customF.name}`)}`;
+                }
+                if (this.currentFolder === 'allmail') {
+                    return `q=${encodeURIComponent('-in:trash -in:spam')}`;
+                }
+                const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                const labelParams = [];
+                if (sys?.labelMatch) labelParams.push(`labelIds=${encodeURIComponent(sys.labelMatch)}`);
+                if (this.currentFolder === 'inbox' && this.currentCategory !== 'ALL') {
+                    const catMeta = CATEGORIES.find(c => c.id === this.currentCategory);
+                    if (catMeta?.gmailLabel) labelParams.push(`labelIds=${encodeURIComponent(catMeta.gmailLabel)}`);
+                }
+                if (labelParams.length) return labelParams.join('&');
+                return `q=${encodeURIComponent(sys?.q || 'in:inbox')}`;
+            },
+
+            stopPagination() {
+                this.loadReqId++;
+                this.isPaginating = false;
+                document.getElementById('listLoadingBar')?.classList.add('hidden');
+                document.getElementById('streamStatusChip')?.classList.add('hidden');
+                document.getElementById('paginationFooter')?.classList.add('hidden');
+            },
+
+            onThreadListScroll(el) {
+                if (!el) return;
+                if (el.scrollTop + el.clientHeight >= el.scrollHeight - 280) {
+                    const visibleTotal = this.getVisibleThreads().length;
+                    if (this.renderLimit < visibleTotal) {
+                        this.renderLimit += 80;
+                        this.renderThreadList();
+                    } else if (!this.searchQuery && !this.isPaginating && !this.loadingMorePage) {
+                        const viewKey = this.getViewCacheKey();
+                        const tokens = this.nextPageTokens[viewKey];
+                        if (tokens && Object.values(tokens).some(tok => Boolean(tok))) {
+                            this.loadNextMailboxPage(viewKey);
+                        }
+                    }
+                }
+            },
+
+            async loadNextMailboxPage(viewKey) {
+                if (this.loadingMorePage || this.isPaginating) return;
+                const tokens = this.nextPageTokens[viewKey];
+                if (!tokens) return;
+                const activeAccs = this.getTargetAccounts().filter(a => Boolean(tokens[a.email]));
+                if (!activeAccs.length) return;
+
+                this.loadingMorePage = true;
+                const pagFooter = document.getElementById('paginationFooter');
+                const pagFooterText = document.getElementById('paginationFooterText');
+                if (pagFooter && pagFooterText) {
+                    pagFooterText.textContent = 'Loading older conversations…';
+                    pagFooter.classList.remove('hidden');
+                }
+
+                try {
+                    const collected = new Map(this.threads.map(t => [t.compositeKey, t]));
+                    await Promise.all(activeAccs.map(async (acc) => {
+                        const tok = tokens[acc.email];
+                        if (!tok) return;
+                        try {
+                            const listParams = this.buildThreadListParams(acc.email);
+                            const res = await this.gmailReq(acc.email, `/threads?maxResults=120&${listParams}&pageToken=${encodeURIComponent(tok)}`);
+                            tokens[acc.email] = res.nextPageToken || null;
+                            const ids = (res.threads || []).map(x => x.id);
+                            const fetched = await this.fetchThreadsBatchMetadata(acc.email, ids, false);
+                            fetched.forEach(th => collected.set(th.compositeKey, th));
+                        } catch (_) {
+                            tokens[acc.email] = null;
+                        }
+                    }));
+                    if (this.getViewCacheKey() === viewKey) {
+                        const merged = [...collected.values()].sort((a, b) => b.lastDate - a.lastDate);
+                        this.threads = merged;
+                        this.viewMap.set(viewKey, merged);
+                        this.folderCache.set(viewKey, merged.map(x => x.compositeKey));
+                        this.renderLimit += 80;
+                        this.renderThreadList();
+                        this.schedulePersistFastCache();
+                    }
+                } finally {
+                    this.loadingMorePage = false;
+                    pagFooter?.classList.add('hidden');
+                }
+            },
+
+            prefetchThreadOnHover(ck, immediate = false) {
+                this.cancelHoverPrefetch();
+                const t = this.threadCache.get(ck);
+                if (!t || (t.fullLoaded && t.schemaV === 2)) return;
+                if (immediate) {
+                    this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
+                    return;
+                }
+                this.hoverTimer = setTimeout(() => {
+                    this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
+                }, 55);
+            },
+
+            schedulePrewarmTopThreads() {
+                if (this._prewarmTimer) clearTimeout(this._prewarmTimer);
+                const gen = ++this._prewarmGen || (this._prewarmGen = 1);
+                this._prewarmTimer = setTimeout(() => {
+                    const runWarm = async () => {
+                        if (this._prewarmGen !== gen || !this.accounts.length) return;
+                        await this.waitForUserPriorityClear();
+                        if (this._prewarmGen !== gen) return;
+                        const vis = this.getVisibleThreads();
+                        // Also prewarm open Work Task linked threads so clicking any task opens in 0ms!
+                        const taskSpecs = (this.meta.tasks || [])
+                            .filter(tk => !tk.done && tk.threadKey && tk.threadKey.includes('::'))
+                            .map(tk => {
+                                const existing = this.threadCache.get(tk.threadKey);
+                                if (existing) return existing;
+                                const sep = tk.threadKey.indexOf('::');
+                                const accEmail = tk.threadKey.slice(0, sep);
+                                const tid = tk.threadKey.slice(sep + 2);
+                                if (!this.accounts.some(a => a.email === accEmail) || !tid) return null;
+                                return { compositeKey: tk.threadKey, accountEmail: accEmail, id: tid, fullLoaded: false, schemaV: 0 };
+                            })
+                            .filter(Boolean);
+                        const candidates = [
+                            ...taskSpecs.slice(0, 6),
+                            ...vis.slice(0, 15).filter(t => t.unread),
+                            ...vis.slice(0, 10)
+                        ].filter((t, idx, arr) =>
+                            t && (!t.fullLoaded || t.schemaV !== 2) && arr.findIndex(x => x.compositeKey === t.compositeKey) === idx
+                        ).slice(0, 12);
+                        if (!candidates.length) return;
+                        await batchRun(candidates, 2, async (t) => {
+                            if (this._prewarmGen !== gen) return;
+                            await this.waitForUserPriorityClear();
+                            if (this._prewarmGen !== gen) return;
+                            await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => {});
+                        });
+                        this.schedulePersistFastCache();
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(() => runWarm(), { timeout: 1200 });
+                    else runWarm();
+                }, 220);
+            },
+
+            cancelHoverPrefetch() {
+                if (this.hoverTimer) { clearTimeout(this.hoverTimer); this.hoverTimer = null; }
+            },
+
+            saveQuickSnapshot(viewKey, threadsArr) {
+                if (this._snapTimer) clearTimeout(this._snapTimer);
+                const slice = (threadsArr || []).slice(0, 30);
+                this._snapTimer = setTimeout(() => {
+                    const writeSnap = () => {
+                        try {
+                            const snap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
+                            snap[viewKey] = slice.map(t => ({
+                                ...t,
+                                fullLoaded: false,
+                                attachments: [],
+                                messages: (t.messages || []).slice(-1).map(m => ({ ...m, plainBodyText: '', bodyHtml: `<p>${esc(m.snippet || '')}</p>`, attachments: [] }))
+                            }));
+                            localStorage.setItem('pm_quick_snap_v1', JSON.stringify(snap));
+                        } catch (_) {}
+                    };
+                    if (window.requestIdleCallback) window.requestIdleCallback(writeSnap, { timeout: 2000 });
+                    else writeSnap();
+                }, 400);
+            },
+
+            getSearchTargetAccounts() {
+                return this.getTargetAccounts();
+            },
+
+            buildCompiledSearchQueriesForAccount(ast, email, useExact) {
+                // Determine location clause
+                let locClause = '';
+                let includeSpamTrash = false;
+
+                if (ast.hasExplicitLocation) {
+                    includeSpamTrash = ast.explicitSpamOrTrash;
+                } else if (this.searchScopeMode === 'anywhere') {
+                    locClause = 'in:anywhere';
+                    includeSpamTrash = true;
+                } else if (this.searchScopeMode === 'nospamtrash') {
+                    locClause = '-in:spam -in:trash';
+                    includeSpamTrash = false;
+                } else if (this.searchScopeMode === 'folder') {
+                    const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                    if (customF) {
+                        locClause = customF.name.includes(' ') ? `label:"${customF.name}"` : `label:${customF.name}`;
+                    } else {
+                        const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                        locClause = sys?.q || 'in:inbox';
+                        if (this.currentFolder === 'trash' || this.currentFolder === 'spam') includeSpamTrash = true;
+                    }
+                }
+
+                // Build verbatim vs broad query string
+                const qParts = [];
+                if (locClause) qParts.push(locClause);
+
+                ast.operators.forEach(op => {
+                    if (op.opName === 'subject' && !op.isNeg && useExact && op.cleanVal) {
+                        const subWords = op.cleanVal.match(/"[^"]+"|\S+/g) || [op.cleanVal];
+                        const wrapped = subWords.map(w => /^".*"$/.test(w) || w === 'OR' ? w : `"${w.replace(/"/g, '')}"`).join(' ');
+                        qParts.push(`subject:(${wrapped})`);
+                    } else {
+                        qParts.push(op.rawToken);
+                    }
+                });
+
+                ast.quotedPhrases.forEach(ph => qParts.push(`"${ph.replace(/"/g, '')}"`));
+
+                if (ast.plainWords.length) {
+                    if (ast.hasOr) {
+                        // Preserve OR structure across raw query when OR is used
+                        const rawRebuilt = ast.raw
+                            .replace(/\b([a-zA-Z0-9_\u00C0-\u024F\u0980-\u09FF-]+)\b/g, (m) => {
+                                if (m === 'OR' || m === 'AND') return m;
+                                return useExact ? `"${m}"` : m;
+                            });
+                        const finalOrQ = [locClause, rawRebuilt].filter(Boolean).join(' ').trim();
+                        return { primaryQuery: finalOrQ, headerBoostQuery: '', includeSpamTrash };
+                    }
+                    ast.plainWords.forEach(w => {
+                        const safeW = w.replace(/"/g, '');
+                        qParts.push(useExact ? `"${safeW}"` : safeW);
+                    });
+                }
+
+                ast.excludedTerms.forEach(ex => {
+                    qParts.push(ex.includes(' ') ? `-"${ex.replace(/"/g, '')}"` : `-${ex}`);
+                });
+
+                const primaryQuery = qParts.join(' ').trim();
+
+                // High-signal parallel boost query: guarantees Subject, Sender, Recipient, and Attachment-Name matches from ANY year are always retrieved!
+                let headerBoostQuery = '';
+                const boostTerms = [...ast.quotedPhrases, ...ast.plainWords].map(x => x.replace(/"/g, '').trim()).filter(Boolean);
+                if (boostTerms.length > 0 && boostTerms.length <= 4 && !ast.operators.length) {
+                    const phraseJoined = boostTerms.map(w => useExact ? `"${w}"` : w).join(' ');
+                    const firstW = useExact ? `"${boostTerms[0]}"` : boostTerms[0];
+                    const boostClauses = [
+                        `subject:(${phraseJoined})`,
+                        boostTerms.length === 1 ? `from:(${firstW})` : `(from:(${firstW}) ${phraseJoined})`,
+                        boostTerms.length === 1 ? `to:(${firstW})` : `(to:(${firstW}) ${phraseJoined})`,
+                        ...(this.searchIncludeAttachments ? [`filename:(${firstW})`] : [])
+                    ];
+                    const negSuffix = ast.excludedTerms.map(ex => ex.includes(' ') ? `-"${ex}"` : `-${ex}`).join(' ');
+                    headerBoostQuery = [locClause, `(${boostClauses.join(' OR ')})`, negSuffix].filter(Boolean).join(' ').trim();
+                }
+
+                return { primaryQuery, headerBoostQuery, includeSpamTrash };
+            },
+
+            async fetchThreadsSearchBodiesBatch(email, threadIds) {
+                if (!threadIds.length) return;
+                const acc = this.accounts.find(a => a.email === email);
+                if (!acc) return;
+
+                const needIds = threadIds.filter(tid => {
+                    const cached = this.threadCache.get(`${email}::${tid}`);
+                    return !cached || (!cached.fullLoaded && !cached._searchBodyHydrated);
+                });
+                if (!needIds.length) return;
+
+                const chunks = [];
+                for (let i = 0; i < needIds.length; i += 35) chunks.push(needIds.slice(i, i + 35));
+
+                await batchRun(chunks, 3, async (chunkIds) => {
+                    const boundary = `pm_sbody_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                    const bodyParts = chunkIds.map((tid, idx) =>
+                        [
+                            `--${boundary}`,
+                            'Content-Type: application/http',
+                            `Content-ID: <s${idx}>`,
+                            '',
+                            `GET /gmail/v1/users/me/threads/${tid}?format=full`,
+                            ''
+                        ].join('\r\n')
+                    ).join('\r\n') + `\r\n--${boundary}--`;
+
+                    const remaining = new Set(chunkIds);
+                    try {
+                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${acc.accessToken}`,
+                                'Content-Type': `multipart/mixed; boundary=${boundary}`
+                            },
+                            body: bodyParts
+                        });
+                        if (res.ok) {
+                            const ct = res.headers.get('content-type') || '';
+                            const bMatch = ct.match(/boundary=([^;]+)/i);
+                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
+                            const rawText = await res.text();
+                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
+                                const parts = rawText.split(`--${respBoundary}`);
+                                const parsedObjs = [];
+                                for (const part of parts) {
+                                    const jStart = part.indexOf('{');
+                                    const jEnd = part.lastIndexOf('}');
+                                    if (jStart !== -1 && jEnd > jStart) {
+                                        try {
+                                            const obj = JSON.parse(part.slice(jStart, jEnd + 1));
+                                            if (obj?.id && obj?.messages) {
+                                                remaining.delete(obj.id);
+                                                parsedObjs.push(obj);
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                                await Promise.all(parsedObjs.map(obj => this.enrichThreadWithRawSearchPayload(email, obj)));
+                            }
+                        }
+                    } catch (_) {}
+
+                    // Fallback individual fetch for any missed in chunk (capped cleanly)
+                    if (remaining.size > 0) {
+                        await batchRun([...remaining].slice(0, 25), 8, async (tid) => {
+                            try {
+                                const raw = await this.gmailReq(email, `/threads/${tid}?format=full`);
+                                if (raw?.id) await this.enrichThreadWithRawSearchPayload(email, raw);
+                            } catch (_) {}
+                        });
+                    }
+                });
+            },
+
+            async enrichThreadWithRawSearchPayload(email, rawThread) {
+                const ck = `${email}::${rawThread.id}`;
+                let th = this.threadCache.get(ck);
+                if (!th) {
+                    th = this.normalizeRawThreadObject(email, rawThread, 'metadata');
+                }
+                if (!th) return null;
+
+                const rawMsgs = rawThread.messages || [];
+                // Hydrate any oversized text/html or text/plain body parts stored as body.attachmentId (without filename)
+                const largeBodyParts = [];
+                rawMsgs.forEach(rm => {
+                    function findLargeTextBody(p) {
+                        if (!p) return;
+                        const mime = (p.mimeType || '').toLowerCase();
+                        if (!p.filename && (mime === 'text/plain' || mime === 'text/html') && !p.body?.data && p.body?.attachmentId) {
+                            largeBodyParts.push({ msgId: rm.id, part: p });
+                        }
+                        if (p.parts?.length) p.parts.forEach(findLargeTextBody);
+                    }
+                    findLargeTextBody(rm?.payload);
+                });
+                if (largeBodyParts.length > 0) {
+                    await batchRun(largeBodyParts, 6, async ({ msgId, part }) => {
+                        try {
+                            const attRes = await this.gmailReq(email, `/messages/${msgId}/attachments/${part.body.attachmentId}`);
+                            if (attRes?.data) part.body.data = attRes.data;
+                        } catch (_) {}
+                    });
+                }
+
+                let anyDoc = false;
+                const allAttNames = new Set();
+
+                th.messages.forEach((m, idx) => {
+                    const rm = rawMsgs.find(x => x.id === m.id) || rawMsgs[idx];
+                    if (!rm?.payload) return;
+                    const names = [];
+                    const docFlag = { hasBinaryDoc: false };
+                    const visibleTxt = extractSearchablePayloadText(rm.payload, names, docFlag);
+                    m.plainBodyText = visibleTxt || m.snippet || '';
+                    m.attNames = names;
+                    if (docFlag.hasBinaryDoc) anyDoc = true;
+                    names.forEach(n => allAttNames.add(n));
+                });
+
+                if (allAttNames.size > 0) th.hasAttachment = true;
+                th._hasBinaryDoc = anyDoc;
+                th._allAttNames = [...allAttNames];
+                th._searchBodyHydrated = true;
+                this.threadCache.set(ck, th);
+                return th;
+            },
+
+            evaluateAndScoreThreadForSearch(t, ast, useExact) {
+                if (!t) return { valid: false, score: 0 };
+
+                const msgs = t.messages || [];
+                const subjectText = `${t.subject || ''} ${msgs.map(m => m.subject || '').join(' ')}`.trim();
+                const senderText = msgs.map(m => `${m.senderName || ''} ${m.senderEmail || ''}`).join(' ');
+                const recipText = msgs.map(m => `${m.to || ''} ${m.cc || ''} ${m.bcc || ''}`).join(' ');
+                const attNamesArr = [
+                    ...(t._allAttNames || []),
+                    ...(t.attachments || []).map(a => a.name || ''),
+                    ...msgs.flatMap(m => m.attNames || (m.attachments || []).map(a => a.name || ''))
+                ].filter(Boolean);
+                const attText = attNamesArr.join(' ');
+                const bodyText = msgs.map(m => m.plainBodyText || m.snippet || '').join(' \n ');
+                const fullVisibleHaystack = `${subjectText} \n ${senderText} \n ${recipText} \n ${attText} \n ${bodyText}`;
+
+                // 1. Strict Exclusion Check (-word)
+                for (const ex of ast.excludedTerms) {
+                    if (hasTermMatch(fullVisibleHaystack, ex, false)) {
+                        return { valid: false, score: 0 };
+                    }
+                }
+
+                // 2. Strict Field Operator Verification (from:, to:, subject:, filename:)
+                for (const ft of ast.fromTerms) {
+                    const subAlts = ft.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
+                    if (!subAlts.some(a => hasTermMatch(senderText, a, false))) return { valid: false, score: 0 };
+                }
+                for (const tt of ast.toTerms) {
+                    const subAlts = tt.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
+                    if (!subAlts.some(a => hasTermMatch(recipText, a, false))) return { valid: false, score: 0 };
+                }
+                for (const st of ast.subjectTerms) {
+                    if (!hasTermMatch(subjectText, st, useExact)) return { valid: false, score: 0 };
+                }
+                for (const fn of ast.filenameTerms) {
+                    if (!hasTermMatch(attText, fn, false)) return { valid: false, score: 0 };
+                }
+
+                // Additional state operators (is:unread, is:starred, is:important, has:attachment)
+                for (const op of ast.operators) {
+                    if (op.isNeg) continue;
+                    if (op.opName === 'is') {
+                        const v = op.cleanVal.toLowerCase();
+                        if (v === 'unread' && !t.unread) return { valid: false, score: 0 };
+                        if (v === 'read' && t.unread) return { valid: false, score: 0 };
+                        if (v === 'starred' && !t.starred) return { valid: false, score: 0 };
+                        if (v === 'important' && !t.important) return { valid: false, score: 0 };
+                    } else if (op.opName === 'has' && op.cleanVal.toLowerCase() === 'attachment' && !t.hasAttachment) {
+                        return { valid: false, score: 0 };
+                    }
+                }
+
+                // 3. Keyword / Phrase Precision Verification & Multi-Factor Relevance Scoring
+                const contentTerms = [...ast.quotedPhrases, ...ast.plainWords];
+                const allowAttachmentMatches = Boolean(this.searchIncludeAttachments);
+                let score = 0;
+                const matchedMsgIds = new Set();
+                let matchedAttName = '';
+                let matchedInsideAttachmentOnly = false;
+
+                if (contentTerms.length > 0) {
+                    let matchedTermsCount = 0;
+                    for (const term of contentTerms) {
+                        const isQuoted = ast.quotedPhrases.includes(term);
+                        const effExact = isQuoted ? true : useExact;
+
+                        const inSub = countTermMatches(subjectText, term, effExact);
+                        const inSender = countTermMatches(senderText, term, effExact) || (!isQuoted && senderText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
+                        const inAtt = allowAttachmentMatches ? countTermMatches(attText, term, false) : 0;
+                        const inRecip = countTermMatches(recipText, term, effExact) || (!isQuoted && recipText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
+
+                        let inBody = 0;
+                        let inLatestMsg = false;
+                        msgs.forEach((m, mIdx) => {
+                            const mTxt = `${m.plainBodyText || ''} ${m.snippet || ''}`;
+                            const c = countTermMatches(mTxt, term, effExact);
+                            if (c > 0) {
+                                inBody += c;
+                                matchedMsgIds.add(m.id);
+                                if (mIdx === msgs.length - 1) inLatestMsg = true;
+                            } else if (countTermMatches(`${m.senderName || ''} ${m.senderEmail || ''} ${m.subject || ''}`, term, effExact) > 0) {
+                                matchedMsgIds.add(m.id);
+                            }
+                        });
+
+                        if (inAtt > 0 && !matchedAttName) {
+                            matchedAttName = attNamesArr.find(n => hasTermMatch(n, term, false)) || '';
+                        }
+
+                        const termMatchedVisibly = (inSub + inSender + inAtt + inRecip + inBody) > 0;
+                        if (termMatchedVisibly) {
+                            matchedTermsCount++;
+                            if (inSub > 0) {
+                                score += 620;
+                                const cleanSub = (t.subject || '').trim().toLowerCase();
+                                const cleanTerm = term.trim().toLowerCase();
+                                if (cleanSub === cleanTerm) score += 260;
+                                else if (cleanSub.startsWith(cleanTerm)) score += 140;
+                            }
+                            if (inSender > 0) score += 480;
+                            if (inAtt > 0) score += 440;
+                            if (inRecip > 0) score += 280;
+                            if (inBody > 0) {
+                                score += 220 + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
+                            }
+                        } else if (allowAttachmentMatches && (t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
+                            // Matched text inside an attached PDF / Office document indexed by Gmail (only included when Search Along With Attachments is enabled!)
+                            matchedTermsCount++;
+                            matchedInsideAttachmentOnly = true;
+                            score += 95;
+                        }
+                    }
+
+                    if (!ast.hasOr && matchedTermsCount < contentTerms.length) {
+                        // Missing at least one required search term in visible text/headers/attachments -> eliminate false positive!
+                        return { valid: false, score: 0 };
+                    }
+                    if (ast.hasOr && matchedTermsCount === 0) {
+                        return { valid: false, score: 0 };
+                    }
+                    if (contentTerms.length > 1 && matchedTermsCount === contentTerms.length) {
+                        score += 320;
+                    }
+                } else {
+                    // Operator-only search (e.g. is:unread has:attachment from:someone)
+                    score += 200;
+                }
+
+                // 4. Mailbox Quality Signal & Recency Tie-Breaker
+                const lbls = t.labelIds || [];
+                const inSpamOrTrash = t.inTrash || t.inSpam || lbls.includes('TRASH') || lbls.includes('SPAM');
+                if (inSpamOrTrash && !ast.explicitSpamOrTrash) {
+                    score -= 180;
+                } else {
+                    if (lbls.includes('INBOX') || lbls.includes('SENT') || (this.meta.threadFolders[t.compositeKey] || []).length > 0) score += 45;
+                    if (t.starred || t.important) score += 25;
+                }
+
+                // Smooth 0..38 pt recency tie-breaker (keeps newer emails first when relevance tier is equal, without letting today's newsletter beat a Subject match!)
+                const ageDays = Math.max(0, (Date.now() - Number(t.lastDate || 0)) / 86400000);
+                score += Math.max(0, 38 - Math.log10(ageDays + 1) * 14);
+
+                // Build best context snippet around matched terms
+                const highlightTerms = ast.positiveTerms;
+                let bestSnippet = t.snippet || '';
+                if (highlightTerms.length > 0) {
+                    // Prefer message body that actually matched
+                    const matchedMsg = [...msgs].reverse().find(m => matchedMsgIds.has(m.id) && m.plainBodyText);
+                    const sourceTxt = matchedMsg?.plainBodyText || bodyText || t.snippet || '';
+                    bestSnippet = extractAroundMatchSnippet(sourceTxt, highlightTerms, useExact, t.snippet || '');
+                }
+
+                t._searchScore = Math.round(score);
+                t._searchSnippet = bestSnippet;
+                t._searchMatchedMsgIds = [...matchedMsgIds];
+                t._searchMatchedAttName = matchedAttName;
+                t._searchInsideAttOnly = matchedInsideAttachmentOnly;
+
+                return { valid: true, score };
+            },
+
+            sortSearchResults(arr) {
+                if (this.searchSortBy === 'date') {
+                    return [...arr].sort((a, b) => b.lastDate - a.lastDate);
+                }
+                return [...arr].sort((a, b) => ((b._searchScore || 0) - (a._searchScore || 0)) || (b.lastDate - a.lastDate));
+            },
+
+            async executePrecisionSearch(reqId, viewKey) {
+                const statusChip = document.getElementById('streamStatusChip');
+                const pagFooter = document.getElementById('paginationFooter');
+                const pagFooterText = document.getElementById('paginationFooterText');
+                document.getElementById('listLoadingBar')?.classList.remove('hidden');
+
+                const ast = parseSearchQueryAST(this.searchQuery);
+                const targetAccs = this.getSearchTargetAccounts();
+                this.searchFallbackUsed = false;
+
+                const runPass = async (useExactMode) => {
+                    const candidateMap = new Map();
+
+                    // 1. Instant Local Cache & Snoozed Scan (0ms immediate candidates across entire cached mail place)
+                    const allowedEmails = new Set(targetAccs.map(a => a.email));
+                    const localPool = [
+                        ...this.threadCache.values(),
+                        ...Object.values(this.meta.snoozed || {})
+                    ];
+                    localPool.forEach(th => {
+                        if (!th || !allowedEmails.has(th.accountEmail)) return;
+                        if (this.searchScopeMode === 'folder') {
+                            const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                            if (customF) {
+                                if (!(this.meta.threadFolders[th.compositeKey] || []).includes(customF.id)) return;
+                            } else {
+                                const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
+                                if (sys?.labelMatch && sys.labelMatch !== 'ALLMAIL' && !(th.labelIds || []).includes(sys.labelMatch)) return;
+                            }
+                        } else if (this.searchScopeMode === 'nospamtrash') {
+                            if (th.inTrash || th.inSpam) return;
+                        }
+                        const ev = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                        if (ev.valid) candidateMap.set(th.compositeKey, th);
+                    });
+
+                    if (candidateMap.size > 0 && this.loadReqId === reqId) {
+                        this.threads = this.sortSearchResults([...candidateMap.values()]);
+                        this.renderAll();
+                    }
+
+                    // 2. Parallel Multi-Pass Gmail API Search across all target accounts
+                    await Promise.all(targetAccs.map(async (acc) => {
+                        const { primaryQuery, headerBoostQuery, includeSpamTrash } = this.buildCompiledSearchQueriesForAccount(ast, acc.email, useExactMode);
+                        const spamParam = includeSpamTrash ? '&includeSpamTrash=true' : '';
+
+                        const queriesToRun = [];
+                        if (headerBoostQuery) {
+                            queriesToRun.push(
+                                this.gmailReq(acc.email, `/threads?maxResults=150&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                            );
+                        }
+                        queriesToRun.push(
+                            this.gmailReq(acc.email, `/threads?maxResults=250&q=${encodeURIComponent(primaryQuery || this.searchQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                        );
+
+                        const responses = await Promise.all(queriesToRun);
+                        if (this.loadReqId !== reqId) return;
+
+                        // Deduplicate preserving high-signal boost IDs first
+                        const orderedIds = [];
+                        const seenIds = new Set();
+                        responses.forEach(r => {
+                            (r?.threads || []).forEach(it => {
+                                if (it?.id && !seenIds.has(it.id)) {
+                                    seenIds.add(it.id);
+                                    orderedIds.push(it.id);
+                                }
+                            });
+                        });
+
+                        if (!orderedIds.length) return;
+
+                        statusChip.textContent = `Scanning ${orderedIds.length} candidate(s)…`;
+                        statusChip.classList.remove('hidden');
+
+                        // Step 2a: Fast batch metadata fetch for all candidate IDs
+                        const metaThreads = await this.fetchThreadsBatchMetadata(acc.email, orderedIds, false);
+                        if (this.loadReqId !== reqId) return;
+
+                        metaThreads.forEach(th => { th._fromGmailSearch = true; });
+
+                        // Identify threads already verified by Subject/Sender/Recip/Filename/Snippet vs those needing full visible-body verification
+                        const needsBodyIds = [];
+                        for (const th of metaThreads) {
+                            const quickEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                            if (quickEv.valid && !th._searchInsideAttOnly) {
+                                candidateMap.set(th.compositeKey, th);
+                            } else if (!th.fullLoaded && !th._searchBodyHydrated) {
+                                needsBodyIds.push(th.id);
+                            } else if (quickEv.valid) {
+                                candidateMap.set(th.compositeKey, th);
+                            }
+                        }
+
+                        if (candidateMap.size > 0 && this.loadReqId === reqId) {
+                            this.threads = this.sortSearchResults([...candidateMap.values()]);
+                            this.renderThreadList();
+                        }
+
+                        // Step 2b: Hydrate full visible body text for up to 160 unconfirmed candidates per account to verify exact words & extract match excerpts
+                        if (needsBodyIds.length > 0 && this.loadReqId === reqId) {
+                            pagFooterText.textContent = `Verifying exact word matches inside message bodies…`;
+                            pagFooter.classList.remove('hidden');
+                            await this.fetchThreadsSearchBodiesBatch(acc.email, needsBodyIds.slice(0, 160));
+                            if (this.loadReqId !== reqId) return;
+
+                            for (const tid of needsBodyIds.slice(0, 160)) {
+                                const th = this.threadCache.get(`${acc.email}::${tid}`);
+                                if (!th) continue;
+                                th._fromGmailSearch = true;
+                                const deepEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
+                                if (deepEv.valid) {
+                                    candidateMap.set(th.compositeKey, th);
+                                }
+                            }
+                        }
+                    }));
+
+                    return candidateMap;
+                };
+
+                let verifiedMap = await runPass(this.searchExactMatch);
+                if (this.loadReqId !== reqId) return;
+
+                // Automatic Partial/Broad Fallback if Exact Word returned 0 matches (e.g. user typed prefix "inv" for "invoice")
+                if (verifiedMap.size === 0 && this.searchExactMatch && ast.positiveTerms.length > 0) {
+                    this.searchFallbackUsed = true;
+                    verifiedMap = await runPass(false);
+                    if (this.loadReqId !== reqId) return;
+                }
+
+                const finalRanked = this.sortSearchResults([...verifiedMap.values()]);
+                this.threads = finalRanked;
+                this.viewMap.set(viewKey, finalRanked);
+                this.completedViews.add(viewKey);
+                this.isPaginating = false;
+
+                document.getElementById('listLoadingBar')?.classList.add('hidden');
+                statusChip.classList.add('hidden');
+                pagFooter.classList.add('hidden');
+                this.schedulePersistFastCache();
+                this.renderAll();
+            },
+
+            async loadCurrentMailbox(forceReload = false) {
+                if (!this.accounts.length) return;
+                const isMobileView = window.innerWidth < 640;
+                const defaultLimit = isMobileView ? 45 : 80;
+                if (!this._bootRestoringView || (this.renderLimit || 0) < defaultLimit) {
+                    this.renderLimit = defaultLimit;
+                }
+                this.saveViewState();
+
+                if (this.currentFolder === 'snoozed' && !this.searchQuery) {
+                    this.stopPagination();
+                    this.threads = Object.values(this.meta.snoozed || {}).filter(t =>
+                        this.accountScope === 'ALL' || t.accountEmail === this.accountScope
+                    );
+                    this.renderAll();
+                    return;
+                }
+
+                if (this.searchQuery) {
+                    const searchViewKey = this.getViewCacheKey();
+                    if (!forceReload && this.completedViews.has(searchViewKey) && this.viewMap.has(searchViewKey)) {
+                        this.stopPagination();
+                        this.threads = this.sortSearchResults(this.viewMap.get(searchViewKey));
+                        this.renderAll();
+                        return;
+                    }
+                    const sReqId = ++this.loadReqId;
+                    this.isPaginating = true;
+                    await this.executePrecisionSearch(sReqId, searchViewKey);
+                    return;
+                }
+
+                const viewKey = this.getViewCacheKey();
+
+                // ONE-TIME COMPLETE LOAD RULE: If already loaded in this session, restore in 0ms with zero network reloading!
+                if (!forceReload && this.completedViews.has(viewKey) && this.viewMap.has(viewKey)) {
+                    this.stopPagination();
+                    this.threads = this.viewMap.get(viewKey);
+                    this.renderAll();
+                    return;
+                }
+
+                const reqId = ++this.loadReqId;
+                this.isPaginating = true;
+
+                // Instant 0ms optimistic display from session viewMap, IndexedDB folderCache, or label projection
+                const cachedSession = this.viewMap.get(viewKey);
+                const cachedKeys = this.folderCache.get(viewKey);
+                if (cachedSession?.length) {
+                    this.threads = cachedSession;
+                } else if (cachedKeys?.length) {
+                    this.threads = cachedKeys.map(k => this.threadCache.get(k)).filter(Boolean);
+                } else if (!this.searchQuery) {
+                    this.threads = this.projectThreadsFromMemory();
+                } else {
+                    this.threads = [];
+                }
+                this.renderAll();
+
+                document.getElementById('listLoadingBar').classList.remove('hidden');
+                const statusChip = document.getElementById('streamStatusChip');
+                const pagFooter = document.getElementById('paginationFooter');
+                const pagFooterText = document.getElementById('paginationFooterText');
+
+                const targetAccs = this.getTargetAccounts();
+                const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
+                if (this.currentFolder === 'drafts') {
+                    targetAccs.forEach(acc => this.syncAccountDraftIds(acc.email).catch(() => {}));
+                }
+
+                // Non-blocking historyId & accurate unread count sync for all connected accounts
+                this.accounts.forEach(acc => {
+                    this.gmailReq(acc.email, '/profile').then(p => { this.lastHistoryId[acc.email] = p.historyId; }).catch(() => {});
+                    if (!targetAccs.some(t => t.email === acc.email)) {
+                        this.refreshAccurateUnreadCount(acc.email);
+                    }
+                });
+
+                const pageTokens = {};
+                targetAccs.forEach(a => { pageTokens[a.email] = ''; });
+                const collectedMap = new Map();
+
+                const isFastDeltaRefresh = Boolean(forceReload && cachedSession?.length > 0);
+                const maxPagesToFetch = isFastDeltaRefresh ? 1 : 2;
+                let pageNum = 0;
+                let hadFetchError = false;
+                let lastRenderedTopSignature = '';
+                const minFreshWindowDateByAcc = {};
+
+                while (this.loadReqId === reqId && pageNum < maxPagesToFetch) {
+                    pageNum++;
+                    if (pageNum > 1) {
+                        await this.waitForUserPriorityClear();
+                        if (this.loadReqId !== reqId) return;
+                    }
+                    const activeAccs = targetAccs.filter(a => pageTokens[a.email] !== null);
+                    if (!activeAccs.length) break;
+
+                    // On manual Refresh of an already-loaded folder, 1 single 60-ID delta request finishes in ~150ms!
+                    const pageSize = isFastDeltaRefresh ? 60 : (pageNum === 1 ? 50 : 100);
+                    const pageResponses = await Promise.all(activeAccs.map(async (acc) => {
+                        for (let attempt = 0; attempt < 2; attempt++) {
+                            try {
+                                const cfLbl = customF?.gmailLabelIds?.[acc.email];
+                                if (customF && !this.searchQuery && (!cfLbl || cfLbl === '__pending__')) {
+                                    pageTokens[acc.email] = null;
+                                    return { email: acc.email, items: [], hadNext: false };
+                                }
+                                const listParams = this.buildThreadListParams(acc.email);
+                                const tokParam = pageTokens[acc.email] ? `&pageToken=${encodeURIComponent(pageTokens[acc.email])}` : '';
+                                const res = await this.gmailReq(acc.email, `/threads?maxResults=${pageSize}&${listParams}${tokParam}`);
+                                pageTokens[acc.email] = res.nextPageToken || null;
+                                const rawItems = res.threads || [];
+                                if (!this.knownIds[acc.email]) this.knownIds[acc.email] = new Set();
+                                rawItems.forEach(it => this.knownIds[acc.email].add(it.id));
+                                return { email: acc.email, items: rawItems, hadNext: Boolean(res.nextPageToken) };
+                            } catch (_) {
+                                if (attempt === 0) {
+                                    await sleep(220);
+                                    continue;
+                                }
+                                hadFetchError = true;
+                                pageTokens[acc.email] = null;
+                                return { email: acc.email, items: [], hadNext: false };
+                            }
+                        }
+                    }));
+
+                    if (this.loadReqId !== reqId) return;
+
+                    await Promise.all(pageResponses.map(async (pr) => {
+                        if (!pr.items.length || this.loadReqId !== reqId) {
+                            if (isFastDeltaRefresh && !pr.hadNext) minFreshWindowDateByAcc[pr.email] = 0;
+                            return;
+                        }
+                        const refreshTopSlice = pageNum === 1 && forceReload;
+                        const ids = pr.items.map(x => x.id);
+                        const stubHistoryMap = new Map(pr.items.map(x => [x.id, String(x.historyId || '')]));
+                        const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice, stubHistoryMap);
+                        fetched.forEach(th => collectedMap.set(th.compositeKey, th));
+
+                        if (isFastDeltaRefresh) {
+                            minFreshWindowDateByAcc[pr.email] = pr.hadNext
+                                ? fetched.reduce((mn, th) => Math.min(mn, th.lastDate || Infinity), Infinity)
+                                : 0;
+                        }
+
+                        if (this.loadReqId === reqId && collectedMap.size > 0 && !isFastDeltaRefresh) {
+                            const mergedNow = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                            this.threads = mergedNow;
+                            this.viewMap.set(viewKey, mergedNow);
+                            if (pageNum === 1) this.saveQuickSnapshot(viewKey, mergedNow);
+
+                            statusChip.textContent = `Loading (${mergedNow.length})…`;
+                            statusChip.classList.remove('hidden');
+                            if (pageNum > 1) {
+                                pagFooterText.textContent = `Loaded ${mergedNow.length} conversations…`;
+                                pagFooter.classList.remove('hidden');
+                            }
+
+                            const visibleNow = this.getVisibleThreads();
+                            const topSig = visibleNow.slice(0, this.renderLimit).map(x => `${x.compositeKey}:${x.unread ? 1 : 0}:${x.starred ? 1 : 0}`).join('|');
+                            if (topSig !== lastRenderedTopSignature) {
+                                lastRenderedTopSignature = topSig;
+                                this.renderThreadList();
+                            } else {
+                                const cntEl = document.getElementById('listCount');
+                                if (cntEl) cntEl.textContent = visibleNow.length;
+                            }
+                        }
+                    }));
+
+                    const anyMore = targetAccs.some(a => pageTokens[a.email] !== null);
+                    if (!anyMore) break;
+                    if (pageNum < maxPagesToFetch) await sleep(0);
+                }
+
+                if (this.loadReqId !== reqId) return;
+
+                // Preserve cached older threads below the refreshed top-60 window while automatically dropping any threads deleted/archived from the top window!
+                if (isFastDeltaRefresh && cachedSession?.length) {
+                    cachedSession.forEach(oldTh => {
+                        if (collectedMap.has(oldTh.compositeKey)) return;
+                        const cutoff = minFreshWindowDateByAcc[oldTh.accountEmail];
+                        if (cutoff && cutoff !== Infinity && oldTh.lastDate < cutoff) {
+                            collectedMap.set(oldTh.compositeKey, this.threadCache.get(oldTh.compositeKey) || oldTh);
+                        }
+                    });
+                    if (!this.nextPageTokens[viewKey]) {
+                        this.nextPageTokens[viewKey] = { ...pageTokens };
+                    }
+                } else {
+                    this.nextPageTokens[viewKey] = { ...pageTokens };
+                }
+
+                if (customF && !this.searchQuery) {
+                    this.threadCache.forEach((th, ck) => {
+                        if (!collectedMap.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
+                            collectedMap.set(ck, th);
+                        }
+                    });
+                }
+
+                if (this.searchQuery && collectedMap.size === 0 && this.advKeywords?.length) {
+                    const kws = this.advKeywords.map(w => w.toLowerCase());
+                    this.threadCache.forEach((th, ck) => {
+                        if (this.accountScope !== 'ALL' && th.accountEmail !== this.accountScope) return;
+                        const hay = `${th.subject || ''} ${th.snippet || ''} ${(th.messages || []).map(m => `${m.senderName} ${m.senderEmail} ${m.to} ${m.cc} ${m.snippet}`).join(' ')}`.toLowerCase();
+                        if (kws.every(w => hay.includes(w))) collectedMap.set(ck, th);
+                    });
+                }
+
+                let finalSorted = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
+                if (finalSorted.length === 0 && hadFetchError && this.threads.length > 0) {
+                    finalSorted = this.threads;
+                } else {
+                    this.completedViews.add(viewKey);
+                    this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
+                    if (finalSorted.length > 0) this.saveQuickSnapshot(viewKey, finalSorted);
+                }
+                if (this.activeKey) {
+                    const cachedAct = this.threadCache.get(this.activeKey);
+                    const fIdx = finalSorted.findIndex(x => x.compositeKey === this.activeKey);
+                    if (fIdx >= 0 && cachedAct?.fullLoaded && (cachedAct.messages?.length || 0) >= (finalSorted[fIdx].messages?.length || 0)) {
+                        cachedAct.unread = false;
+                        finalSorted[fIdx] = cachedAct;
+                        this.threadCache.set(this.activeKey, cachedAct);
+                    }
+                }
+                this.threads = finalSorted;
+                this.viewMap.set(viewKey, finalSorted);
+                this.isPaginating = false;
+
+                if (this.currentFolder === 'inbox' && this.currentCategory === 'ALL' && !this.searchQuery && !isFastDeltaRefresh) {
+                    targetAccs.forEach(acc => {
+                        const accInbox = finalSorted.filter(t => t.accountEmail === acc.email);
+                        this.reconcileAccountUnreadFromLoadedInbox(acc.email, accInbox);
+                    });
+                } else {
+                    targetAccs.forEach(acc => this.refreshAccurateUnreadCount(acc.email));
+                }
+
+                document.getElementById('listLoadingBar').classList.add('hidden');
+                statusChip.classList.add('hidden');
+                pagFooter.classList.add('hidden');
+
+                this.schedulePersistFastCache();
+                this.updateDocTitle();
+                this.renderAll();
+                this.schedulePrewarmTopThreads();
+            },
+
+            startSyncLoop() {
+                if (this.syncTimer) clearInterval(this.syncTimer);
+                if (this.syncWorker) {
+                    try { this.syncWorker.terminate(); } catch (_) {}
+                    this.syncWorker = null;
+                }
+
+                const intervalMs = Math.max(15, Number(this.prefs.intervalSec) || 20) * 1000;
+                const runTick = () => {
+                    if (!this.accounts.length) return;
+                    this.dispatchDueScheduled();
+                    this.checkDueTaskReminders();
+                    this.accounts.forEach(acc => {
+                        if (acc.expiresAt - Date.now() < 10 * 60 * 1000) this.silentRenewToken(acc);
+                    });
+                    if (Number(this.prefs.intervalSec) > 0) this.backgroundDeltaCheck();
+                };
+
+                // Acquire a non-resolving Web Lock so Chromium keeps background sync active when you switch windows/tabs
+                if (!this._bgLockHeld && navigator.locks?.request) {
+                    this._bgLockHeld = true;
+                    navigator.locks.request('puremail_active_sync_lock', () => new Promise(() => {})).catch(() => {});
+                }
+
+                // Use a dedicated Web Worker timer so background desktop & mobile tabs are NOT throttled to 60s+
+                if (Number(this.prefs.intervalSec) > 0 && window.Worker && window.Blob) {
+                    try {
+                        const workerCode = `setInterval(() => postMessage('tick'), ${intervalMs});`;
+                        const blobUrl = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
+                        this.syncWorker = new Worker(blobUrl);
+                        this.syncWorker.onmessage = runTick;
+                    } catch (_) {}
+                }
+
+                // Fallback standard timer only if Web Worker could not be created
+                if (!this.syncWorker) {
+                    this.syncTimer = setInterval(runTick, intervalMs);
+                }
+
+                if (!this._syncEventsBound) {
+                    this._syncEventsBound = true;
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            this.stopTitleFlash();
+                            if (this.accounts.length) this.backgroundDeltaCheck(true);
+                        }
+                    });
+                    window.addEventListener('focus', () => {
+                        this.stopTitleFlash();
+                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                    });
+                    window.addEventListener('blur', () => {
+                        if (this.accounts.length) {
+                            setTimeout(() => this.backgroundDeltaCheck(true), 2500);
+                        }
+                    });
+                    window.addEventListener('online', () => {
+                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                    });
+                }
+            },
+
+            async verifyAndRefreshOpenThreadIfChanged(ck) {
+                const curT = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
+                if (!curT || this.currentFolder === 'snoozed') return;
+                try {
+                    const minRes = await this.gmailReq(curT.accountEmail, `/threads/${curT.id}?format=minimal`);
+                    const remoteMsgs = minRes?.messages || [];
+                    const remoteHist = String(minRes?.historyId || remoteMsgs[remoteMsgs.length - 1]?.historyId || '');
+                    const sameHist = Boolean(curT.fullLoaded && curT.schemaV === 2 && curT.historyId && remoteHist && String(curT.historyId) === remoteHist && (curT.messages?.length || 0) === remoteMsgs.length);
+                    if (sameHist) {
+                        curT._fullVerifiedAt = Date.now();
+                        return;
+                    }
+                    const freshOpen = await this.fetchThreadSummary(curT.accountEmail, curT.id, 'full', true, remoteHist).catch(() => null);
+                    if (freshOpen) {
+                        freshOpen.unread = false;
+                        this.replaceThreadEverywhere(freshOpen);
+                        if (this.activeKey === ck) {
+                            const rs = document.getElementById('readerScroll');
+                            const prevTop = rs ? rs.scrollTop : 0;
+                            this.renderReader();
+                            this.renderThreadList();
+                            if (rs) rs.scrollTop = prevTop;
+                            FastDB.set('activeThreadFull_v1', freshOpen);
+                        }
+                    }
+                } catch (_) {}
+            },
+
+            async syncNow(manualToast = false) {
+                if (this._syncNowInFlight) return this._syncNowInFlight;
+                const icon = document.getElementById('syncSpinnerIcon');
+                const bar = document.getElementById('listLoadingBar');
+                icon?.classList.add('animate-spin');
+                bar?.classList.remove('hidden');
+
+                this._syncNowInFlight = (async () => {
+                    try {
+                        // Run current mailbox delta refresh + active open thread historyId check in PARALLEL (no duplicate waterfalls!)
+                        await Promise.all([
+                            this.loadCurrentMailbox(true),
+                            this.activeKey ? this.verifyAndRefreshOpenThreadIfChanged(this.activeKey) : Promise.resolve()
+                        ]);
+
+                        const lbl = document.getElementById('lastSyncLabel');
+                        if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                        if (manualToast) this.toast('Mailbox refreshed');
+
+                        // Non-blocking background delta check for other folders/accounts so Refresh completes in ~150-250ms!
+                        this.backgroundDeltaCheck(false).catch(() => {});
+                    } finally {
+                        icon?.classList.remove('animate-spin');
+                        bar?.classList.add('hidden');
+                        this._syncNowInFlight = null;
+                    }
+                })();
+                return this._syncNowInFlight;
+            },
+
+            async backgroundDeltaCheck(force = false) {
+                const newArrivals = [];
+                let anyInboxChanged = false;
+
+                await Promise.all(this.accounts.map(async (acc) => {
+                    try {
+                        const [prof, list] = await Promise.all([
+                            this.gmailReq(acc.email, '/profile').catch(() => null),
+                            this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${force ? 30 : 20}`)
+                        ]);
+                        if (prof?.historyId) {
+                            this.lastHistoryId[acc.email] = prof.historyId;
+                        }
+                        const items = list?.threads || [];
+                        const hadBaseline = Boolean(this.knownIds[acc.email]);
+                        if (!this.knownIds[acc.email]) {
+                            this.knownIds[acc.email] = new Set();
+                        }
+
+                        const idsToInspect = [];
+                        const stubHistoryMap = new Map();
+                        const prevMap = new Map();
+                        const newIdSet = new Set();
+
+                        for (const it of items) {
+                            const ck = `${acc.email}::${it.id}`;
+                            const prev = this.threadCache.get(ck);
+                            const isBrandNewId = hadBaseline && !this.knownIds[acc.email].has(it.id);
+                            this.knownIds[acc.email].add(it.id);
+                            stubHistoryMap.set(it.id, String(it.historyId || ''));
+                            if (isBrandNewId) newIdSet.add(it.id);
+                            if (prev) prevMap.set(it.id, prev);
+
+                            // Only download metadata for brand-new IDs or threads whose historyId actually changed!
+                            if (isBrandNewId || !prev || !prev.historyId || !it.historyId || String(it.historyId) !== String(prev.historyId)) {
+                                idsToInspect.push(it.id);
+                            }
+                        }
+
+                        const fetchedSummaries = idsToInspect.length
+                            ? await this.fetchThreadsBatchMetadata(acc.email, idsToInspect, true, stubHistoryMap)
+                            : [];
+                        const updatedThreads = [];
+
+                        for (const summary of fetchedSummaries) {
+                            const prev = prevMap.get(summary.id);
+                            const isBrandNewId = newIdSet.has(summary.id);
+                            const prevLastMsgId = prev?.messages?.[prev.messages.length - 1]?.id || '';
+                            const currLastMsgId = summary.messages?.[summary.messages.length - 1]?.id || '';
+                            const gotNewerReply = prev && (
+                                summary.lastDate > prev.lastDate ||
+                                summary.messages.length > prev.messages.length ||
+                                (currLastMsgId && prevLastMsgId && currLastMsgId !== prevLastMsgId)
+                            );
+                            const arrivedRecently = (Date.now() - Number(summary.lastDate || 0)) < 5 * 60 * 1000;
+                            const stateChanged = !prev || isBrandNewId || gotNewerReply || summary.unread !== prev.unread || summary.starred !== prev.starred;
+                            if (stateChanged) {
+                                updatedThreads.push({
+                                    summary,
+                                    isNewOrReply: isBrandNewId || gotNewerReply || (!prev && arrivedRecently)
+                                });
+                            }
+                        }
+
+                        for (const { summary, isNewOrReply } of updatedThreads) {
+                            anyInboxChanged = true;
+                            if (isNewOrReply) {
+                                for (const rule of this.getScopedFilterRules(acc.email)) {
+                                    if (this.threadMatchesRule(summary, rule)) {
+                                        await this.applyRuleActionsToThread(summary, rule);
+                                    }
+                                }
+                                const lastMsg = summary.messages[summary.messages.length - 1];
+                                const msgUniqueKey = `${acc.email}::${lastMsg?.id || summary.id}`;
+                                const fromOther = (lastMsg?.senderEmail || '').toLowerCase() !== acc.email.toLowerCase();
+                                if (summary.unread && fromOther && !this.notifiedMsgIds.has(msgUniqueKey)) {
+                                    this.notifiedMsgIds.add(msgUniqueKey);
+                                    newArrivals.push(summary);
+                                }
+                            }
+
+                            // Update cached Inbox views and re-sort by lastDate so replied threads rise to the top!
+                            ['ALL', acc.email].forEach(sc => {
+                                ['ALL', summary.category].forEach(cat => {
+                                    const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                                    if (this.viewMap.has(vk)) {
+                                        const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== summary.compositeKey);
+                                        if ((summary.labelIds || []).includes('INBOX') && (cat === 'ALL' || summary.category === cat)) {
+                                            cur.unshift(summary);
+                                        }
+                                        cur.sort((a, b) => b.lastDate - a.lastDate);
+                                        this.viewMap.set(vk, cur);
+                                    }
+                                });
+                            });
+
+                            if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
+                                const filtered = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
+                                if ((summary.labelIds || []).includes('INBOX') && (this.currentCategory === 'ALL' || summary.category === this.currentCategory)) {
+                                    filtered.unshift(summary);
+                                }
+                                this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
+                                this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                            }
+
+                            if (this.activeKey === summary.compositeKey && isNewOrReply) {
+                                const freshFull = await this.fetchThreadSummary(acc.email, summary.id, 'full', true).catch(() => null);
+                                if (freshFull) {
+                                    freshFull.unread = false;
+                                    this.replaceThreadEverywhere(freshFull);
+                                    const rs = document.getElementById('readerScroll');
+                                    const prevTop = rs ? rs.scrollTop : 0;
+                                    this.renderReader();
+                                    if (rs) rs.scrollTop = prevTop;
+                                }
+                            }
+                        }
+
+                        if (updatedThreads.length > 0 || force) {
+                            await this.refreshAccurateUnreadCount(acc.email);
+                        }
+                    } catch (_) {}
+                }));
+
+                const lbl = document.getElementById('lastSyncLabel');
+                if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                if (newArrivals.length > 0) {
+                    try {
+                        localStorage.setItem('pm_notified_ids_v1', JSON.stringify([...this.notifiedMsgIds].slice(-500)));
+                    } catch (_) {}
+                    this.saveMeta();
+                    this.schedulePersistFastCache();
+                    this.notifyNewMessages(newArrivals);
+                    this.renderAll();
+                } else if (anyInboxChanged) {
+                    this.schedulePersistFastCache();
+                    this.renderAll();
+                } else {
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                }
+                this.updateDocTitle();
+            },
+
+            getAppIconPngUri() {
+                if (this._cachedPngIcon) return this._cachedPngIcon;
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = 96;
+                    c.height = 96;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#059669';
+                    ctx.beginPath();
+                    ctx.roundRect(0, 0, 96, 96, 22);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(18, 28, 60, 40);
+                    ctx.strokeStyle = '#059669';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(18, 30);
+                    ctx.lineTo(48, 52);
+                    ctx.lineTo(78, 30);
+                    ctx.stroke();
+                    this._cachedPngIcon = c.toDataURL('image/png');
+                    return this._cachedPngIcon;
+                } catch (_) {
+                    return '';
+                }
+            },
+
+            async initStrongNotificationSystem() {
+                // 1. Inject dynamic Web App Manifest with real PNG icon for Desktop & Mobile PWA OS Alerts
+                try {
+                    if (!document.querySelector('link[rel="manifest"]')) {
+                        const pngIcon = this.getAppIconPngUri();
+                        const manifest = {
+                            name: 'PureMail Workspace',
+                            short_name: 'PureMail',
+                            start_url: location.href,
+                            display: 'standalone',
+                            background_color: '#000000',
+                            theme_color: '#059669',
+                            icons: pngIcon ? [{ src: pngIcon, sizes: '96x96', type: 'image/png', purpose: 'any maskable' }] : []
+                        };
+                        const mLink = document.createElement('link');
+                        mLink.rel = 'manifest';
+                        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+                        document.head.appendChild(mLink);
+                    }
+                } catch (_) {}
+
+                // 2. Check for any existing same-origin Service Worker registration (avoid invalid blob: SW URLs)
+                if ('serviceWorker' in navigator) {
+                    try {
+                        this.swReg = await navigator.serviceWorker.getRegistration().catch(() => null);
+                    } catch (_) {}
+                }
+
+                // 3. Auto-request OS Notification permission on user click/tap AND show clear top banner if still 'default'
+                if ('Notification' in window && this.prefs.desktopAlerts !== false) {
+                    if (Notification.permission === 'default') {
+                        const requestPermHandler = async () => {
+                            if (Notification.permission === 'default' && this.prefs.desktopAlerts !== false) {
+                                try {
+                                    const p = await Notification.requestPermission();
+                                    this.syncNotificationButtonsUI();
+                                    if (p === 'granted') {
+                                        document.getElementById('topAlertBanner')?.classList.add('hidden');
+                                        window.removeEventListener('click', requestPermHandler);
+                                    }
+                                } catch (_) {}
+                            }
+                        };
+                        window.addEventListener('click', requestPermHandler);
+                        if (this.accounts.length > 0) {
+                            this.showTopBanner(
+                                'Enable Desktop & Mobile OS Popups so PureMail alerts you even when working in another app.',
+                                'Allow Popups',
+                                async () => {
+                                    await this.setDesktopAlertsEnabled(true);
+                                    if (Notification.permission === 'granted') {
+                                        document.getElementById('topAlertBanner')?.classList.add('hidden');
+                                    }
+                                }
+                            );
+                        }
+                    }
+                }
+
+                this.syncNotificationButtonsUI();
+            },
+
+            startTitleFlash(sender, subject) {
+                this.stopTitleFlash();
+                let toggle = false;
+                const alertTitle = `🔔 ${sender}: ${subject}`;
+                document.title = alertTitle;
+                this.titleFlashTimer = setInterval(() => {
+                    if (document.visibilityState === 'visible' && document.hasFocus()) {
+                        this.stopTitleFlash();
+                        return;
+                    }
+                    toggle = !toggle;
+                    if (toggle) {
+                        document.title = alertTitle;
+                    } else {
+                        this.updateDocTitle();
+                    }
+                }, 1300);
+            },
+
+            stopTitleFlash() {
+                if (this.titleFlashTimer) {
+                    clearInterval(this.titleFlashTimer);
+                    this.titleFlashTimer = null;
+                    this.updateDocTitle();
+                }
+            },
+
+            async toggleFloatingMonitor() {
+                if (this._pipWin && !this._pipWin.closed) {
+                    this._pipWin.close();
+                    this._pipWin = null;
+                    this.toast('Closed floating monitor');
+                    return;
+                }
+                const totalUnread = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                const initHtml = `<!DOCTYPE html><html><head><title>PureMail Live Alerts</title><style>
+                    body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;background:#000000;color:#f5f5f5;display:flex;flex-direction:column;gap:8px;}
+                    .hdr{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:#34d399;}
+                    .card{background:#111111;border:1px solid #10b981;border-radius:12px;padding:10px;font-size:12px;}
+                    .sub{font-weight:700;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+                    .snip{color:#94a3b8;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+                    button{margin-top:8px;width:100%;padding:6px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:600;cursor:pointer;}
+                </style></head><body>
+                    <div class="hdr"><span>🔔 PureMail Live Monitor</span><span id="cnt">${totalUnread} unread</span></div>
+                    <div id="box" class="card"><div style="color:#94a3b8">Watching ${this.accounts.length} account(s) in background…</div></div>
+                </body></html>`;
+
+                try {
+                    if (window.documentPictureInPicture?.requestWindow) {
+                        this._pipWin = await window.documentPictureInPicture.requestWindow({ width: 320, height: 175 });
+                        this._pipWin.document.write(initHtml);
+                        this._pipWin.document.close();
+                        this.toast('Always-on-top mini monitor active');
+                        return;
+                    }
+                } catch (_) {}
+
+                const pop = window.open('', 'PureMailLiveMonitor', 'width=340,height=195,left=24,top=24');
+                if (pop) {
+                    this._pipWin = pop;
+                    pop.document.write(initHtml);
+                    pop.document.close();
+                    this.toast('Floating alert window opened');
+                } else {
+                    this.toast('Allow popups in browser bar to open floating monitor');
+                }
+            },
+
+            pushToFloatingMonitor(sender, subject, snippet, accountEmail, compositeKey) {
+                if (!this._pipWin || this._pipWin.closed) return;
+                try {
+                    const doc = this._pipWin.document;
+                    const totalUnread = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                    const cnt = doc.getElementById('cnt');
+                    if (cnt) cnt.textContent = `${totalUnread} unread`;
+                    const box = doc.getElementById('box');
+                    if (box) {
+                        box.innerHTML = `
+                            <div style="font-size:10px;color:#34d399;font-weight:700;">NEW MAIL • ${esc(accountEmail)}</div>
+                            <div class="sub">${esc(sender)} — ${esc(subject)}</div>
+                            <div class="snip">${esc(snippet || '')}</div>
+                            <button id="openBtn">Open in PureMail</button>
+                        `;
+                        doc.getElementById('openBtn').onclick = () => {
+                            try { window.focus(); } catch (_) {}
+                            if (compositeKey) this.openThread(compositeKey);
+                        };
+                    }
+                    this._pipWin.focus();
+                } catch (_) {}
+            },
+
+            async fireNativeOSNotification(title, body, compositeKey = '', tag = '') {
+                if (this.prefs.desktopAlerts === false || !('Notification' in window)) return false;
+
+                if (Notification.permission === 'default') {
+                    try {
+                        await Notification.requestPermission();
+                        this.syncNotificationButtonsUI();
+                    } catch (_) {}
+                }
+                if (Notification.permission !== 'granted') return false;
+
+                const uniqueTag = tag || `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+                // 1. Primary Desktop OS Notification (omit data: URI icon so Windows Action Center & Chrome never drop it)
+                try {
+                    const n = new Notification(title, {
+                        body,
+                        tag: uniqueTag,
+                        renotify: true,
+                        requireInteraction: true,
+                        silent: false
+                    });
+                    n.onclick = () => {
+                        try { window.focus(); } catch (_) {}
+                        if (compositeKey) this.openThread(compositeKey);
+                        try { n.close(); } catch (_) {}
+                    };
+                    return true;
+                } catch (_) {}
+
+                // 2. Mobile / PWA ServiceWorkerRegistration fallback
+                try {
+                    const reg = this.swReg || await navigator.serviceWorker?.getRegistration?.();
+                    if (reg && typeof reg.showNotification === 'function') {
+                        await reg.showNotification(title, {
+                            body,
+                            tag: uniqueTag,
+                            renotify: true,
+                            requireInteraction: true,
+                            vibrate: [250, 100, 250, 100, 350],
+                            data: { compositeKey }
+                        });
+                        return true;
+                    }
+                } catch (_) {}
+
+                return false;
+            },
+
+            async notifyNewMessages(arr) {
+                if (this.prefs.notifications === false) return;
+                if (this.prefs.sound !== false) playChime();
+                document.getElementById('bellDot')?.classList.remove('hidden');
+
+                const first = arr[0];
+                const lastM = first.messages[first.messages.length - 1];
+                const senderLabel = lastM?.senderName || lastM?.senderEmail || first.accountEmail;
+                const osTitle = arr.length > 1
+                    ? `${arr.length} New Emails — ${senderLabel}`
+                    : `New Mail from ${senderLabel}`;
+                const osBody = `${first.subject}
+${(first.snippet || '').slice(0, 110)}`;
+
+                if (document.visibilityState !== 'visible') {
+                    this.startTitleFlash(senderLabel, first.subject);
+                }
+
+                // High-visibility In-App Floating Banner (visible on Desktop & Mobile even if OS permissions are blocked)
+                const stack = document.getElementById('newMailStack');
+                const card = document.createElement('div');
+                card.className = 'pointer-events-auto p-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl border-2 border-emerald-500 animate-slide-up space-y-1.5 text-xs';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-emerald-400 flex items-center gap-1.5"><i class="ph-bold ph-bell-ringing text-sm"></i> ${arr.length > 1 ? `${arr.length} New Messages` : 'Incoming Mail'}</span>
+                        <span class="text-[10px] text-slate-400 truncate max-w-[120px]">${esc(first.accountEmail)}</span>
+                        <button type="button" class="close-notif text-slate-400 hover:text-white p-0.5"><i class="ph-bold ph-x"></i></button>
+                    </div>
+                    <div class="font-bold text-white truncate">${esc(senderLabel)}</div>
+                    <div class="text-slate-200 font-medium truncate">${esc(first.subject)}</div>
+                    <div class="text-[11px] text-slate-400 truncate">${esc(first.snippet || '')}</div>
+                    <button type="button" class="open-btn mt-1 w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm">Open Conversation</button>
+                `;
+                card.querySelector('.close-notif').onclick = () => card.remove();
+                card.querySelector('.open-btn').onclick = () => {
+                    if (first.compositeKey) this.openThread(first.compositeKey);
+                    card.remove();
+                };
+                stack.appendChild(card);
+                setTimeout(() => card.remove(), 12000);
+
+                // Update Floating Always-On-Top Monitor if open
+                this.pushToFloatingMonitor(senderLabel, first.subject, first.snippet || '', first.accountEmail, first.compositeKey || '');
+
+                // Fire Native Desktop & Mobile OS Notification
+                const osSent = await this.fireNativeOSNotification(osTitle, osBody, first.compositeKey || '', `pm-${first.id || Date.now()}`);
+                if (!osSent && document.visibilityState === 'visible') {
+                    const reason = location.protocol === 'file:'
+                        ? 'Opened as a local file:// — host on localhost/HTTPS or click "Open Mini Monitor" in the bell menu for cross-window popups.'
+                        : (Notification.permission !== 'granted'
+                            ? 'Browser OS notification permission is blocked. Click the lock/tune icon in your address bar → Allow Notifications.'
+                            : 'OS notification suppressed by browser/OS — use "Open Mini Monitor" in the bell menu.');
+                    this.toast(reason);
+                }
+            },
+
+            testNotification() {
+                this.notifyNewMessages([{
+                    compositeKey: this.activeKey || this.threads[0]?.compositeKey || '',
+                    accountEmail: this.accounts[0]?.email || 'you@gmail.com',
+                    subject: 'PureMail Live Notification & Chime Test',
+                    snippet: 'If you see a system toast outside the browser, OS popups are working!',
+                    messages: [{ senderName: 'PureMail Workspace' }]
+                }]);
+            },
+
+            testBackgroundNotification() {
+                this.toast('Switch to another window or tab now — alert fires in 3 seconds…');
+                setTimeout(() => this.testNotification(), 3000);
+            },
+
+            updateDocTitle() {
+                const total = this.accounts.reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                document.title = total > 0 ? `(${total}) PureMail — Live Gmail` : 'PureMail — Live Gmail Workspace';
+            },
+
+};
