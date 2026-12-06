@@ -1301,7 +1301,7 @@
                         <button type="submit" class="px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-2xs"><i class="ph-bold ph-plus text-[10px]"></i><span>Add Task</span></button>
                     </div>
                 </form>
-                <div id="tasksListEl" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+                <div id="tasksListEl" class="flex-1 overflow-y-auto p-2.5 space-y-1.5"></div>
             </aside>
         </div>
     </div>
@@ -16544,6 +16544,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                     const dueLabel = this.formatTaskDueLabel(t.due, t.dueTime);
                     const ownerEm = this.getTaskAccountEmail(t);
                     const accIdx = Math.max(0, this.accounts.findIndex(a => a.email.toLowerCase() === ownerEm.toLowerCase()));
+                    const compactDueLabel = dueLabel ? dueLabel.replace(`, ${new Date().getFullYear()}`, '') : '';
                     const dueChipCls = t.done
                         ? 'text-slate-400'
                         : (isOverdue
@@ -16560,7 +16561,7 @@ ${(first.snippet || '').slice(0, 110)}`;
                         ? `onclick="app.openTaskLinkedMail('${esc(t.id)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}')"`
                         : '';
                     return `
-                        <div class="p-2.5 rounded-xl border text-xs transition-colors ${cardBorderCls} flex items-start gap-2">
+                        <div class="px-2.5 py-2 rounded-xl border text-xs transition-colors ${cardBorderCls} flex items-start gap-2">
                             <div class="flex flex-col items-center gap-1.5 pt-0.5 shrink-0">
                                 <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="rounded text-brand-600 cursor-pointer" title="Mark complete / incomplete">
                                 <button type="button" onclick="event.stopPropagation();app.toggleTaskStar('${esc(t.id)}')" class="p-0.5 rounded transition-colors ${t.starred ? 'text-amber-400 hover:text-amber-500' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}" title="${t.starred ? 'Unstar task' : 'Star task'}">
@@ -16568,25 +16569,27 @@ ${(first.snippet || '').slice(0, 110)}`;
                                 </button>
                             </div>
                             <div class="flex-1 min-w-0">
-                                <div ${linkedClickAttr} class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} ${t.threadKey ? 'cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition-colors' : ''} break-words" ${t.threadKey ? 'title="Click to open exact linked conversation"' : ''}>${esc(t.title)}</div>
+                                <div ${linkedClickAttr} class="${t.done ? 'line-through text-slate-400' : 'font-medium text-slate-800 dark:text-slate-100'} leading-snug ${t.threadKey ? 'cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition-colors' : ''} break-words" ${t.threadKey ? 'title="Click to open exact linked conversation"' : ''}>${esc(t.title)}</div>
                                 ${t.msgId && t.senderLabel ? `<div ${linkedClickAttr} class="text-[10px] text-slate-400 truncate mt-0.5 ${t.threadKey ? 'cursor-pointer hover:underline' : ''}"><i class="ph-bold ph-arrow-bend-up-left"></i> Reply from ${esc(t.senderLabel)}</div>` : ''}
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px]">
+                                <div class="flex flex-wrap items-center gap-1 mt-1.5 text-[10px]">
                                     ${showAccPill && ownerEm ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}" title="${esc(ownerEm)}">${esc(ownerEm.split('@')[0])}</span>` : ''}
-                                    ${dueLabel ? `<button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="inline-flex items-center gap-1 hover:underline ${dueChipCls}" title="Click to change date &amp; time"><i class="ph-bold ${t.dueTime ? 'ph-clock' : 'ph-calendar-blank'} text-[10px]"></i><span>${esc(dueLabel)}${isOverdue ? ' (Overdue)' : ''}</span></button>` : ''}
-                                    ${t.threadKey ? `<button type="button" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}', true)" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white font-semibold inline-flex items-center gap-1 ml-auto transition-colors"><i class="ph-bold ph-arrow-square-out text-[10px]"></i><span>${t.msgId ? 'Open Reply' : 'Open Mail'}</span></button>` : ''}
+                                    ${compactDueLabel ? `<button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="inline-flex items-center gap-1 hover:underline ${dueChipCls}" title="Due: ${esc(dueLabel)} — Click to change date &amp; time"><i class="ph-bold ${t.dueTime ? 'ph-clock' : 'ph-calendar-blank'} text-[10px] shrink-0"></i><span>${esc(compactDueLabel)}${isOverdue ? ' (Overdue)' : ''}</span></button>` : ''}
+                                    ${t.threadKey ? `<button type="button" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}', true)" onclick="app.openTaskLinkedMail('${esc(t.id)}')" class="px-1.5 py-0.5 rounded-md bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white font-semibold inline-flex items-center gap-1 ml-auto shrink-0 transition-colors"><i class="ph-bold ph-arrow-square-out text-[10px]"></i><span>${t.msgId ? 'Open Reply' : 'Open Mail'}</span></button>` : ''}
                                 </div>
                             </div>
-                            <div class="flex items-center gap-0.5 shrink-0">
-                                <div class="flex flex-col mr-0.5">
-                                    <button type="button" ${isFirstInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', -1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task up">
-                                        <i class="ph-bold ph-caret-up text-[11px]"></i>
-                                    </button>
-                                    <button type="button" ${isLastInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', 1)" class="p-0.5 leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task down">
-                                        <i class="ph-bold ph-caret-down text-[11px]"></i>
-                                    </button>
-                                </div>
-                                <button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400" title="Edit task"><i class="ph ph-pencil-simple"></i></button>
-                                <button type="button" onclick="app.deleteTask('${esc(t.id)}')" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Delete task"><i class="ph ph-trash"></i></button>
+                            <div class="flex flex-col items-center gap-0.5 shrink-0 -my-0.5 -mr-0.5 pl-1 border-l border-slate-100 dark:border-slate-700/60">
+                                <button type="button" ${isFirstInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', -1)" class="w-5 h-4 inline-flex items-center justify-center leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task up">
+                                    <i class="ph-bold ph-caret-up text-[10px]"></i>
+                                </button>
+                                <button type="button" ${isLastInGroup ? 'disabled' : ''} onclick="event.stopPropagation();app.moveTask('${esc(t.id)}', 1)" class="w-5 h-4 inline-flex items-center justify-center leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-700 disabled:opacity-25 disabled:pointer-events-none transition-colors" title="Move task down">
+                                    <i class="ph-bold ph-caret-down text-[10px]"></i>
+                                </button>
+                                <button type="button" onclick="app.openPinTaskModal(null, null, '${esc(t.id)}')" class="w-5 h-4 inline-flex items-center justify-center leading-none rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:text-brand-400 dark:hover:bg-slate-700 transition-colors" title="Edit task">
+                                    <i class="ph ph-pencil-simple text-[11px]"></i>
+                                </button>
+                                <button type="button" onclick="app.deleteTask('${esc(t.id)}')" class="w-5 h-4 inline-flex items-center justify-center leading-none rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors" title="Delete task">
+                                    <i class="ph ph-trash text-[11px]"></i>
+                                </button>
                             </div>
                         </div>
                     `;
