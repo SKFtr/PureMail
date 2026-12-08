@@ -289,7 +289,9 @@ export const mailboxSyncMethods = {
                     inSpam: labelArr.includes('SPAM'),
                     labelIds: labelArr,
                     category: this.detectThreadCategory(labelArr, ck),
-                    hasAttachment: allAtts.length > 0 || hasAttIndexed || cached?.hasAttachment || false,
+                    hasAttachment: format === 'full'
+                        ? (allAtts.length > 0)
+                        : (allAtts.length > 0 || (cached?.fullLoaded ? Boolean(cached.attachments?.length) : (hasAttIndexed || cached?.hasAttachment || false))),
                     lastDate: last.internalDate,
                     timeShort: formatInboxDateTime(last.internalDate),
                     historyId: resolvedHistId,

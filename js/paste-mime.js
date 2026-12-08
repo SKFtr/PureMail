@@ -128,21 +128,52 @@ export function sanitizeHtml(raw) {
     return docP.body.innerHTML;
 }
 
+export function isInlineSignatureOrEmbeddedImagePart(part, inRelated = false) {
+    if (!part) return false;
+    const mime = String(part.mimeType || '').toLowerCase();
+    const getHdr = (name) => (part.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
+    const cidRaw = getHdr('content-id').replace(/^<|>$/g, '').trim();
+    const xAttId = getHdr('x-attachment-id').replace(/^<|>$/g, '').trim();
+    const contentLoc = getHdr('content-location').trim();
+    const disp = getHdr('content-disposition').toLowerCase();
+    const fname = String(part.filename || '').trim();
+    const fnameLow = fname.toLowerCase();
+    const imgMime = inferImageMime(mime, fname || cidRaw || contentLoc);
+    if (!imgMime) return false;
+
+    // 1. Explicit inline disposition (never an explicit 'attachment' file)
+    if (disp.startsWith('inline')) return true;
+    // 2. Gmail synthetic filename 'noname' assigned to nameless CID/inline signature images
+    if (/^noname(\..*)?$/i.test(fnameLow)) return true;
+    // 3. Part inside multipart/related with a Content-ID or no filename (RFC 2387 related embedded resource)
+    if (inRelated && !disp.startsWith('attachment') && (cidRaw || !fname)) return true;
+    // 4. Image part with Content-ID and no explicit attachment disposition
+    if (cidRaw && !disp.startsWith('attachment')) return true;
+    // 5. Nameless image part without attachment disposition
+    if (!fname && !disp.startsWith('attachment') && (cidRaw || xAttId || inRelated)) return true;
+
+    return false;
+}
+
 export function parseGmailBody(payload, msgId, attOut) {
     const cidMap = {};
-    const cidAttIndexMap = {};
+    const cidAttIndicesMap = {};
     const unreferencedInlineHtml = [];
 
     const getHdr = (p, name) => (p.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 
-    function collectMedia(p) {
+    function collectMedia(p, inRelated = false) {
         if (!p) return;
         const mime = (p.mimeType || '').toLowerCase();
+        const nextInRelated = inRelated || mime === 'multipart/related';
         const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
         const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
         const contentLoc = getHdr(p, 'content-location').trim();
         const disp = getHdr(p, 'content-disposition').toLowerCase();
-        const imgMime = inferImageMime(mime, p.filename || cidRaw || contentLoc);
+        const fname = String(p.filename || '').trim();
+        const isSyntheticNoname = /^noname(\..*)?$/i.test(fname);
+        const imgMime = inferImageMime(mime, (!isSyntheticNoname ? fname : '') || cidRaw || contentLoc);
+        const isEmbeddedInlineImg = isInlineSignatureOrEmbeddedImagePart(p, inRelated);
 
         let dataUri = '';
         if (p.body?.data && (imgMime || cidRaw || xAttId)) {
@@ -150,15 +181,26 @@ export function parseGmailBody(payload, msgId, attOut) {
             dataUri = `data:${imgMime || 'image/png'};base64,${cleanB64}`;
         }
 
+        const cidKeys = [
+            cidRaw, cidRaw.toLowerCase(),
+            cidRaw.split('@')[0], cidRaw.split('@')[0]?.toLowerCase(),
+            xAttId, xAttId.toLowerCase(),
+            (!contentLoc.includes('/') && !contentLoc.includes(':')) ? contentLoc : ''
+        ].filter(Boolean);
+
+        // Only push real user file attachments into attOut — skip embedded/signature CID & 'noname' inline images!
         let pushedAttIdx = -1;
-        if ((p.filename || (imgMime && !cidRaw && disp.includes('attachment'))) && p.body && (p.body.attachmentId || p.body.data)) {
+        const hasRealFilename = Boolean(fname && !isSyntheticNoname);
+        const shouldRecordAsAttachment = !isEmbeddedInlineImg && (hasRealFilename || (imgMime && !cidRaw && disp.startsWith('attachment'))) && p.body && (p.body.attachmentId || p.body.data);
+
+        if (shouldRecordAsAttachment) {
             const kb = Math.max(1, Math.round((p.body.size || 0) / 1024));
             pushedAttIdx = attOut.length;
             attOut.push({
                 messageId: msgId,
                 attachmentId: p.body.attachmentId || null,
                 inlineData: p.body.data || null,
-                name: p.filename || `image_${pushedAttIdx + 1}.${(imgMime.split('/')[1] || 'png').replace('+xml', '')}`,
+                name: hasRealFilename ? fname : `image_${pushedAttIdx + 1}.${(imgMime.split('/')[1] || 'png').replace('+xml', '')}`,
                 mimeType: imgMime || p.mimeType || 'application/octet-stream',
                 size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`,
                 previewUrl: imgMime && dataUri ? dataUri : '',
@@ -166,24 +208,22 @@ export function parseGmailBody(payload, msgId, attOut) {
             });
         }
 
-        if (dataUri) {
-            const keys = [
-                cidRaw, cidRaw.toLowerCase(),
-                cidRaw.split('@')[0], cidRaw.split('@')[0]?.toLowerCase(),
-                xAttId, xAttId.toLowerCase(),
-                (!contentLoc.includes('/') && !contentLoc.includes(':')) ? contentLoc : ''
-            ].filter(Boolean);
-            keys.forEach(k => {
-                if (!cidMap[k]) cidMap[k] = dataUri;
-                if (pushedAttIdx >= 0 && cidAttIndexMap[k] === undefined) cidAttIndexMap[k] = pushedAttIdx;
+        // Map CID keys even BEFORE Stage-2 deferred base64 data arrives so any CID-referenced image is ALWAYS marked usedInline
+        if (cidKeys.length) {
+            cidKeys.forEach(k => {
+                if (dataUri && !cidMap[k]) cidMap[k] = dataUri;
+                if (pushedAttIdx >= 0) {
+                    if (!cidAttIndicesMap[k]) cidAttIndicesMap[k] = [];
+                    cidAttIndicesMap[k].push(pushedAttIdx);
+                }
             });
-
-            if (cidRaw && disp.startsWith('inline')) {
-                unreferencedInlineHtml.push({ cidKeys: keys, dataUri, name: p.filename || 'Inline image', attIdx: pushedAttIdx });
-            }
         }
 
-        if (p.parts?.length) p.parts.forEach(collectMedia);
+        if (dataUri && cidRaw && disp.startsWith('inline') && !inRelated) {
+            unreferencedInlineHtml.push({ cidKeys, dataUri, name: hasRealFilename ? fname : 'Inline image', attIdx: pushedAttIdx });
+        }
+
+        if (p.parts?.length) p.parts.forEach(ch => collectMedia(ch, nextInRelated));
     }
 
     function extractBodySegments(p) {
@@ -192,7 +232,9 @@ export function parseGmailBody(payload, msgId, attOut) {
         const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
         const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
         const disp = getHdr(p, 'content-disposition').toLowerCase();
-        const imgMime = inferImageMime(mime, p.filename || cidRaw);
+        const fname = String(p.filename || '').trim();
+        const isSyntheticNoname = /^noname(\..*)?$/i.test(fname);
+        const imgMime = inferImageMime(mime, (!isSyntheticNoname ? fname : '') || cidRaw);
 
         if (mime === 'multipart/alternative' && p.parts?.length) {
             let altHtml = [], altPlain = [];
@@ -222,18 +264,18 @@ export function parseGmailBody(payload, msgId, attOut) {
             return { htmlSegs: [], plainSegs: [b64DecodeUtf8(p.body.data)] };
         }
         // Inline image part without Content-ID (e.g. Apple Mail / mobile inline image)
-        if (imgMime && p.body?.data && !cidRaw && !xAttId && (disp.startsWith('inline') || !p.filename)) {
+        if (imgMime && p.body?.data && !cidRaw && !xAttId && (disp.startsWith('inline') || !fname || isSyntheticNoname)) {
             const cleanB64 = p.body.data.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
             const uri = `data:${imgMime};base64,${cleanB64}`;
             const matchAtt = attOut.find(a => a.inlineData === p.body.data);
             if (matchAtt) matchAtt.usedInline = true;
-            const imgTag = `<div style="margin:10px 0;"><img src="${uri}" alt="${esc(p.filename || 'Inline image')}" style="max-width:100%;height:auto;border-radius:6px;"></div>`;
+            const imgTag = `<div style="margin:10px 0;"><img src="${uri}" alt="${esc((!isSyntheticNoname && fname) || 'Inline image')}" style="max-width:100%;height:auto;border-radius:6px;"></div>`;
             return { htmlSegs: [imgTag], plainSegs: [] };
         }
         return { htmlSegs: [], plainSegs: [] };
     }
 
-    collectMedia(payload);
+    collectMedia(payload, false);
     const { htmlSegs, plainSegs } = extractBodySegments(payload);
 
     let html = '';
@@ -258,16 +300,25 @@ export function parseGmailBody(payload, msgId, attOut) {
                 cleanKey.split('@')[0], decodedKey.split('@')[0],
                 cleanKey.split('@')[0]?.toLowerCase(), decodedKey.split('@')[0]?.toLowerCase()
             ].filter(Boolean);
+
+            // Even if dataUri hasn't arrived yet (Stage 1 deferred media), mark any matching attOut entries as usedInline immediately!
+            candidates.forEach(k => {
+                if (cidAttIndicesMap[k]?.length) {
+                    matchedCids.add(k);
+                    cidAttIndicesMap[k].forEach(idx => {
+                        if (attOut[idx]) attOut[idx].usedInline = true;
+                    });
+                }
+            });
+
             for (const k of candidates) {
                 if (cidMap[k]) {
                     matchedCids.add(k);
-                    if (cidAttIndexMap[k] !== undefined && attOut[cidAttIndexMap[k]]) {
-                        attOut[cidAttIndexMap[k]].usedInline = true;
-                    }
                     return cidMap[k];
                 }
             }
-            return fullMatch;
+            // Hide unresolved cid: placeholder cleanly until Stage-2 deferred hydration swaps in the data URI
+            return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
         });
     }
 
@@ -278,6 +329,13 @@ export function parseGmailBody(payload, msgId, attOut) {
             html += `<div style="margin:10px 0;"><img src="${item.dataUri}" alt="${esc(item.name)}" style="max-width:100%;height:auto;border-radius:6px;"></div>`;
         }
     });
+
+    // Remove any attOut entries that were discovered to be inline CID images so m.attachments ONLY contains genuine attachments!
+    for (let i = attOut.length - 1; i >= 0; i--) {
+        if (attOut[i].usedInline) {
+            attOut.splice(i, 1);
+        }
+    }
 
     if (html) {
         return `<div class="gmail-html-body">${sanitizeHtml(html)}</div>`;
@@ -1733,6 +1791,8 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
 
     let cleanHtml = prepareEmailHtmlForSend(htmlBody, quotedReplyHtml || '');
     const inlineCidParts = [];
+    const seenDataUriToCid = new Map();
+    const senderDomain = ((fromEmail || '').split('@')[1] || 'mail.gmail.com').replace(/[^a-zA-Z0-9.-]/g, '') || 'mail.gmail.com';
     try {
         const doc = new DOMParser().parseFromString(cleanHtml, 'text/html');
         doc.querySelectorAll('img[src^="data:image/"]').forEach((img, idx) => {
@@ -1740,14 +1800,19 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
             const m = src.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
             if (!m) return;
             const mimeType = m[1].toLowerCase();
-            const ext = (mimeType.split('/')[1] || 'png').replace('+xml', '').replace('jpeg', 'jpg');
-            const cid = `ii_${Date.now().toString(36)}${idx}`;
-            inlineCidParts.push({
-                cid,
-                mimeType,
-                name: `image_${idx + 1}.${ext}`,
-                base64Data: m[2].replace(/\s+/g, '')
-            });
+            const cleanB64 = m[2].replace(/\s+/g, '');
+            if (!cleanB64) return;
+            const dedupKey = `${mimeType}::${cleanB64}`;
+            let cid = seenDataUriToCid.get(dedupKey);
+            if (!cid) {
+                cid = `sig_${Date.now().toString(36)}_${idx}@${senderDomain}`;
+                seenDataUriToCid.set(dedupKey, cid);
+                inlineCidParts.push({
+                    cid,
+                    mimeType,
+                    base64Data: cleanB64
+                });
+            }
             img.setAttribute('src', `cid:${cid}`);
             if (img.closest('a')) {
                 const parentA = img.closest('a');
@@ -1762,40 +1827,54 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
         }
     } catch (_) {}
 
-    // Standard RFC 5322 multipart/alternative (text/plain + text/html, base64-wrapped at 76 chars)
+    // RFC 2387 & Gmail/Outlook Best Practice:
+    // Nest multipart/related (HTML + nameless Content-ID inline resources) INSIDE multipart/alternative.
+    // Omitting `filename=` and `X-Attachment-Id` on inline CID resources guarantees NO email client (Gmail, Outlook, Apple Mail, PureMail) ever lists signature logos as downloadable attachments or false paperclips!
     const plainText = htmlToCleanPlainTextForMime(cleanHtml);
     const altBnd = `000000000000${Date.now().toString(16)}alt`;
+
+    let htmlAlternativeSection = '';
+    if (!inlineCidParts.length) {
+        htmlAlternativeSection =
+            `Content-Type: text/html; charset="UTF-8"\r\n` +
+            `Content-Transfer-Encoding: base64\r\n\r\n` +
+            `${encodeStandardBase64Wrapped(cleanHtml)}\r\n`;
+    } else {
+        const relBnd = `000000000000${Date.now().toString(16)}rel`;
+        let relBody =
+            `--${relBnd}\r\n` +
+            `Content-Type: text/html; charset="UTF-8"\r\n` +
+            `Content-Transfer-Encoding: base64\r\n\r\n` +
+            `${encodeStandardBase64Wrapped(cleanHtml)}\r\n`;
+        inlineCidParts.forEach(p => {
+            const wrapped = p.base64Data.match(/.{1,76}/g)?.join('\r\n') || '';
+            relBody +=
+                `--${relBnd}\r\n` +
+                `Content-Type: ${p.mimeType}\r\n` +
+                `Content-Disposition: inline\r\n` +
+                `Content-ID: <${p.cid}>\r\n` +
+                `Content-Transfer-Encoding: base64\r\n\r\n` +
+                `${wrapped}\r\n`;
+        });
+        relBody += `--${relBnd}--`;
+        htmlAlternativeSection =
+            `Content-Type: multipart/related; boundary="${relBnd}"; type="text/html"\r\n\r\n` +
+            `${relBody}\r\n`;
+    }
+
     const altBody =
         `--${altBnd}\r\n` +
         `Content-Type: text/plain; charset="UTF-8"\r\n` +
         `Content-Transfer-Encoding: base64\r\n\r\n` +
         `${encodeStandardBase64Wrapped(plainText)}\r\n` +
         `--${altBnd}\r\n` +
-        `Content-Type: text/html; charset="UTF-8"\r\n` +
-        `Content-Transfer-Encoding: base64\r\n\r\n` +
-        `${encodeStandardBase64Wrapped(cleanHtml)}\r\n` +
+        `${htmlAlternativeSection}` +
         `--${altBnd}--`;
 
-    const buildContentBlock = () => {
-        if (!inlineCidParts.length) {
-            return { contentType: `multipart/alternative; boundary="${altBnd}"`, body: altBody };
-        }
-        const relBnd = `000000000000${Date.now().toString(16)}rel`;
-        let relBody = `--${relBnd}\r\nContent-Type: multipart/alternative; boundary="${altBnd}"\r\n\r\n${altBody}\r\n`;
-        inlineCidParts.forEach(p => {
-            const wrapped = p.base64Data.match(/.{1,76}/g)?.join('\r\n') || '';
-            relBody +=
-                `--${relBnd}\r\n` +
-                `Content-Type: ${p.mimeType}; name="${p.name}"\r\n` +
-                `Content-Disposition: inline; filename="${p.name}"\r\n` +
-                `Content-ID: <${p.cid}>\r\n` +
-                `X-Attachment-Id: ${p.cid}\r\n` +
-                `Content-Transfer-Encoding: base64\r\n\r\n` +
-                `${wrapped}\r\n`;
-        });
-        relBody += `--${relBnd}--`;
-        return { contentType: `multipart/related; boundary="${relBnd}"`, body: relBody };
-    };
+    const buildContentBlock = () => ({
+        contentType: `multipart/alternative; boundary="${altBnd}"`,
+        body: altBody
+    });
 
     const contentBlock = buildContentBlock();
     if (attachments?.length) {

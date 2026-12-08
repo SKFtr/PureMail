@@ -160,7 +160,7 @@ export const replyForwardExportMethods = {
                         order: idx,
                         sender: m.senderName || m.senderEmail || `Message ${idx + 1}`,
                         timestamp: m.timestamp || '',
-                        attachments: [...(m.attachments || [])]
+                        attachments: (m.attachments || []).filter(a => a && !a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/')))
                     };
                 });
                 this.inlineFwdChain = {
@@ -982,7 +982,7 @@ export const replyForwardExportMethods = {
                     const srcMsgs = (this.inlineReplyState?.scope === 'msg' && targetMsg?.id) ? [targetMsg] : (t.messages || []);
                     srcMsgs.forEach(m => {
                         (m.attachments || []).forEach(a => {
-                            if (!a.usedInline) {
+                            if (!a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/'))) {
                                 rawCarriedAtts.push({ ...a, sourceAccountEmail: t.accountEmail });
                             }
                         });
@@ -1117,8 +1117,9 @@ export const replyForwardExportMethods = {
                 const exportedAt = formatInboxDateTime(Date.now());
                 const rows = (t.messages || []).map((m, idx) => {
                     const cleanBody = this.prepareBodyHtmlForExport(m.bodyHtml);
-                    const attList = (m.attachments || []).length
-                        ? `<div class="pm-exp-atts"><strong>Attachments (${m.attachments.length}):</strong> ${m.attachments.map(a => `${esc(a.name)} (${esc(a.size || '')})`).join(' &bull; ')}</div>`
+                    const realExpAtts = (m.attachments || []).filter(a => a && !a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/')));
+                    const attList = realExpAtts.length
+                        ? `<div class="pm-exp-atts"><strong>Attachments (${realExpAtts.length}):</strong> ${realExpAtts.map(a => `${esc(a.name)} (${esc(a.size || '')})`).join(' &bull; ')}</div>`
                         : '';
                     return `
                         <section class="pm-exp-msg">

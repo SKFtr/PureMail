@@ -2100,7 +2100,8 @@ export const uiReaderMethods = {
                     const ccRowHtml = m.cc ? this.renderRecipientRowHtml('cc', m.cc) : '';
                     const bccRowHtml = m.bcc ? this.renderRecipientRowHtml('bcc', m.bcc) : '';
 
-                    const standaloneImgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(x => x.att.previewUrl && !x.att.usedInline);
+                    const isGenuineUserAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
+                    const standaloneImgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(x => x.att.previewUrl && isGenuineUserAtt(x.att));
                     const imgPreviewsHtml = standaloneImgAtts.length ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                             ${standaloneImgAtts.map(({ att, aIdx }) => `
@@ -2118,9 +2119,10 @@ export const uiReaderMethods = {
                         </div>
                     ` : '';
 
-                    const attsHtml = (m.attachments?.length) ? `
+                    const genuineMsgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(({ att }) => isGenuineUserAtt(att));
+                    const attsHtml = genuineMsgAtts.length ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2.5">
-                            ${m.attachments.map((att, aIdx) => {
+                            ${genuineMsgAtts.map(({ att, aIdx }) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
                                 return `
                                 <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to preview ${esc(att.name)} in separate viewer (does not auto-download)" class="group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs cursor-pointer transition-colors max-w-full">

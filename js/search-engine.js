@@ -31,12 +31,23 @@ export function extractSearchablePayloadText(payload, attNamesOut = [], docFlagO
     const htmlSegs = [];
     const docExts = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'zip']);
 
-    function walk(p) {
+    function walk(p, inRelated = false) {
         if (!p) return;
         const mime = (p.mimeType || '').toLowerCase();
-        if (p.filename) {
-            attNamesOut.push(p.filename);
-            const ext = (p.filename.split('.').pop() || '').toLowerCase();
+        const nextInRelated = inRelated || mime === 'multipart/related';
+        const getH = (n) => (p.headers || []).find(h => h.name.toLowerCase() === n)?.value || '';
+        const disp = getH('content-disposition').toLowerCase();
+        const hasCid = Boolean(getH('content-id') || getH('x-attachment-id'));
+        const fname = String(p.filename || '').trim();
+        const isInlineSigImg = mime.startsWith('image/') && (
+            disp.startsWith('inline') ||
+            /^noname(\..*)?$/i.test(fname) ||
+            (hasCid && !disp.startsWith('attachment')) ||
+            (inRelated && !disp.startsWith('attachment'))
+        );
+        if (fname && !isInlineSigImg) {
+            attNamesOut.push(fname);
+            const ext = (fname.split('.').pop() || '').toLowerCase();
             if (docExts.has(ext) || mime.includes('pdf') || mime.includes('word') || mime.includes('spreadsheet') || mime.includes('presentation')) {
                 docFlagObj.hasBinaryDoc = true;
             }
@@ -48,7 +59,7 @@ export function extractSearchablePayloadText(payload, attNamesOut = [], docFlagO
             const h = b64DecodeUtf8(p.body.data);
             if (h) htmlSegs.push(extractPlainVisibleTextFromHtml(h));
         }
-        if (p.parts?.length) p.parts.forEach(walk);
+        if (p.parts?.length) p.parts.forEach(ch => walk(ch, nextInRelated));
     }
     walk(payload);
 
