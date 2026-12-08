@@ -1633,9 +1633,8 @@ export function prepareEmailHtmlForSend(rawEditorHtml, quotedReplyHtml = '') {
             }
         });
 
-        const seedNum = (Date.now() ^ Math.floor(Math.random() * 0xFFFFF)) >>> 0;
-        const zwToken = seedNum.toString(2).padStart(16, '0').split('').map(b => b === '1' ? '\u200C' : '\u2060').join('');
-        doc.querySelectorAll('[data-pm-sig]').forEach((sigEl, sIdx) => {
+        // Clean standard Gmail signature wrapper — NO hidden display:none/font-size:0/zero-width spans (prevents Gmail phishing false-positives!)
+        doc.querySelectorAll('[data-pm-sig]').forEach((sigEl) => {
             sigEl.classList.remove('pm-signature');
             if (!sigEl.classList.contains('gmail_signature')) sigEl.classList.add('gmail_signature');
             sigEl.setAttribute('dir', 'ltr');
@@ -1644,33 +1643,85 @@ export function prepareEmailHtmlForSend(rawEditorHtml, quotedReplyHtml = '') {
             sigEl.removeAttribute('data-sig-id');
             sigEl.removeAttribute('data-sig-name');
             sigEl.querySelectorAll('[data-pm-sig-guard]').forEach(g => g.remove());
+        });
 
-            const leafBlocks = [...sigEl.querySelectorAll('p, td, div')].filter(b =>
-                !b.querySelector('p, table, tr, td, div') && ((b.textContent || '').trim().length > 0)
-            );
-            const targets = leafBlocks.length ? leafBlocks : [sigEl];
-            targets.forEach((blk, bIdx) => {
-                const guard = doc.createElement('span');
-                guard.setAttribute('style', 'display:none;font-size:0;line-height:0;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;');
-                guard.textContent = zwToken + (bIdx % 2 === 0 ? '\u200C' : '\u2060') + (sIdx % 2 === 0 ? '\u2060' : '\u200C');
-                blk.appendChild(guard);
-            });
+        // Remove any hidden zero-font spans & normalize image alt attributes / deceptive link labels
+        doc.querySelectorAll('span[style*="font-size:0"], span[style*="font-size: 0"], span[style*="display:none"], span[style*="display: none"]').forEach(sp => {
+            if (!(sp.textContent || '').replace(/[\u200B-\u200D\u2060\uFEFF\s]/g, '')) {
+                sp.remove();
+            }
+        });
+        doc.querySelectorAll('img[alt]').forEach(img => {
+            const altVal = (img.getAttribute('alt') || '').trim();
+            if (/^https?:\/\//i.test(altVal)) {
+                img.setAttribute('alt', 'Logo');
+            }
+        });
+        doc.querySelectorAll('a[href]').forEach(a => {
+            const href = (a.getAttribute('href') || '').trim();
+            if (!href || href === '#' || /^javascript:/i.test(href)) {
+                const span = doc.createElement('span');
+                if (a.getAttribute('style')) span.setAttribute('style', a.getAttribute('style'));
+                while (a.firstChild) span.appendChild(a.firstChild);
+                a.replaceWith(span);
+                return;
+            }
+            const visibleTxt = (a.textContent || '').trim();
+            if (/^https?:\/\/[^\s]+$/i.test(visibleTxt) && /^https?:\/\//i.test(href)) {
+                try {
+                    const visHost = new URL(visibleTxt).hostname.replace(/^www\./i, '').toLowerCase();
+                    const hrefHost = new URL(href).hostname.replace(/^www\./i, '').toLowerCase();
+                    if (visHost && hrefHost && visHost !== hrefHost) {
+                        a.textContent = href;
+                    }
+                } catch (_) {}
+            }
         });
 
         const hasExistingGmailQuote = Boolean(doc.querySelector('.gmail_quote'));
-        const cleanInner = doc.body.innerHTML.replace(/\u200B/g, '');
+        const cleanInner = doc.body.innerHTML.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '');
         const trailingQuote = (quotedReplyHtml && !hasExistingGmailQuote) ? `<br>${quotedReplyHtml}` : '';
         return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${cleanInner}</div>${trailingQuote}`;
     } catch (_) {
-        const fallback = (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '');
+        const fallback = (rawEditorHtml || '<p></p>').replace(/\bpm-selected-img\b/g, '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '');
         const trailingQuote = quotedReplyHtml ? `<br>${quotedReplyHtml}` : '';
         return `<div dir="ltr" style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #202124;">${fallback}</div>${trailingQuote}`;
     }
 }
 
+function encodeStandardBase64Wrapped(utf8Str) {
+    const bytes = new TextEncoder().encode(utf8Str || '');
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+    }
+    const b64 = btoa(bin);
+    return b64.match(/.{1,76}/g)?.join('\r\n') || '';
+}
+
+function htmlToCleanPlainTextForMime(htmlStr) {
+    try {
+        const prepped = String(htmlStr || '')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/(p|div|tr|li|h[1-6]|blockquote|table)>/gi, '\n')
+            .replace(/<\/(td|th)>/gi, '\t');
+        const doc = new DOMParser().parseFromString(prepped, 'text/html');
+        return (doc.body?.textContent || '')
+            .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim() || ' ';
+    } catch (_) {
+        return ' ';
+    }
+}
+
 export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBody, quotedReplyHtml, inReplyTo, references, attachments }) {
+    const cleanFromName = (fromName || '').replace(/["\r\n]/g, '').trim();
+    const encodedFromName = cleanFromName
+        ? (/^[\x20-\x7E]*$/.test(cleanFromName) ? `"${cleanFromName}"` : encodeMimeSubject(cleanFromName))
+        : '';
     const hdrs = [
-        `From: ${fromName ? `"${fromName.replace(/"/g, '')}" <${fromEmail}>` : fromEmail}`,
+        `From: ${encodedFromName ? `${encodedFromName} <${fromEmail}>` : fromEmail}`,
         `To: ${to || ''}`
     ];
     if (cc) hdrs.push(`Cc: ${cc}`);
@@ -1690,11 +1741,11 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
             if (!m) return;
             const mimeType = m[1].toLowerCase();
             const ext = (mimeType.split('/')[1] || 'png').replace('+xml', '').replace('jpeg', 'jpg');
-            const cid = `pm_inline_${Date.now()}_${idx}@puremail.local`;
+            const cid = `ii_${Date.now().toString(36)}${idx}`;
             inlineCidParts.push({
                 cid,
                 mimeType,
-                name: `inline_${idx + 1}.${ext}`,
+                name: `image_${idx + 1}.${ext}`,
                 base64Data: m[2].replace(/\s+/g, '')
             });
             img.setAttribute('src', `cid:${cid}`);
@@ -1711,33 +1762,59 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
         }
     } catch (_) {}
 
-    const buildRelatedHtmlBlock = () => {
+    // Standard RFC 5322 multipart/alternative (text/plain + text/html, base64-wrapped at 76 chars)
+    const plainText = htmlToCleanPlainTextForMime(cleanHtml);
+    const altBnd = `000000000000${Date.now().toString(16)}alt`;
+    const altBody =
+        `--${altBnd}\r\n` +
+        `Content-Type: text/plain; charset="UTF-8"\r\n` +
+        `Content-Transfer-Encoding: base64\r\n\r\n` +
+        `${encodeStandardBase64Wrapped(plainText)}\r\n` +
+        `--${altBnd}\r\n` +
+        `Content-Type: text/html; charset="UTF-8"\r\n` +
+        `Content-Transfer-Encoding: base64\r\n\r\n` +
+        `${encodeStandardBase64Wrapped(cleanHtml)}\r\n` +
+        `--${altBnd}--`;
+
+    const buildContentBlock = () => {
         if (!inlineCidParts.length) {
-            return { contentType: 'text/html; charset="UTF-8"', body: cleanHtml };
+            return { contentType: `multipart/alternative; boundary="${altBnd}"`, body: altBody };
         }
-        const relBnd = `pm_rel_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-        let relBody = `--${relBnd}\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${cleanHtml}\r\n\r\n`;
+        const relBnd = `000000000000${Date.now().toString(16)}rel`;
+        let relBody = `--${relBnd}\r\nContent-Type: multipart/alternative; boundary="${altBnd}"\r\n\r\n${altBody}\r\n`;
         inlineCidParts.forEach(p => {
             const wrapped = p.base64Data.match(/.{1,76}/g)?.join('\r\n') || '';
-            relBody += `--${relBnd}\r\nContent-Type: ${p.mimeType}; name="${p.name}"\r\nContent-Disposition: inline; filename="${p.name}"\r\nContent-ID: <${p.cid}>\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrapped}\r\n\r\n`;
+            relBody +=
+                `--${relBnd}\r\n` +
+                `Content-Type: ${p.mimeType}; name="${p.name}"\r\n` +
+                `Content-Disposition: inline; filename="${p.name}"\r\n` +
+                `Content-ID: <${p.cid}>\r\n` +
+                `X-Attachment-Id: ${p.cid}\r\n` +
+                `Content-Transfer-Encoding: base64\r\n\r\n` +
+                `${wrapped}\r\n`;
         });
         relBody += `--${relBnd}--`;
         return { contentType: `multipart/related; boundary="${relBnd}"`, body: relBody };
     };
 
-    const htmlBlock = buildRelatedHtmlBlock();
+    const contentBlock = buildContentBlock();
     if (attachments?.length) {
-        const mixBnd = `pm_mix_${Date.now().toString(36)}`;
+        const mixBnd = `000000000000${Date.now().toString(16)}mix`;
         hdrs.push(`Content-Type: multipart/mixed; boundary="${mixBnd}"`);
-        let raw = hdrs.join('\r\n') + `\r\n\r\n--${mixBnd}\r\nContent-Type: ${htmlBlock.contentType}\r\n\r\n${htmlBlock.body}\r\n\r\n`;
+        let raw = hdrs.join('\r\n') + `\r\n\r\n--${mixBnd}\r\nContent-Type: ${contentBlock.contentType}\r\n\r\n${contentBlock.body}\r\n`;
         attachments.forEach(a => {
             const cleanB64 = (a.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
             const wrapped = cleanB64.match(/.{1,76}/g)?.join('\r\n') || '';
-            raw += `--${mixBnd}\r\nContent-Type: ${a.mimeType || 'application/octet-stream'}; name="${a.name}"\r\nContent-Disposition: attachment; filename="${a.name}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrapped}\r\n\r\n`;
+            raw +=
+                `--${mixBnd}\r\n` +
+                `Content-Type: ${a.mimeType || 'application/octet-stream'}; name="${a.name}"\r\n` +
+                `Content-Disposition: attachment; filename="${a.name}"\r\n` +
+                `Content-Transfer-Encoding: base64\r\n\r\n` +
+                `${wrapped}\r\n`;
         });
         return b64EncodeUtf8(raw + `--${mixBnd}--`);
     }
-    hdrs.push(`Content-Type: ${htmlBlock.contentType}`);
-    return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + htmlBlock.body);
+    hdrs.push(`Content-Type: ${contentBlock.contentType}`);
+    return b64EncodeUtf8(hdrs.join('\r\n') + '\r\n\r\n' + contentBlock.body);
 }
 
