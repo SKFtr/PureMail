@@ -885,6 +885,12 @@ export const signaturesComposeMethods = {
                 });
             },
 
+            async hydrateAttachmentsList(atts, fallbackEmail) {
+                if (!Array.isArray(atts) || !atts.length) return [];
+                const hydrated = await Promise.all(atts.map(a => this.hydrateAttachmentBase64(a?.sourceAccountEmail || fallbackEmail, a)));
+                return hydrated.filter(a => a && a.base64Data);
+            },
+
             async saveComposeAsDraft() {
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
@@ -894,12 +900,14 @@ export const signaturesComposeMethods = {
                 const bccVal = this.getRecipientFieldValue('compBcc');
                 const subjVal = document.getElementById('compSubject').value.trim();
                 const bodyHtmlVal = document.getElementById('composeEditor').innerHTML.trim();
-                const attsCopy = [...this.composeAtts];
+                const rawAttsCopy = [...this.composeAtts];
                 const metaSnap = { ...(this.composeReplyMeta || {}) };
 
                 // 0ms Instant UI close & feedback
                 this.closeCompose();
                 this.toast(metaSnap.draftId || metaSnap.draftMessageId ? 'Updating draft…' : 'Saving draft…');
+
+                const attsCopy = await this.hydrateAttachmentsList(rawAttsCopy, acc.email);
 
                 const raw = buildMimeRaw({
                     fromEmail: acc.email,
@@ -1182,17 +1190,36 @@ export const signaturesComposeMethods = {
                 };
             },
 
-            sendCompose() {
+            async sendCompose() {
                 const payload = this.buildComposePayload();
                 if (!payload) return;
                 this.closeCompose();
+                if (payload.attachments?.some(a => !a.base64Data)) {
+                    payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
+                }
                 this.queueSendWithUndo(payload);
+            },
+
+            threadHasSentMessage(t) {
+                if (!t) return false;
+                if ((t.labelIds || []).includes('SENT')) return true;
+                return Boolean(t.messages?.some(m =>
+                    (m.labelIds || []).includes('SENT') ||
+                    (m.senderEmail && t.accountEmail && m.senderEmail.toLowerCase() === t.accountEmail.toLowerCase() && !m.isDraft)
+                ));
             },
 
             replaceThreadEverywhere(updatedThread) {
                 if (!updatedThread?.compositeKey) return;
                 const ck = updatedThread.compositeKey;
+                const hasSent = this.threadHasSentMessage(updatedThread);
+                if (hasSent && !(updatedThread.labelIds || []).includes('SENT')) {
+                    updatedThread.labelIds = [...(updatedThread.labelIds || []), 'SENT'];
+                }
                 this.threadCache.set(ck, updatedThread);
+
+                const lbls = updatedThread.labelIds || [];
+                const inTrashOrSpam = Boolean(updatedThread.inTrash || updatedThread.inSpam || lbls.includes('TRASH') || lbls.includes('SPAM'));
 
                 const idx = this.threads.findIndex(x => x.compositeKey === ck);
                 if (idx >= 0) {
@@ -1201,15 +1228,33 @@ export const signaturesComposeMethods = {
                         this.threads.sort((a, b) => b.lastDate - a.lastDate);
                     }
                 } else if (!this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === updatedThread.accountEmail)) {
-                    const lbls = updatedThread.labelIds || [];
                     const belongs =
                         (this.currentFolder === 'inbox' && lbls.includes('INBOX') && (this.currentCategory === 'ALL' || updatedThread.category === this.currentCategory)) ||
-                        (this.currentFolder === 'sent' && lbls.includes('SENT')) ||
-                        (this.currentFolder === 'allmail' && !lbls.includes('TRASH') && !lbls.includes('SPAM'));
+                        (this.currentFolder === 'sent' && hasSent && !inTrashOrSpam) ||
+                        (this.currentFolder === 'allmail' && !inTrashOrSpam);
                     if (belongs) {
                         this.threads = [updatedThread, ...this.threads].sort((a, b) => b.lastDate - a.lastDate);
                     }
                 }
+
+                ['ALL', updatedThread.accountEmail].forEach(sc => {
+                    const sentVk = this.getViewCacheKey(sc, 'sent', 'ALL', '');
+                    if (this.viewMap.has(sentVk)) {
+                        const rest = this.viewMap.get(sentVk).filter(x => x.compositeKey !== ck);
+                        if (hasSent && !inTrashOrSpam) rest.unshift(updatedThread);
+                        rest.sort((a, b) => b.lastDate - a.lastDate);
+                        this.viewMap.set(sentVk, rest);
+                        this.folderCache.set(sentVk, rest.map(x => x.compositeKey));
+                    }
+                    const allVk = this.getViewCacheKey(sc, 'allmail', 'ALL', '');
+                    if (this.viewMap.has(allVk)) {
+                        const rest = this.viewMap.get(allVk).filter(x => x.compositeKey !== ck);
+                        if (!inTrashOrSpam) rest.unshift(updatedThread);
+                        rest.sort((a, b) => b.lastDate - a.lastDate);
+                        this.viewMap.set(allVk, rest);
+                        this.folderCache.set(allVk, rest.map(x => x.compositeKey));
+                    }
+                });
 
                 this.viewMap.forEach((arr, vk) => {
                     const vIdx = arr.findIndex(x => x.compositeKey === ck);
@@ -1222,10 +1267,6 @@ export const signaturesComposeMethods = {
                         this.viewMap.set(vk, copy);
                     }
                 });
-
-                if (this.activeKey === ck && updatedThread.fullLoaded) {
-                    FastDB.set('activeThreadFull_v1', updatedThread);
-                }
             },
 
             appendOptimisticReplyToThread(payload) {
@@ -1417,6 +1458,9 @@ export const signaturesComposeMethods = {
 
             async dispatchRawEmail(payload, optHandle = null) {
                 try {
+                    if (payload.attachments?.some(a => !a.base64Data)) {
+                        payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
+                    }
                     const raw = buildMimeRaw(payload);
                     const msgBody = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
 
@@ -1525,7 +1569,7 @@ export const signaturesComposeMethods = {
 
                         await syncSentThread(1);
                     }
-                    if (this.currentFolder === 'sent' && !this.activeKey) await this.loadCurrentMailbox(true);
+                    if (this.currentFolder === 'sent' && !payload.threadId) await this.loadCurrentMailbox(true);
                 } catch (err) {
                     if (optHandle) optHandle.rollback();
                     this.toast(`Send failed: ${err.message}`);
@@ -1540,6 +1584,9 @@ export const signaturesComposeMethods = {
             async commitSchedule(sendAtMs) {
                 const payload = this.scheduleTarget === 'compose' ? this.buildComposePayload() : await this.buildInlinePayload();
                 if (!payload) return;
+                if (payload.attachments?.some(a => !a.base64Data)) {
+                    payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
+                }
                 this.meta.scheduled.push({ id: 'sch_' + Date.now(), sendAt: sendAtMs, payload });
                 this.saveMeta();
                 this.closeModal('scheduleModal');

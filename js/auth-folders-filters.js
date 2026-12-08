@@ -686,8 +686,8 @@ export const authFoldersFiltersMethods = {
             openFilterModal(prefill = {}) {
                 this.closeAllPopovers();
                 this.populateFilterFolderDropdown();
-                document.getElementById('frFrom').value = prefill.from || '';
-                document.getElementById('frTo').value = prefill.to || '';
+                this.setRecipientFieldValue('frFrom', prefill.from || '');
+                this.setRecipientFieldValue('frTo', prefill.to || '');
                 document.getElementById('frSubject').value = prefill.subject || '';
                 document.getElementById('frHas').value = prefill.has || '';
                 document.getElementById('frNot').value = prefill.not || '';
@@ -703,8 +703,8 @@ export const authFoldersFiltersMethods = {
 
             openFilterModalFromSearch() {
                 this.openFilterModal({
-                    from: document.getElementById('asFrom').value.trim(),
-                    to: document.getElementById('asTo').value.trim(),
+                    from: this.getRecipientFieldValue('asFrom'),
+                    to: this.getRecipientFieldValue('asTo'),
                     subject: document.getElementById('asSubject').value.trim(),
                     has: document.getElementById('asHas').value.trim(),
                     not: document.getElementById('asNot').value.trim(),
@@ -725,8 +725,12 @@ export const authFoldersFiltersMethods = {
                 const haySub = (t.subject || '').toLowerCase();
                 const hayAll = `${haySub} ${t.snippet || ''} ${haySender}`.toLowerCase();
 
-                if (r.from && !haySender.includes(r.from.toLowerCase())) return false;
-                if (r.to && !hayTo.includes(r.to.toLowerCase())) return false;
+                const splitAddrs = (raw) => String(raw || '').toLowerCase().split(/[,;]+|\s+or\s+/i).map(s => s.trim()).filter(Boolean);
+                const fromList = splitAddrs(r.from);
+                const toList = splitAddrs(r.to);
+
+                if (fromList.length && !fromList.some(addr => haySender.includes(addr))) return false;
+                if (toList.length && !toList.some(addr => hayTo.includes(addr))) return false;
                 if (r.subject && !haySub.includes(r.subject.toLowerCase())) return false;
                 if (r.has && !r.has.toLowerCase().split(/\s+/).every(w => hayAll.includes(w))) return false;
                 if (r.not && r.not.toLowerCase().split(/\s+/).some(w => w && hayAll.includes(w))) return false;
@@ -736,8 +740,13 @@ export const authFoldersFiltersMethods = {
 
             buildRuleGmailQuery(r) {
                 const q = [];
-                if (r.from) q.push(`from:(${r.from})`);
-                if (r.to) q.push(`to:(${r.to})`);
+                const fmtMulti = (op, raw) => {
+                    const list = String(raw || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+                    if (!list.length) return '';
+                    return list.length === 1 ? `${op}:(${list[0]})` : `${op}:(${list.join(' OR ')})`;
+                };
+                if (r.from) q.push(fmtMulti('from', r.from));
+                if (r.to) q.push(fmtMulti('to', r.to));
                 if (r.subject) q.push(`subject:(${r.subject})`);
                 if (r.has) q.push(r.has);
                 if (r.not) r.not.split(/\s+/).filter(Boolean).forEach(w => q.push(`-${w}`));
@@ -781,8 +790,8 @@ export const authFoldersFiltersMethods = {
 
             async saveFilterRule(e) {
                 e.preventDefault();
-                const from = document.getElementById('frFrom').value.trim();
-                const to = document.getElementById('frTo').value.trim();
+                const from = this.getRecipientFieldValue('frFrom');
+                const to = this.getRecipientFieldValue('frTo');
                 const subject = document.getElementById('frSubject').value.trim();
                 const has = document.getElementById('frHas').value.trim();
                 const not = document.getElementById('frNot').value.trim();

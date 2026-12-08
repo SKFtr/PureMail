@@ -414,7 +414,23 @@ export const replyForwardExportMethods = {
                     ed.innerHTML = this.buildForwardedThreadHtml(t, isMsgScoped ? targetMsg : null);
                     this.inlineFwdAtts = [];
                     this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                    this.inlineFwdAtts = this.inlineFwdAtts.map(a => ({ ...a, sourceAccountEmail: a.sourceAccountEmail || t.accountEmail }));
+                    this.renderInlineFwdAtts();
                     this.renderForwardChainBar('inlineReplyEditor');
+
+                    if (!t.fullLoaded || t.schemaV !== 2) {
+                        this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).then(fullT => {
+                            if (!fullT || this.replyMode !== 'forward' || this.activeKey !== fullT.compositeKey) return;
+                            this.replaceThreadEverywhere(fullT);
+                            const freshTarget = this.getInlineTargetMessage(fullT);
+                            ed.innerHTML = this.buildForwardedThreadHtml(fullT, isMsgScoped ? freshTarget : null);
+                            this.inlineFwdAtts = [];
+                            this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                            this.inlineFwdAtts = this.inlineFwdAtts.map(a => ({ ...a, sourceAccountEmail: a.sourceAccountEmail || fullT.accountEmail }));
+                            this.renderInlineFwdAtts();
+                            this.renderForwardChainBar('inlineReplyEditor');
+                        }).catch(() => {});
+                    }
                 } else {
                     fwdFields.classList.add('hidden');
                     this.inlineFwdChain = null;
@@ -468,11 +484,14 @@ export const replyForwardExportMethods = {
             },
 
             async hydrateAttachmentBase64(email, att) {
-                if (att.base64Data) return att;
-                if (att.inlineData) return { ...att, base64Data: att.inlineData };
-                if (att.attachmentId && att.messageId) {
-                    const d = await this.gmailReq(email, `/messages/${att.messageId}/attachments/${att.attachmentId}`);
-                    return { ...att, base64Data: d.data || '' };
+                if (!att) return null;
+                const normalizeB64 = (s) => String(s || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+                if (att.base64Data) return { ...att, base64Data: normalizeB64(att.base64Data) };
+                if (att.inlineData) return { ...att, base64Data: normalizeB64(att.inlineData) };
+                const ownerEmail = att.sourceAccountEmail || email;
+                if (att.attachmentId && att.messageId && ownerEmail) {
+                    const d = await this.gmailReq(ownerEmail, `/messages/${att.messageId}/attachments/${att.attachmentId}`);
+                    return { ...att, sourceAccountEmail: ownerEmail, base64Data: normalizeB64(d?.data || '') };
                 }
                 return att;
             },
@@ -939,16 +958,40 @@ export const replyForwardExportMethods = {
                 this.queueSendWithUndo(payload);
             },
 
-            popoutInlineReply() {
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+            async popoutInlineReply() {
+                let t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
+                const mode = this.replyMode;
+
+                if (mode === 'forward' && (!t.fullLoaded || t.schemaV !== 2)) {
+                    const fullT = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => null);
+                    if (fullT) {
+                        this.replaceThreadEverywhere(fullT);
+                        t = fullT;
+                        this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                    }
+                }
+
                 const targetMsg = this.getInlineTargetMessage(t);
                 const edHtml = document.getElementById('inlineReplyEditor').innerHTML;
-                const carriedAtts = [...this.inlineFwdAtts, ...this.inlineAtts];
+                const rawCarriedAtts = [
+                    ...this.inlineFwdAtts.map(a => ({ ...a, sourceAccountEmail: a.sourceAccountEmail || t.accountEmail })),
+                    ...this.inlineAtts
+                ];
+                if (mode === 'forward' && rawCarriedAtts.length === 0) {
+                    const srcMsgs = (this.inlineReplyState?.scope === 'msg' && targetMsg?.id) ? [targetMsg] : (t.messages || []);
+                    srcMsgs.forEach(m => {
+                        (m.attachments || []).forEach(a => {
+                            if (!a.usedInline) {
+                                rawCarriedAtts.push({ ...a, sourceAccountEmail: t.accountEmail });
+                            }
+                        });
+                    });
+                }
+
                 const fwdToVal = this.getRecipientFieldValue('inlineFwdTo');
                 const fwdCcVal = this.getRecipientFieldValue('inlineFwdCc');
                 const fwdBccVal = this.getRecipientFieldValue('inlineFwdBcc');
-                const mode = this.replyMode;
                 const carriedFwdChain = (mode === 'forward' && this.inlineFwdChain) ? {
                     threadKey: this.inlineFwdChain.threadKey,
                     items: this.inlineFwdChain.items.map(it => ({ ...it })),
@@ -964,20 +1007,38 @@ export const replyForwardExportMethods = {
                         .filter(em => em !== t.accountEmail.toLowerCase() && !extractCleanEmailList(rawReplyTo).includes(em))
                         .join(', ');
                 }
+                const baseSub = targetMsg.subject || t.subject || '';
+                const cleanSub = mode === 'forward'
+                    ? (baseSub.toLowerCase().startsWith('fwd:') ? baseSub : `Fwd: ${baseSub}`)
+                    : (baseSub.toLowerCase().startsWith('re:') ? baseSub : `Re: ${baseSub}`);
+
                 this.openCompose({
                     fromEmail: t.accountEmail,
                     to: mode === 'forward' ? fwdToVal : formatEmailsOnly(rawReplyTo),
                     cc: mode === 'forward' ? fwdCcVal : replyAllCc,
                     bcc: mode === 'forward' ? fwdBccVal : '',
-                    subject: `${mode === 'forward' ? 'Fwd' : 'Re'}: ${targetMsg.subject || t.subject}`,
+                    subject: cleanSub,
                     bodyHtml: edHtml,
-                    attachments: carriedAtts,
+                    attachments: rawCarriedAtts,
                     fwdChain: carriedFwdChain,
                     threadId: mode === 'forward' ? null : t.id,
                     inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
                     references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
                     quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg)
                 });
+
+                const openedSessId = this.activeComposeId;
+                if (rawCarriedAtts.some(a => !a.base64Data)) {
+                    Promise.all(rawCarriedAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a))).then(hydrated => {
+                        const valid = hydrated.filter(Boolean);
+                        const sess = this.composeSessions.find(s => s.id === openedSessId);
+                        if (sess) sess.attachments = valid;
+                        if (this.activeComposeId === openedSessId) {
+                            this.composeAtts = valid;
+                            this.renderCompAtts();
+                        }
+                    }).catch(() => {});
+                }
             },
 
             prepareBodyHtmlForExport(rawBodyHtml) {

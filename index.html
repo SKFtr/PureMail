@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v45)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v46)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -164,8 +164,28 @@
                     </div>
                     <div class="pt-3 space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">From</label><div class="relative flex items-center"><input id="asFrom" data-ac="single" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="sender@domain.com or name" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asFrom" onclick="app.clearAdvInput('asFrom')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
-                            <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">To / Cc</label><div class="relative flex items-center"><input id="asTo" data-ac="single" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="recipient@domain.com" class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asTo" onclick="app.clearAdvInput('asTo')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[10px] font-semibold uppercase text-slate-400">From (One or Several Mails)</label>
+                                    <button type="button" onclick="app.openContactsModal('asFrom')" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">+ Contacts</button>
+                                </div>
+                                <div id="asFromBox" onclick="document.getElementById('asFrom')?.focus()" class="pm-recip-box relative flex flex-wrap items-center gap-1 min-h-[34px] max-h-24 overflow-y-auto pl-2 pr-7 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-text">
+                                    <div id="asFromChips" class="contents"></div>
+                                    <input id="asFrom" data-ac="multi" data-recip-chip="1" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="Add sender email(s)..." class="pm-recip-input flex-1 min-w-[120px] bg-transparent outline-none text-xs py-0.5 select-text">
+                                    <button type="button" data-adv-clear="asFrom" onclick="event.stopPropagation();app.clearAdvInput('asFrom')" class="hidden absolute right-1.5 top-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear all"><i class="ph-bold ph-x text-[10px]"></i></button>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[10px] font-semibold uppercase text-slate-400">To / Cc (One or Several Mails)</label>
+                                    <button type="button" onclick="app.openContactsModal('asTo')" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">+ Contacts</button>
+                                </div>
+                                <div id="asToBox" onclick="document.getElementById('asTo')?.focus()" class="pm-recip-box relative flex flex-wrap items-center gap-1 min-h-[34px] max-h-24 overflow-y-auto pl-2 pr-7 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-text">
+                                    <div id="asToChips" class="contents"></div>
+                                    <input id="asTo" data-ac="multi" data-recip-chip="1" oninput="app.syncAdvInputClearBtn(this)" autocomplete="off" type="text" placeholder="Add recipient email(s)..." class="pm-recip-input flex-1 min-w-[120px] bg-transparent outline-none text-xs py-0.5 select-text">
+                                    <button type="button" data-adv-clear="asTo" onclick="event.stopPropagation();app.clearAdvInput('asTo')" class="hidden absolute right-1.5 top-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear all"><i class="ph-bold ph-x text-[10px]"></i></button>
+                                </div>
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div><label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Subject</label><div class="relative flex items-center"><input id="asSubject" oninput="app.syncAdvInputClearBtn(this)" type="text" placeholder="Exact subject words..." class="w-full pl-2.5 pr-7 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"><button type="button" data-adv-clear="asSubject" onclick="app.clearAdvInput('asSubject')" class="hidden absolute right-1.5 p-1 rounded text-slate-400 hover:text-rose-500" title="Clear"><i class="ph-bold ph-x text-[10px]"></i></button></div></div>
@@ -205,8 +225,8 @@
                                 <select id="asScope" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
                             </div>
                             <div>
-                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mail ID to Search</label>
-                                <select id="asAccountScope" onchange="app.renderScopeDropdownInSearch(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Mail IDs to Search (Select One or Several)</label>
+                                <div id="asAccountMultiWrap" class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-h-24 overflow-y-auto"></div>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
@@ -1043,8 +1063,26 @@
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
                     <div class="font-bold uppercase text-[10px] tracking-wider text-slate-400">1. When a message matches these criteria</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div><label class="block text-[10px] font-semibold text-slate-500 mb-1">From</label><input id="frFrom" data-ac="single" autocomplete="off" type="text" placeholder="e.g. billing@stripe.com" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none"></div>
-                        <div><label class="block text-[10px] font-semibold text-slate-500 mb-1">To</label><input id="frTo" data-ac="single" autocomplete="off" type="text" placeholder="recipient@email.com" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none"></div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-semibold text-slate-500">From (One or Several Mails)</label>
+                                <button type="button" onclick="app.openContactsModal('frFrom')" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">+ Contacts</button>
+                            </div>
+                            <div id="frFromBox" onclick="document.getElementById('frFrom')?.focus()" class="pm-recip-box flex flex-wrap items-center gap-1 min-h-[32px] max-h-24 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-text">
+                                <div id="frFromChips" class="contents"></div>
+                                <input id="frFrom" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add sender email(s)..." class="pm-recip-input flex-1 min-w-[120px] bg-transparent outline-none text-xs py-0.5 select-text">
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-semibold text-slate-500">To / Cc (One or Several Mails)</label>
+                                <button type="button" onclick="app.openContactsModal('frTo')" class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">+ Contacts</button>
+                            </div>
+                            <div id="frToBox" onclick="document.getElementById('frTo')?.focus()" class="pm-recip-box flex flex-wrap items-center gap-1 min-h-[32px] max-h-24 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-text">
+                                <div id="frToChips" class="contents"></div>
+                                <input id="frTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add recipient email(s)..." class="pm-recip-input flex-1 min-w-[120px] bg-transparent outline-none text-xs py-0.5 select-text">
+                            </div>
+                        </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div><label class="block text-[10px] font-semibold text-slate-500 mb-1">Subject contains</label><input id="frSubject" type="text" placeholder="Invoice, Alert..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none"></div>

@@ -314,19 +314,44 @@ export const uiReaderMethods = {
                 }).join('');
             },
 
-            renderScopeDropdownInSearch(overrideAccScope = null) {
-                const effAcc = overrideAccScope || this.accountScope || this.accounts[0]?.email || 'ALL';
-                const accSel = document.getElementById('asAccountScope');
-                if (accSel) {
-                    accSel.innerHTML = [
-                        ...this.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.displayName)} (${esc(a.email)})</option>`),
-                        ...(this.accounts.length > 1 ? [`<option value="ALL">Unified Inbox — All Connected Accounts (${this.accounts.length})</option>`] : [])
-                    ].join('');
-                    if ([...accSel.options].some(o => o.value === effAcc)) {
-                        accSel.value = effAcc;
+            toggleAdvSearchAccount(email) {
+                if (!Array.isArray(this.searchSelectedAccounts)) this.searchSelectedAccounts = [];
+                if (email === 'ALL') {
+                    this.searchSelectedAccounts = [];
+                } else {
+                    if (this.searchSelectedAccounts.includes(email)) {
+                        this.searchSelectedAccounts = this.searchSelectedAccounts.filter(e => e !== email);
+                    } else {
+                        this.searchSelectedAccounts.push(email);
+                    }
+                    if (this.searchSelectedAccounts.length === this.accounts.length) {
+                        this.searchSelectedAccounts = [];
                     }
                 }
+                this.renderScopeDropdownInSearch();
+            },
 
+            renderScopeDropdownInSearch(overrideAccScope = null) {
+                if (!Array.isArray(this.searchSelectedAccounts)) this.searchSelectedAccounts = [];
+                const allSelected = this.searchSelectedAccounts.length === 0 || this.searchSelectedAccounts.length === this.accounts.length;
+                const multiWrap = document.getElementById('asAccountMultiWrap');
+                if (multiWrap) {
+                    const allBtnCls = allSelected
+                        ? 'bg-brand-600 text-white border-brand-600 font-semibold'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400';
+                    multiWrap.innerHTML = [
+                        `<button type="button" onclick="app.toggleAdvSearchAccount('ALL')" class="px-2 py-1 rounded-lg border text-[11px] transition-colors ${allBtnCls}">All Mail IDs (${this.accounts.length})</button>`,
+                        ...this.accounts.map(a => {
+                            const on = !allSelected && this.searchSelectedAccounts.includes(a.email);
+                            const cls = on
+                                ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
+                                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400';
+                            return `<button type="button" onclick="app.toggleAdvSearchAccount('${esc(a.email)}')" class="px-2 py-1 rounded-lg border text-[11px] inline-flex items-center gap-1 max-w-full truncate transition-colors ${cls}" title="${esc(a.email)}"><i class="ph-bold ${on ? 'ph-check-square' : 'ph-square'} text-xs shrink-0"></i><span class="truncate">${esc(a.email)}</span></button>`;
+                        })
+                    ].join('');
+                }
+
+                const effAcc = overrideAccScope || (!allSelected && this.searchSelectedAccounts.length === 1 ? this.searchSelectedAccounts[0] : 'ALL');
                 const sel = document.getElementById('asScope');
                 if (sel) {
                     const prevVal = sel.value;
@@ -351,9 +376,54 @@ export const uiReaderMethods = {
                 }
             },
 
+            renderReaderPreservingComposer() {
+                if (!this.activeKey) return;
+                const rs = document.getElementById('readerScroll');
+                const prevTop = rs ? rs.scrollTop : 0;
+                const inlineOpenOnThis = Boolean(this.inlineReplyState?.open && this.inlineReplyState.threadKey === this.activeKey);
+                const activeEl = document.activeElement;
+                const hadInlineFocus = Boolean(inlineOpenOnThis && activeEl && document.getElementById('inlineReplyBox')?.contains(activeEl));
+                if (hadInlineFocus && activeEl.id === 'inlineReplyEditor') {
+                    this.saveEditorSelection('inlineReplyEditor');
+                }
+                if (inlineOpenOnThis && this.inlineReplyState.msgId) {
+                    this.collapsedMsgIds[this.activeKey]?.delete(this.inlineReplyState.msgId);
+                }
+                this.renderReader();
+                if (rs) this.setScrollInstant(rs, prevTop, 0);
+                if (hadInlineFocus && activeEl) {
+                    if (activeEl.id === 'inlineReplyEditor') this.restoreEditorSelection('inlineReplyEditor');
+                    else activeEl.focus({ preventScroll: true });
+                }
+            },
+
+            formatThreadParticipantFlow(t) {
+                const msgs = t?.messages || [];
+                const last = [...msgs].reverse().find(m => !m.isDraft) || msgs[msgs.length - 1] || {};
+                const senderInfo = this.resolveContactDetails(last.senderEmail || '', last.senderName || '');
+                const senderLabel = (senderInfo.name || last.senderName || last.senderEmail || 'Unknown').trim();
+
+                const rawRecipients = (last.to && last.to.trim()) ? last.to : (last.cc || t.accountEmail || '');
+                const parsedRecips = extractEmailsFromHeader(rawRecipients);
+                if (!parsedRecips.length) {
+                    const cleanRaw = String(rawRecipients || '').replace(/["<>]/g, '').split(',')[0].trim();
+                    return cleanRaw ? `${senderLabel} > ${cleanRaw}` : senderLabel;
+                }
+                const firstRecip = parsedRecips[0];
+                const recipInfo = this.resolveContactDetails(firstRecip.email || '', firstRecip.name || '');
+                const recipLabel = (recipInfo.name || firstRecip.name || firstRecip.email || '').trim();
+                if (!recipLabel) return senderLabel;
+                const extraCount = parsedRecips.length > 1 ? ` +${parsedRecips.length - 1}` : '';
+                return `${senderLabel} > ${recipLabel}${extraCount}`;
+            },
+
             getVisibleThreads() {
                 return this.threads.filter(t => {
-                    if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) return false;
+                    if (this.searchQuery && Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length > 0) {
+                        if (!this.searchSelectedAccounts.includes(t.accountEmail) && t.compositeKey !== this.activeKey) return false;
+                    } else if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) {
+                        return false;
+                    }
                     if (this.quickTab === 'unread' && !t.unread && t.compositeKey !== this.activeKey) return false;
                     if (this.quickTab === 'attachments' && !t.hasAttachment && t.compositeKey !== this.activeKey) return false;
                     if (this.currentFolder === 'inbox' && !this.searchQuery && this.currentCategory !== 'ALL') {
@@ -418,7 +488,13 @@ export const uiReaderMethods = {
 
                 const isSearching = Boolean(this.searchQuery);
                 const searchAst = isSearching ? parseSearchQueryAST(this.searchQuery) : null;
-                const hlTerms = searchAst ? [...searchAst.positiveTerms, ...searchAst.fromTerms] : [];
+                const hlTerms = searchAst
+                    ? [
+                        ...searchAst.positiveTerms,
+                        ...searchAst.fromTerms.flatMap(x => x.split(/\s+OR\s+/i)),
+                        ...searchAst.toTerms.flatMap(x => x.split(/\s+OR\s+/i))
+                    ].map(x => x.trim()).filter(Boolean)
+                    : [];
                 const effExactHl = this.searchExactMatch && !this.searchFallbackUsed;
                 const showAccBadge = this.accountScope === 'ALL' && this.accounts.length > 1;
                 if (this.activeKey) {
@@ -474,7 +550,7 @@ export const uiReaderMethods = {
 
                     const senderRawLabel = (this.currentFolder === 'drafts' && draftRecipLabel)
                         ? draftRecipLabel
-                        : (last.senderName || last.senderEmail || 'Unknown');
+                        : this.formatThreadParticipantFlow(t);
                     const senderDisplayHtml = isSearching ? highlightTextWithTerms(senderRawLabel, hlTerms, effExactHl) : esc(senderRawLabel);
                     const subjectRaw = t.subject || '(No Subject)';
                     const subjectDisplayHtml = isSearching ? highlightTextWithTerms(subjectRaw, hlTerms, effExactHl) : esc(subjectRaw);
@@ -511,7 +587,7 @@ export const uiReaderMethods = {
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span data-row-unread-dot="1" class="${t.unread ? '' : 'hidden '}w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
                                             ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
-                                            <span data-row-sender="1" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
+                                            <span data-row-sender="1" title="${esc(senderRawLabel)}" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
@@ -1968,8 +2044,11 @@ export const uiReaderMethods = {
                 const prevInitCount = this._collapsedInitCount[t.compositeKey] || 0;
                 if (!this.collapsedMsgIds[t.compositeKey] || (t.fullLoaded && prevInitCount < t.messages.length)) {
                     const defCollapsed = new Set();
+                    const activeReplyMsgId = (this.inlineReplyState?.open && this.inlineReplyState.threadKey === t.compositeKey)
+                        ? this.inlineReplyState.msgId
+                        : null;
                     t.messages.slice(0, -1).forEach(m => {
-                        if (!matchedMsgSet.has(m.id) && !m.isDraft) defCollapsed.add(m.id);
+                        if (!matchedMsgSet.has(m.id) && !m.isDraft && m.id !== activeReplyMsgId) defCollapsed.add(m.id);
                     });
                     this.collapsedMsgIds[t.compositeKey] = defCollapsed;
                     this._collapsedInitCount[t.compositeKey] = t.messages.length;

@@ -534,6 +534,7 @@ export const actionsNavigationMethods = {
             // =====================================================================
             async selectAccountScope(scope) {
                 this.accountScope = scope;
+                this.searchSelectedAccounts = [];
                 this._contactsDirty = true;
                 if (scope && scope !== 'ALL') {
                     this.prefs.lastSingleAccount = scope;
@@ -562,6 +563,7 @@ export const actionsNavigationMethods = {
                 this.currentFolder = folderId;
                 this.activeKey = null;
                 this.searchQuery = '';
+                this.searchSelectedAccounts = [];
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
                 this.selectedKeys.clear();
@@ -618,13 +620,18 @@ export const actionsNavigationMethods = {
             syncAdvInputClearBtn(inp) {
                 if (!inp?.id) return;
                 const btn = document.querySelector(`[data-adv-clear="${CSS.escape(inp.id)}"]`);
-                if (btn) btn.classList.toggle('hidden', !(inp.value || '').length);
+                const hasChips = Array.isArray(this.recipChips?.[inp.id]) && this.recipChips[inp.id].length > 0;
+                if (btn) btn.classList.toggle('hidden', !((inp.value || '').length || hasChips));
             },
 
             clearAdvInput(inputId) {
                 const inp = document.getElementById(inputId);
                 if (!inp) return;
-                inp.value = '';
+                if (inp.dataset.recipChip) {
+                    this.setRecipientFieldValue(inputId, '');
+                } else {
+                    inp.value = '';
+                }
                 this.syncAdvInputClearBtn(inp);
                 document.getElementById('acDropdown')?.classList.add('hidden');
                 inp.focus();
@@ -856,7 +863,13 @@ export const actionsNavigationMethods = {
 
             resetAdvSearch() {
                 this.advSelectedChips = new Set();
-                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename', 'asSizeVal', 'asDateWithin', 'asDateAfter', 'asDateBefore'].forEach(id => {
+                this.searchSelectedAccounts = [];
+                ['asFrom', 'asTo'].forEach(id => {
+                    this.setRecipientFieldValue(id, '');
+                    const el = document.getElementById(id);
+                    if (el) this.syncAdvInputClearBtn(el);
+                });
+                ['asSubject', 'asHas', 'asNot', 'asFilename', 'asSizeVal', 'asDateWithin', 'asDateAfter', 'asDateBefore'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) {
                         el.value = '';
@@ -873,6 +886,7 @@ export const actionsNavigationMethods = {
                 const unreadEl = document.getElementById('asUnread');
                 if (attEl) attEl.checked = false;
                 if (unreadEl) unreadEl.checked = false;
+                this.renderScopeDropdownInSearch();
                 this.syncAdvChipHighlights();
             },
 
@@ -880,23 +894,29 @@ export const actionsNavigationMethods = {
                 const trimmed = (rawVal || '').trim();
                 if (!trimmed) return '';
                 const extracted = extractEmailsFromHeader(trimmed);
-                if (extracted.length === 1) return `${op}:${extracted[0].email}`;
-                if (extracted.length > 1) return `${op}:(${extracted.map(x => x.email).join(' OR ')})`;
-                return trimmed.includes(' ') ? `${op}:("${trimmed.replace(/"/g, '')}")` : `${op}:${trimmed}`;
+                const tokens = extracted.length
+                    ? extracted.map(x => x.email)
+                    : trimmed.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+                if (tokens.length === 1) {
+                    return tokens[0].includes(' ') ? `${op}:("${tokens[0].replace(/"/g, '')}")` : `${op}:${tokens[0]}`;
+                }
+                if (tokens.length > 1) {
+                    return `${op}:(${tokens.map(t => t.includes(' ') ? `"${t.replace(/"/g, '')}"` : t).join(' OR ')})`;
+                }
+                return '';
             },
 
             async applyAdvSearch() {
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope')?.value || 'in:anywhere';
-                const accScopeSel = document.getElementById('asAccountScope')?.value || this.accountScope || this.accounts[0]?.email;
 
-                if (accScopeSel === 'ALL') {
-                    this.accountScope = 'ALL';
-                } else if (this.accounts.some(a => a.email === accScopeSel)) {
-                    this.accountScope = accScopeSel;
-                    this.prefs.lastSingleAccount = accScopeSel;
+                if (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length === 1) {
+                    this.accountScope = this.searchSelectedAccounts[0];
+                    this.prefs.lastSingleAccount = this.accountScope;
                     this.savePrefs();
+                } else {
+                    this.accountScope = 'ALL';
                 }
 
                 const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
@@ -918,8 +938,8 @@ export const actionsNavigationMethods = {
 
                 const fv = (id) => (document.getElementById(id)?.value || '').trim();
 
-                const fromClause = this.formatAdvAddressClause('from', fv('asFrom'));
-                const toClause = this.formatAdvAddressClause('to', fv('asTo'));
+                const fromClause = this.formatAdvAddressClause('from', this.getRecipientFieldValue('asFrom'));
+                const toClause = this.formatAdvAddressClause('to', this.getRecipientFieldValue('asTo'));
                 if (fromClause) parts.push(fromClause);
                 if (toClause) parts.push(toClause);
                 if (fv('asSubject')) parts.push(`subject:(${fv('asSubject')})`);

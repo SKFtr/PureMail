@@ -280,10 +280,15 @@ export const contactsAutocompleteMethods = {
                         </button>
                     </span>
                 `).join('');
-                const defaultPh = fieldId === 'compTo'
-                    ? 'Add email or mail group...'
-                    : (fieldId.toLowerCase().includes('bcc') ? 'Add Bcc email...' : (fieldId.toLowerCase().includes('cc') ? 'Add Cc email...' : 'Add email or group...'));
-                inp.placeholder = list.length > 0 ? 'Add more…' : defaultPh;
+                const defaultPh = (fieldId === 'asFrom' || fieldId === 'frFrom')
+                    ? 'Add sender email(s)...'
+                    : ((fieldId === 'asTo' || fieldId === 'frTo')
+                        ? 'Add recipient email(s)...'
+                        : (fieldId === 'compTo'
+                            ? 'Add email or mail group...'
+                            : (fieldId.toLowerCase().includes('bcc') ? 'Add Bcc email...' : (fieldId.toLowerCase().includes('cc') ? 'Add Cc email...' : 'Add email or group...'))));
+                inp.placeholder = list.length > 0 ? 'Add another mail…' : defaultPh;
+                if (fieldId.startsWith('as')) this.syncAdvInputClearBtn?.(inp);
             },
 
             setRecipientFieldValue(fieldId, rawVal = '') {
@@ -809,6 +814,7 @@ export const contactsAutocompleteMethods = {
             // Contacts & Mail Groups Modal Operations
             openContactsModal(pickerTargetInputId = null, editContactId = null) {
                 this.contactsPickerTargetInputId = pickerTargetInputId;
+                this._reopenAdvSearchAfterContactPick = Boolean(pickerTargetInputId && pickerTargetInputId.startsWith('as'));
                 this.closeAllPopovers();
                 if (editContactId) {
                     this.editContact(editContactId);
@@ -870,8 +876,13 @@ export const contactsAutocompleteMethods = {
                 const cleanEmails = members.map(m => m.email.toLowerCase().trim());
                 this.closeModal('contactsModal');
                 if (this.contactsPickerTargetInputId) {
-                    this.appendRecipientsToField(this.contactsPickerTargetInputId, cleanEmails);
-                    document.getElementById(this.contactsPickerTargetInputId)?.focus();
+                    const targetId = this.contactsPickerTargetInputId;
+                    if (this._reopenAdvSearchAfterContactPick) {
+                        document.getElementById('advSearchPopover')?.classList.remove('hidden');
+                        this._reopenAdvSearchAfterContactPick = false;
+                    }
+                    this.appendRecipientsToField(targetId, cleanEmails);
+                    document.getElementById(targetId)?.focus();
                 } else {
                     this.openCompose({ to: cleanEmails.join(', ') });
                 }
@@ -959,6 +970,10 @@ export const contactsAutocompleteMethods = {
                 this.closeModal('contactsModal');
                 if (this.contactsPickerTargetInputId) {
                     const targetId = this.contactsPickerTargetInputId;
+                    if (this._reopenAdvSearchAfterContactPick) {
+                        document.getElementById('advSearchPopover')?.classList.remove('hidden');
+                        this._reopenAdvSearchAfterContactPick = false;
+                    }
                     this.appendRecipientsToField(targetId, [cleanEmail]);
                     document.getElementById(targetId)?.focus();
                     return;

@@ -11,9 +11,12 @@ export const mailboxSyncMethods = {
 
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
                 if (q) {
+                    const multiAccKey = (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length)
+                        ? [...this.searchSelectedAccounts].sort().join(',')
+                        : scope;
                     const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
                     const attKey = this.searchIncludeAttachments ? 'WITH_ATT' : 'MAIL_ONLY';
-                    return `SEARCH::${scope}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
+                    return `SEARCH::${multiAccKey}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
                 }
                 const effCat = folder === 'inbox' ? cat : 'ALL';
                 return `${scope}::${folder}::${effCat}::`;
@@ -41,6 +44,8 @@ export const mailboxSyncMethods = {
                     const lbls = t.labelIds || [];
                     if (sys?.labelMatch === 'ALLMAIL') {
                         if (!lbls.includes('TRASH') && !lbls.includes('SPAM')) out.push(t);
+                    } else if (folder === 'sent') {
+                        if (this.threadHasSentMessage(t) && !lbls.includes('TRASH') && !lbls.includes('SPAM')) out.push(t);
                     } else if (sys?.labelMatch && lbls.includes(sys.labelMatch)) {
                         if (folder === 'inbox' && cat !== 'ALL' && t.category !== cat) return;
                         out.push(t);
@@ -666,6 +671,10 @@ export const mailboxSyncMethods = {
             },
 
             getSearchTargetAccounts() {
+                if (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length > 0) {
+                    const picked = this.accounts.filter(a => this.searchSelectedAccounts.includes(a.email));
+                    if (picked.length > 0) return picked;
+                }
                 return this.getTargetAccounts();
             },
 
@@ -1421,6 +1430,8 @@ export const mailboxSyncMethods = {
                         cachedAct.unread = false;
                         finalSorted[fIdx] = cachedAct;
                         this.threadCache.set(this.activeKey, cachedAct);
+                    } else if (fIdx === -1 && cachedAct && !this.searchQuery && (this.accountScope === 'ALL' || cachedAct.accountEmail === this.accountScope)) {
+                        finalSorted = [cachedAct, ...finalSorted].sort((a, b) => b.lastDate - a.lastDate);
                     }
                 }
                 this.threads = finalSorted;
@@ -1442,7 +1453,18 @@ export const mailboxSyncMethods = {
 
                 this.schedulePersistFastCache();
                 this.updateDocTitle();
-                this.renderAll();
+                this.updateSplitPaneLayout();
+                this.renderAccountControls();
+                this.renderSidebar();
+                this.renderCategoryTabs();
+                this.renderScopeDropdownInSearch();
+                this.renderThreadList();
+                if (this.activeKey && !this.inlineReplyState?.open) {
+                    this.renderReader();
+                }
+                this.renderMinimizedDock();
+                this.renderTasks();
+                this.renderSnippetBars();
                 this.schedulePrewarmTopThreads();
             },
 
@@ -1525,12 +1547,8 @@ export const mailboxSyncMethods = {
                         freshOpen.unread = false;
                         this.replaceThreadEverywhere(freshOpen);
                         if (this.activeKey === ck) {
-                            const rs = document.getElementById('readerScroll');
-                            const prevTop = rs ? rs.scrollTop : 0;
-                            this.renderReader();
+                            this.renderReaderPreservingComposer();
                             this.renderThreadList();
-                            if (rs) rs.scrollTop = prevTop;
-                            FastDB.set('activeThreadFull_v1', freshOpen);
                         }
                     }
                 } catch (_) {}
@@ -1568,18 +1586,27 @@ export const mailboxSyncMethods = {
 
             async backgroundDeltaCheck(force = false) {
                 const newArrivals = [];
-                let anyInboxChanged = false;
+                let anyMailboxChanged = false;
+                let openThreadGotNewReply = false;
 
                 await Promise.all(this.accounts.map(async (acc) => {
                     try {
-                        const [prof, list] = await Promise.all([
+                        const [prof, inboxList, sentList] = await Promise.all([
                             this.gmailReq(acc.email, '/profile').catch(() => null),
-                            this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${force ? 30 : 20}`)
+                            this.gmailReq(acc.email, `/threads?labelIds=INBOX&maxResults=${force ? 30 : 20}`).catch(() => ({ threads: [] })),
+                            this.gmailReq(acc.email, `/threads?labelIds=SENT&maxResults=${force ? 20 : 15}`).catch(() => ({ threads: [] }))
                         ]);
                         if (prof?.historyId) {
                             this.lastHistoryId[acc.email] = prof.historyId;
                         }
-                        const items = list?.threads || [];
+
+                        // Merge INBOX + SENT stubs so replies on Sent threads update both Sent and Inbox!
+                        const stubMap = new Map();
+                        [...(inboxList?.threads || []), ...(sentList?.threads || [])].forEach(it => {
+                            if (it?.id && !stubMap.has(it.id)) stubMap.set(it.id, it);
+                        });
+                        const items = [...stubMap.values()];
+
                         const hadBaseline = Boolean(this.knownIds[acc.email]);
                         if (!this.knownIds[acc.email]) {
                             this.knownIds[acc.email] = new Set();
@@ -1599,7 +1626,6 @@ export const mailboxSyncMethods = {
                             if (isBrandNewId) newIdSet.add(it.id);
                             if (prev) prevMap.set(it.id, prev);
 
-                            // Only download metadata for brand-new IDs or threads whose historyId actually changed!
                             if (isBrandNewId || !prev || !prev.historyId || !it.historyId || String(it.historyId) !== String(prev.historyId)) {
                                 idsToInspect.push(it.id);
                             }
@@ -1631,11 +1657,14 @@ export const mailboxSyncMethods = {
                         }
 
                         for (const { summary, isNewOrReply } of updatedThreads) {
-                            anyInboxChanged = true;
+                            anyMailboxChanged = true;
+                            const isCurrentlyOpen = this.activeKey === summary.compositeKey;
+
                             if (isNewOrReply) {
                                 for (const rule of this.getScopedFilterRules(acc.email)) {
                                     if (this.threadMatchesRule(summary, rule)) {
-                                        await this.applyRuleActionsToThread(summary, rule);
+                                        const safeRule = isCurrentlyOpen ? { ...rule, skipInbox: false } : rule;
+                                        await this.applyRuleActionsToThread(summary, safeRule);
                                     }
                                 }
                                 const lastMsg = summary.messages[summary.messages.length - 1];
@@ -1647,39 +1676,78 @@ export const mailboxSyncMethods = {
                                 }
                             }
 
-                            // Update cached Inbox views and re-sort by lastDate so replied threads rise to the top!
+                            const hasSent = this.threadHasSentMessage(summary);
+                            if (hasSent && !(summary.labelIds || []).includes('SENT')) {
+                                summary.labelIds = [...(summary.labelIds || []), 'SENT'];
+                            }
+                            const lbls = summary.labelIds || [];
+                            const inTrashOrSpam = Boolean(summary.inTrash || summary.inSpam || lbls.includes('TRASH') || lbls.includes('SPAM'));
+
+                            // Update cached Inbox, Sent, and All Mail views so replied threads rise to the top in BOTH Inbox and Sent!
                             ['ALL', acc.email].forEach(sc => {
                                 ['ALL', summary.category].forEach(cat => {
                                     const vk = this.getViewCacheKey(sc, 'inbox', cat, '');
                                     if (this.viewMap.has(vk)) {
                                         const cur = this.viewMap.get(vk).filter(x => x.compositeKey !== summary.compositeKey);
-                                        if ((summary.labelIds || []).includes('INBOX') && (cat === 'ALL' || summary.category === cat)) {
+                                        if (lbls.includes('INBOX') && (cat === 'ALL' || summary.category === cat)) {
                                             cur.unshift(summary);
                                         }
                                         cur.sort((a, b) => b.lastDate - a.lastDate);
                                         this.viewMap.set(vk, cur);
+                                        this.folderCache.set(vk, cur.map(x => x.compositeKey));
                                     }
                                 });
+
+                                const sentVk = this.getViewCacheKey(sc, 'sent', 'ALL', '');
+                                if (this.viewMap.has(sentVk)) {
+                                    const curSent = this.viewMap.get(sentVk).filter(x => x.compositeKey !== summary.compositeKey);
+                                    if (hasSent && !inTrashOrSpam) {
+                                        curSent.unshift(summary);
+                                    }
+                                    curSent.sort((a, b) => b.lastDate - a.lastDate);
+                                    this.viewMap.set(sentVk, curSent);
+                                    this.folderCache.set(sentVk, curSent.map(x => x.compositeKey));
+                                }
+
+                                const allVk = this.getViewCacheKey(sc, 'allmail', 'ALL', '');
+                                if (this.viewMap.has(allVk)) {
+                                    const curAll = this.viewMap.get(allVk).filter(x => x.compositeKey !== summary.compositeKey);
+                                    if (!inTrashOrSpam) {
+                                        curAll.unshift(summary);
+                                    }
+                                    curAll.sort((a, b) => b.lastDate - a.lastDate);
+                                    this.viewMap.set(allVk, curAll);
+                                    this.folderCache.set(allVk, curAll.map(x => x.compositeKey));
+                                }
                             });
 
-                            if (this.currentFolder === 'inbox' && !this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
-                                const filtered = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
-                                if ((summary.labelIds || []).includes('INBOX') && (this.currentCategory === 'ALL' || summary.category === this.currentCategory)) {
-                                    filtered.unshift(summary);
+                            // Update live visible list without EVER evicting the currently open conversation!
+                            if (!this.searchQuery && (this.accountScope === 'ALL' || this.accountScope === acc.email)) {
+                                const belongsInCurrentView =
+                                    isCurrentlyOpen ||
+                                    (this.currentFolder === 'inbox' && lbls.includes('INBOX') && (this.currentCategory === 'ALL' || summary.category === this.currentCategory)) ||
+                                    (this.currentFolder === 'sent' && hasSent && !inTrashOrSpam) ||
+                                    (this.currentFolder === 'allmail' && !inTrashOrSpam) ||
+                                    (this.currentFolder === 'starred' && summary.starred && !inTrashOrSpam) ||
+                                    (this.currentFolder === 'important' && summary.important && !inTrashOrSpam) ||
+                                    ((this.meta.threadFolders[summary.compositeKey] || []).includes(this.currentFolder));
+
+                                if (belongsInCurrentView) {
+                                    const prevCached = this.threadCache.get(summary.compositeKey);
+                                    const entryToUse = (isCurrentlyOpen && !isNewOrReply && prevCached?.fullLoaded) ? prevCached : summary;
+                                    const filtered = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
+                                    filtered.unshift(entryToUse);
+                                    this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
+                                    this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
                                 }
-                                this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
-                                this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
                             }
 
-                            if (this.activeKey === summary.compositeKey && isNewOrReply) {
+                            if (isCurrentlyOpen && isNewOrReply) {
                                 const freshFull = await this.fetchThreadSummary(acc.email, summary.id, 'full', true).catch(() => null);
                                 if (freshFull) {
                                     freshFull.unread = false;
                                     this.replaceThreadEverywhere(freshFull);
-                                    const rs = document.getElementById('readerScroll');
-                                    const prevTop = rs ? rs.scrollTop : 0;
-                                    this.renderReader();
-                                    if (rs) rs.scrollTop = prevTop;
+                                    openThreadGotNewReply = true;
                                 }
                             }
                         }
@@ -1692,6 +1760,7 @@ export const mailboxSyncMethods = {
 
                 const lbl = document.getElementById('lastSyncLabel');
                 if (lbl) lbl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
                 if (newArrivals.length > 0) {
                     try {
                         localStorage.setItem('pm_notified_ids_v1', JSON.stringify([...this.notifiedMsgIds].slice(-500)));
@@ -1699,13 +1768,19 @@ export const mailboxSyncMethods = {
                     this.saveMeta();
                     this.schedulePersistFastCache();
                     this.notifyNewMessages(newArrivals);
-                    this.renderAll();
-                } else if (anyInboxChanged) {
+                } else if (anyMailboxChanged) {
                     this.schedulePersistFastCache();
-                    this.renderAll();
-                } else {
-                    this.renderAccountControls();
-                    this.renderSidebar();
+                }
+
+                // Surgical UI refresh: NEVER close/reset #composeModal or #inlineReplyBox when new mail arrives!
+                this.renderAccountControls();
+                this.renderSidebar();
+                if (anyMailboxChanged || newArrivals.length > 0) {
+                    this.renderCategoryTabs();
+                    this.renderThreadList();
+                    if (openThreadGotNewReply && this.activeKey) {
+                        this.renderReaderPreservingComposer();
+                    }
                 }
                 this.updateDocTitle();
             },
