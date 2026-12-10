@@ -161,7 +161,7 @@ export const contactsAutocompleteMethods = {
 
                 this.contactSyncing = false;
                 this._contactsDirty = true;
-                this.saveMeta();
+                this.saveMeta(false, Boolean(manualToast));
                 this.schedulePersistContactsCache();
                 this.renderSidebar();
                 if (!document.getElementById('contactsModal')?.classList.contains('hidden')) this.renderContactsModal();

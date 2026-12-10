@@ -1,55 +1,101 @@
 // PureMail v45 — Multi-Account Auth, Gmail API Client, Custom Folders & Filter Rules
-import { GoogleAuthProvider, signInWithPopup, signOut, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl } from './shared.js';
+import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js';
 
 export const authFoldersFiltersMethods = {
             // =====================================================================
             // MULTI-ACCOUNT AUTHENTICATION & GMAIL API CLIENT
             // =====================================================================
+            async ensureSlotFirebaseAuth(acc) {
+                if (!acc?.email) return null;
+                const slot = this.getSlot(acc.email);
+                if (slot.auth.currentUser) return slot;
+                // 1. Wait up to 1.2s for Firebase IndexedDB auth session hydration
+                await new Promise((resolve) => {
+                    let settled = false;
+                    const finish = () => { if (!settled) { settled = true; resolve(); } };
+                    const timer = setTimeout(finish, 1200);
+                    try {
+                        const unsub = slot.auth.onAuthStateChanged(() => {
+                            clearTimeout(timer);
+                            try { unsub(); } catch (_) {}
+                            finish();
+                        });
+                    } catch (_) {
+                        clearTimeout(timer);
+                        finish();
+                    }
+                });
+                if (slot.auth.currentUser) return slot;
+                // 2. Silently bind live Google OAuth accessToken / idToken into canonical slot.auth so Firestore works 100% after any reload!
+                if (acc.accessToken || acc.idToken) {
+                    try {
+                        const cred = GoogleAuthProvider.credential(acc.idToken || null, acc.accessToken || null);
+                        await signInWithCredential(slot.auth, cred);
+                    } catch (_) {}
+                }
+                return slot.auth.currentUser ? slot : null;
+            },
+
             async signInAccount(hintEmail = '') {
                 document.getElementById('loginBanner').classList.add('hidden');
                 this.closeAllPopovers();
                 try {
-                    const slot = this.getSlot(hintEmail || `new_${Date.now()}`);
+                    const tempKey = hintEmail ? hintEmail.toLowerCase() : `new_${Date.now()}`;
+                    const popupSlot = this.getSlot(tempKey);
                     const provider = new GoogleAuthProvider();
                     SCOPES.split(' ').forEach(s => provider.addScope(s));
                     provider.setCustomParameters(hintEmail ? { login_hint: hintEmail } : { prompt: 'select_account' });
 
-                    const res = await signInWithPopup(slot.auth, provider);
+                    const res = await signInWithPopup(popupSlot.auth, provider);
                     const cred = GoogleAuthProvider.credentialFromResult(res);
                     if (!cred?.accessToken) throw new Error('No Gmail OAuth accessToken returned.');
 
                     const email = res.user.email;
-                    const idx = this.accounts.findIndex(a => a.email === email);
+                    // Permanently persist Firebase Auth session on the canonical email slot so reloads NEVER lose slot.auth.currentUser!
+                    const canonicalSlot = this.getSlot(email);
+                    if (canonicalSlot !== popupSlot) {
+                        try {
+                            await signInWithCredential(canonicalSlot.auth, cred);
+                            await signOut(popupSlot.auth).catch(() => {});
+                        } catch (_) {}
+                    }
+
+                    const idx = this.accounts.findIndex(a => a.email.toLowerCase() === email.toLowerCase());
                     const detectedPhoto = normalizePhotoUrl(res.user.photoURL || res.user.providerData?.[0]?.photoURL || res._tokenResponse?.photoUrl || (idx >= 0 ? this.accounts[idx].photoURL : ''));
                     const accObj = {
                         email,
                         displayName: res.user.displayName || res.user.providerData?.[0]?.displayName || email.split('@')[0],
                         photoURL: detectedPhoto,
                         accessToken: cred.accessToken,
+                        idToken: cred.idToken || '',
                         expiresAt: Date.now() + 55 * 60 * 1000,
                         colorIdx: idx >= 0 ? this.accounts[idx].colorIdx : this.accounts.length,
-                        unread: 0
+                        unread: idx >= 0 ? (this.accounts[idx].unread || 0) : 0
                     };
                     if (idx >= 0) this.accounts[idx] = accObj;
                     else this.accounts.push(accObj);
                     if (detectedPhoto) this.contactPhotos.set(email.toLowerCase(), detectedPhoto);
 
-                    const pIdx = this.savedProfiles.findIndex(p => p.email === email);
+                    const pIdx = this.savedProfiles.findIndex(p => p.email.toLowerCase() === email.toLowerCase());
                     if (pIdx >= 0) this.savedProfiles[pIdx] = { email, displayName: accObj.displayName, photoURL: accObj.photoURL };
                     else this.savedProfiles.push({ email, displayName: accObj.displayName, photoURL: accObj.photoURL });
 
-                    this.slots['puremail_slot_' + email.replace(/[^a-z0-9]/gi, '_')] = slot;
                     this.accountScope = email;
                     this.prefs.lastSingleAccount = email;
-                    this.savePrefs();
+                    this.savePrefs(false);
                     this.completedViews.clear();
-                    this.saveAccounts();
+                    this.saveAccounts(false);
                     document.getElementById('topAlertBanner').classList.add('hidden');
+
+                    // Restore Tasks, Settings (prefs & theme), Google OAuth Web Client ID, Folders, Filters & Signatures from Cloud immediately upon login!
+                    await this.loadCloudMeta(email);
+
+                    this.applySidebarState();
                     this.updateShellVisibility();
                     this.fetchUserPhotos();
+                    this.syncGmailLabelsWithCustomFolders();
                     this.refreshAttachmentIdsIndex();
                     this.autoSyncAllMailContacts(false);
-                    this.loadCloudMeta().then(() => this.syncGmailLabelsWithCustomFolders());
                     await this.loadCurrentMailbox(true);
                     this.toast(`Connected ${email}`);
                 } catch (err) {
@@ -63,49 +109,92 @@ export const authFoldersFiltersMethods = {
             },
 
             silentRenewToken(acc) {
+                if (!acc?.email) return Promise.resolve(false);
+                if (!this.oauthClientId) {
+                    this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                }
                 if (!this.oauthClientId || !window.google?.accounts?.oauth2) return Promise.resolve(false);
-                return new Promise(resolve => {
+                if (!this._renewInFlight) this._renewInFlight = new Map();
+                if (this._renewInFlight.has(acc.email)) return this._renewInFlight.get(acc.email);
+
+                const p = new Promise(resolve => {
+                    let done = false;
+                    const finish = (ok) => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timeoutId);
+                        resolve(ok);
+                    };
+                    const timeoutId = setTimeout(() => finish(false), 12000);
                     try {
                         const tc = google.accounts.oauth2.initTokenClient({
-                            client_id: this.oauthClientId, scope: SCOPES, hint: acc.email, prompt: '',
+                            client_id: this.oauthClientId,
+                            scope: SCOPES,
+                            hint: acc.email,
+                            prompt: '',
+                            error_callback: () => finish(false),
                             callback: (resp) => {
                                 if (resp?.access_token) {
                                     acc.accessToken = resp.access_token;
                                     acc.expiresAt = Date.now() + (Number(resp.expires_in || 3500) * 1000);
-                                    this.saveAccounts();
+                                    this.saveAccounts(false);
                                     this.renderAccountControls();
-                                    resolve(true);
-                                } else resolve(false);
+                                    document.getElementById('topAlertBanner')?.classList.add('hidden');
+                                    const slot = this.getSlot(acc.email);
+                                    try {
+                                        signInWithCredential(slot.auth, GoogleAuthProvider.credential(null, resp.access_token)).catch(() => {});
+                                    } catch (_) {}
+                                    finish(true);
+                                } else {
+                                    finish(false);
+                                }
                             }
                         });
                         tc.requestAccessToken({ prompt: '' });
-                    } catch (_) { resolve(false); }
+                    } catch (_) { finish(false); }
+                }).finally(() => {
+                    this._renewInFlight?.delete(acc.email);
                 });
+
+                this._renewInFlight.set(acc.email, p);
+                return p;
             },
 
-            async removeAccount(email) {
-                const slot = this.getSlot(email);
-                try { await signOut(slot.auth); } catch (_) {}
-                this.accounts = this.accounts.filter(a => a.email !== email);
-                this.threads = this.threads.filter(t => t.accountEmail !== email);
-                this.completedViews.clear();
-                this.viewMap.clear();
-                this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
-                const removedSessionIds = new Set(this.composeSessions.filter(s => s.fromEmail === email).map(s => s.id));
-                this.composeSessions = this.composeSessions.filter(s => s.fromEmail !== email);
-                this.minimizedComposes = this.minimizedComposes.filter(id => !removedSessionIds.has(id));
-                if (this.activeComposeId && removedSessionIds.has(this.activeComposeId)) {
-                    this.activeComposeId = null;
-                    document.getElementById('composeModal')?.classList.add('hidden');
-                }
-                if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
-                if (this.accountScope === email) {
-                    this.accountScope = this.accounts[0]?.email || '';
-                    this.prefs.lastSingleAccount = this.accountScope;
-                    this.savePrefs();
-                }
-                this.saveAccounts();
-                this.updateShellVisibility();
+            removeAccount(email, skipConfirm = false) {
+                const performSignOut = async () => {
+                    // Flush all Tasks, Settings & OAuth Client ID to Cloud Firestore BEFORE disconnecting account!
+                    try { await this.saveCloudMeta(); } catch (_) {}
+                    const slot = this.getSlot(email);
+                    try { await signOut(slot.auth); } catch (_) {}
+                    this.accounts = this.accounts.filter(a => a.email !== email);
+                    this.threads = this.threads.filter(t => t.accountEmail !== email);
+                    this.completedViews.clear();
+                    this.viewMap.clear();
+                    this.minimizedThreads = this.minimizedThreads.filter(k => !k.startsWith(`${email}::`));
+                    const removedSessionIds = new Set(this.composeSessions.filter(s => s.fromEmail === email).map(s => s.id));
+                    this.composeSessions = this.composeSessions.filter(s => s.fromEmail !== email);
+                    this.minimizedComposes = this.minimizedComposes.filter(id => !removedSessionIds.has(id));
+                    if (this.activeComposeId && removedSessionIds.has(this.activeComposeId)) {
+                        this.activeComposeId = null;
+                        document.getElementById('composeModal')?.classList.add('hidden');
+                    }
+                    if (this.activeKey?.startsWith(`${email}::`)) this.activeKey = null;
+                    if (this.accountScope === email) {
+                        this.accountScope = this.accounts[0]?.email || '';
+                        this.prefs.lastSingleAccount = this.accountScope;
+                        this.savePrefs(false);
+                    }
+                    this.saveAccounts(this.accounts.length === 0);
+                    this.flushAllStorageImmediate();
+                    this.updateShellVisibility();
+                    this.toast(`Signed out ${email} (Tasks & Settings preserved)`);
+                };
+                if (skipConfirm) return performSignOut();
+                this.confirm(
+                    'Sign Out Account?',
+                    `Disconnect ${email} from PureMail? Your saved Tasks, Settings, and OAuth Web Client ID will stay safely preserved.`,
+                    performSignOut
+                );
             },
 
             async fetchUserPhotos() {
@@ -157,6 +246,9 @@ export const authFoldersFiltersMethods = {
             async gmailReq(email, path, opts = {}, retry = 0) {
                 const acc = this.accounts.find(a => a.email === email);
                 if (!acc) throw new Error('Account missing');
+                if (retry === 0 && acc.expiresAt && (acc.expiresAt - Date.now() < 2 * 60 * 1000) && this.oauthClientId) {
+                    await this.silentRenewToken(acc).catch(() => false);
+                }
 
                 const isGet = !opts.method || opts.method.toUpperCase() === 'GET';
                 const timeoutMs = opts.timeoutMs || (isGet ? 8500 : 20000);

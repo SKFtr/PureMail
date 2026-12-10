@@ -1,5 +1,5 @@
 // PureMail v45 — Day-to-Day Work Tasks, Cloud Firestore Sync, Settings & Shortcuts
-import { doc, getDoc, setDoc, KEYS, PALETTE, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml } from './shared.js';
+import { doc, getDoc, setDoc, DEFAULT_FIREBASE_CONFIG, KEYS, PALETTE, FastDB, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml, safeSetLocalStorage, setCookieBackup, getCookieBackup, sanitizeForFirestore } from './shared.js';
 
 export const tasksSettingsMethods = {
             // =====================================================================
@@ -157,7 +157,8 @@ export const tasksSettingsMethods = {
                 const t = (this.meta.tasks || []).find(x => x.id === id);
                 if (!t) return;
                 t.starred = !t.starred;
-                this.saveMeta();
+                t.updatedAt = Date.now();
+                this.saveMeta(true);
                 this.renderTasks();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
@@ -182,7 +183,7 @@ export const tasksSettingsMethods = {
                 if (posA < 0 || posB < 0) return;
 
                 [all[posA], all[posB]] = [all[posB], all[posA]];
-                this.saveMeta();
+                this.saveMeta(true);
                 this.renderTasks();
             },
 
@@ -309,9 +310,10 @@ export const tasksSettingsMethods = {
                         existing.dueAt = dueAt;
                         existing.starred = starred;
                         existing.notifiedDue = false;
+                        existing.updatedAt = Date.now();
                     }
                     this.closeModal('pinTaskModal');
-                    this.saveMeta();
+                    this.saveMeta(true);
                     this.renderTasks();
                     this.renderThreadList();
                     if (this.activeKey) this.renderReader();
@@ -323,7 +325,7 @@ export const tasksSettingsMethods = {
                     ? threadKey.split('::')[0]
                     : ((this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : (this.accounts[0]?.email || ''));
                 this.meta.tasks.unshift({
-                    id: 'tsk_' + Date.now(),
+                    id: 'tsk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
                     accountEmail: taskOwnerEmail,
                     title,
                     due,
@@ -335,7 +337,8 @@ export const tasksSettingsMethods = {
                     threadKey: threadKey || null,
                     msgId: msgId || null,
                     senderLabel: senderLabel || '',
-                    snippetPreview: snippetPreview || ''
+                    snippetPreview: snippetPreview || '',
+                    updatedAt: Date.now()
                 });
 
                 if (threadKey && threadKey.includes('::')) {
@@ -344,7 +347,7 @@ export const tasksSettingsMethods = {
                 }
 
                 this.closeModal('pinTaskModal');
-                this.saveMeta();
+                this.saveMeta(true);
                 this.renderTasks();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
@@ -374,7 +377,7 @@ export const tasksSettingsMethods = {
                     ? this.accountScope
                     : (this.accounts[0]?.email || '');
                 this.meta.tasks.unshift({
-                    id: 'tsk_' + Date.now(),
+                    id: 'tsk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
                     accountEmail: manualOwnerEmail,
                     title,
                     due,
@@ -386,22 +389,24 @@ export const tasksSettingsMethods = {
                     threadKey: null,
                     msgId: null,
                     senderLabel: '',
-                    snippetPreview: ''
+                    snippetPreview: '',
+                    updatedAt: Date.now()
                 });
                 if (titleEl) titleEl.value = '';
                 if (timeEl) timeEl.value = '';
                 if (this._newTaskStarred) this.toggleNewTaskStar();
-                this.saveMeta();
+                this.saveMeta(true);
                 this.renderTasks();
                 const scheduleSummary = this.formatTaskDueLabel(due, dueTime);
                 this.toast(`Added task${scheduleSummary ? ` (${scheduleSummary})` : ''}`);
             },
 
             toggleTask(id) {
-                const t = this.meta.tasks.find(x => x.id === id);
+                const t = (this.meta.tasks || []).find(x => x.id === id);
                 if (t) {
                     t.done = !t.done;
-                    this.saveMeta();
+                    t.updatedAt = Date.now();
+                    this.saveMeta(true);
                     this.renderTasks();
                     this.renderThreadList();
                     if (this.activeKey) this.renderReader();
@@ -409,8 +414,11 @@ export const tasksSettingsMethods = {
             },
 
             deleteTask(id) {
-                this.meta.tasks = this.meta.tasks.filter(x => x.id !== id);
-                this.saveMeta();
+                this.meta.tasks = (this.meta.tasks || []).filter(x => x.id !== id);
+                const delSet = new Set(this.meta.deletedTaskIds || []);
+                delSet.add(id);
+                this.meta.deletedTaskIds = [...delSet].slice(-300);
+                this.saveMeta(true);
                 this.renderTasks();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
@@ -564,58 +572,245 @@ export const tasksSettingsMethods = {
                 }).join('');
             },
 
-            async loadCloudMeta() {
-                const primary = this.accounts[0];
-                if (!primary) return;
-                try {
-                    const slot = this.getSlot(primary.email);
-                    if (!slot.auth.currentUser) return;
-                    const snap = await getDoc(doc(slot.db, 'puremail_workspaces', primary.email));
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        const localNewer = Number(this.meta.metaUpdatedAt || 0) > Number(data.metaUpdatedAt || 0);
+            async loadCloudMeta(preferredEmail = '') {
+                const candidates = preferredEmail
+                    ? [this.accounts.find(a => a.email.toLowerCase() === preferredEmail.toLowerCase()), ...this.accounts].filter(Boolean)
+                    : [...this.accounts];
+                const seenEmails = new Set();
+                const orderedAccs = candidates.filter(a => {
+                    const k = a.email.toLowerCase();
+                    if (seenEmails.has(k)) return false;
+                    seenEmails.add(k);
+                    return true;
+                });
+                if (!orderedAccs.length) return;
+
+                let anyLocalPushNeeded = false;
+                for (const acc of orderedAccs) {
+                    try {
+                        const slot = await this.ensureSlotFirebaseAuth(acc);
+                        if (!slot?.auth?.currentUser) continue;
+                        const docKey = acc.email.toLowerCase();
+                        const [coreSnap, sigSnap, ctSnap] = await Promise.all([
+                            getDoc(doc(slot.db, 'puremail_workspaces', docKey)).catch(() => null),
+                            getDoc(doc(slot.db, 'puremail_workspaces', `${docKey}__signatures`)).catch(() => null),
+                            getDoc(doc(slot.db, 'puremail_workspaces', `${docKey}__contacts`)).catch(() => null)
+                        ]);
+                        // Backward-compatibility check if legacy doc used mixed-case email key
+                        const effCoreSnap = (coreSnap && coreSnap.exists())
+                            ? coreSnap
+                            : (docKey !== acc.email ? await getDoc(doc(slot.db, 'puremail_workspaces', acc.email)).catch(() => null) : null);
+
+                        this._cloudLoadedAccounts.add(docKey);
+
+                        if (!effCoreSnap || !effCoreSnap.exists()) {
+                            anyLocalPushNeeded = true;
+                            continue;
+                        }
+
+                        const data = effCoreSnap.data() || {};
+                        const sigData = (sigSnap && sigSnap.exists()) ? (sigSnap.data() || {}) : {};
+                        const ctData = (ctSnap && ctSnap.exists()) ? (ctSnap.data() || {}) : {};
+
+                        // 1. Restore Google OAuth Web Client ID & Firebase Config non-destructively
+                        if (data.oauthClientId && (!this.oauthClientId || Number(data.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0))) {
+                            this.oauthClientId = String(data.oauthClientId).trim();
+                            this._configUpdatedAt = Math.max(Number(this._configUpdatedAt || 0), Number(data.configUpdatedAt || 0));
+                            safeSetLocalStorage(KEYS.CLIENT_ID, this.oauthClientId);
+                            safeSetLocalStorage('pm_cfg_updated_at_v1', String(this._configUpdatedAt));
+                            setCookieBackup('pm_cid_bak', this.oauthClientId);
+                            setCookieBackup('pm_cfg_ts_bak', String(this._configUpdatedAt));
+                        } else if (this.oauthClientId && !data.oauthClientId) {
+                            anyLocalPushNeeded = true;
+                        }
+                        if (data.fbConfig?.apiKey && Number(data.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0)) {
+                            this.fbConfig = data.fbConfig;
+                            safeSetLocalStorage(KEYS.CFG, JSON.stringify(this.fbConfig));
+                        }
+
+                        // 2. Restore User Settings (prefs & theme) non-destructively
+                        if (data.prefs && typeof data.prefs === 'object') {
+                            const cloudPrefsTs = Number(data.prefsUpdatedAt || data.prefs._updatedAt || 0);
+                            const localPrefsTs = Number(this.prefs._updatedAt || 0);
+                            if (cloudPrefsTs > localPrefsTs || (!localPrefsTs && Object.keys(data.prefs).length > 0)) {
+                                const prevInterval = this.prefs.intervalSec;
+                                this.prefs = { ...this.prefs, ...data.prefs, _updatedAt: Math.max(localPrefsTs, cloudPrefsTs) };
+                                safeSetLocalStorage(KEYS.PREFS, JSON.stringify(this.prefs));
+                                setCookieBackup('pm_prefs_bak', JSON.stringify(this.prefs));
+                                if (this.prefs.intervalSec !== prevInterval) {
+                                    this.startSyncLoop();
+                                }
+                            } else if (localPrefsTs > cloudPrefsTs) {
+                                anyLocalPushNeeded = true;
+                            }
+                        }
+
+                        // 3. Restore Saved Profiles list
+                        if (Array.isArray(data.savedProfiles) && data.savedProfiles.length) {
+                            const profMap = new Map();
+                            [...data.savedProfiles, ...this.savedProfiles].forEach(p => {
+                                if (p?.email) profMap.set(p.email.toLowerCase(), p);
+                            });
+                            this.savedProfiles = [...profMap.values()];
+                            safeSetLocalStorage(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
+                        }
+
+                        // 4. Smart ID-based Union + Tombstone Merge for Tasks (NEVER wipes saved tasks!)
+                        const localMetaTs = Number(this.meta.metaUpdatedAt || 0);
+                        const cloudMetaTs = Number(data.metaUpdatedAt || 0);
+                        const localNewer = localMetaTs > cloudMetaTs;
+
+                        const mergedDeletedTaskIds = [...new Set([
+                            ...(this.meta.deletedTaskIds || []),
+                            ...(data.deletedTaskIds || [])
+                        ])].slice(-300);
+
+                        const prevTaskCount = (this.meta.tasks || []).length;
+                        const mergedTasks = localNewer
+                            ? this.mergeTaskArraysNonDestructive(this.meta.tasks, data.tasks, mergedDeletedTaskIds)
+                            : this.mergeTaskArraysNonDestructive(data.tasks, this.meta.tasks, mergedDeletedTaskIds);
+                        if (mergedTasks.length > (data.tasks || []).length || prevTaskCount > (data.tasks || []).length) {
+                            anyLocalPushNeeded = true;
+                        }
+
+                        // 5. Merge Custom Folders, Filter Rules, Snippets, Signatures, Contacts & Groups non-destructively
+                        const mergeById = (primaryArr = [], secondaryArr = []) => {
+                            const m = new Map();
+                            [...(Array.isArray(secondaryArr) ? secondaryArr : []), ...(Array.isArray(primaryArr) ? primaryArr : [])].forEach(it => {
+                                if (it?.id) m.set(it.id, { ...(m.get(it.id) || {}), ...it });
+                            });
+                            return [...m.values()];
+                        };
+                        const cloudSigs = sigData.signatures || data.signatures || {};
+                        const cloudSigCat = sigData.signatureCatalog || data.signatureCatalog || {};
+                        const cloudContacts = ctData.contacts || data.contacts || [];
+                        const cloudGroups = ctData.contactGroups || data.contactGroups || [];
+
+                        const contactMap = new Map();
+                        [...cloudContacts, ...(this.meta.contacts || [])].forEach(c => {
+                            if (c?.email) {
+                                const em = c.email.toLowerCase().trim();
+                                const prev = contactMap.get(em);
+                                contactMap.set(em, prev ? { ...prev, ...c, groups: [...new Set([...(prev.groups || []), ...(c.groups || [])])] } : c);
+                            }
+                        });
+
                         this.meta = {
                             ...this.meta,
-                            ...data,
-                            tasks: localNewer ? (this.meta.tasks || data.tasks || []) : (data.tasks || this.meta.tasks || []),
-                            folderOrder: localNewer ? (this.meta.folderOrder || data.folderOrder) : (data.folderOrder || this.meta.folderOrder),
-                            signatures: localNewer ? (this.meta.signatures || data.signatures || {}) : (data.signatures || this.meta.signatures || {}),
-                            signatureCatalog: localNewer ? (this.meta.signatureCatalog || data.signatureCatalog || {}) : (data.signatureCatalog || this.meta.signatureCatalog || {}),
-                            signatureDefaults: localNewer ? (this.meta.signatureDefaults || data.signatureDefaults || {}) : (data.signatureDefaults || this.meta.signatureDefaults || {}),
-                            sigPrefs: localNewer ? (this.meta.sigPrefs || data.sigPrefs) : (data.sigPrefs || this.meta.sigPrefs),
-                            metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(data.metaUpdatedAt || 0)),
-                            contacts: data.contacts || this.meta.contacts || [],
-                            contactGroups: data.contactGroups || this.meta.contactGroups || []
+                            folderOrder: (localNewer ? (this.meta.folderOrder || data.folderOrder) : (data.folderOrder || this.meta.folderOrder)) || this.meta.folderOrder,
+                            customFolders: localNewer
+                                ? mergeById(this.meta.customFolders, data.customFolders)
+                                : mergeById(data.customFolders, this.meta.customFolders),
+                            filterRules: localNewer
+                                ? mergeById(this.meta.filterRules, data.filterRules)
+                                : mergeById(data.filterRules, this.meta.filterRules),
+                            snippets: localNewer
+                                ? mergeById(this.meta.snippets, data.snippets)
+                                : mergeById(data.snippets, this.meta.snippets),
+                            contactGroups: localNewer
+                                ? mergeById(this.meta.contactGroups, cloudGroups)
+                                : mergeById(cloudGroups, this.meta.contactGroups),
+                            contacts: [...contactMap.values()],
+                            threadFolders: { ...(data.threadFolders || {}), ...(this.meta.threadFolders || {}) },
+                            threadCategories: { ...(data.threadCategories || {}), ...(this.meta.threadCategories || {}) },
+                            snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
+                            scheduled: mergeById(this.meta.scheduled, data.scheduled),
+                            tasks: mergedTasks,
+                            deletedTaskIds: mergedDeletedTaskIds,
+                            signatures: localNewer ? { ...cloudSigs, ...(this.meta.signatures || {}) } : { ...(this.meta.signatures || {}), ...cloudSigs },
+                            signatureCatalog: localNewer ? { ...cloudSigCat, ...(this.meta.signatureCatalog || {}) } : { ...(this.meta.signatureCatalog || {}), ...cloudSigCat },
+                            signatureDefaults: localNewer ? { ...(data.signatureDefaults || {}), ...(this.meta.signatureDefaults || {}) } : { ...(this.meta.signatureDefaults || {}), ...(data.signatureDefaults || {}) },
+                            sigPrefs: (localNewer ? (this.meta.sigPrefs || data.sigPrefs) : (data.sigPrefs || this.meta.sigPrefs)) || this.meta.sigPrefs,
+                            metaUpdatedAt: Math.max(localMetaTs, cloudMetaTs)
                         };
-                        localStorage.setItem(KEYS.META, JSON.stringify(this.meta));
-                        this.renderTasks();
-                    }
-                } catch (_) {}
+                    } catch (_) {}
+                }
+
+                this._contactsDirty = true;
+                safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                this.persistVaultToIndexedDB();
+                this.syncSettingsInputsUI();
+                this.applySidebarState();
+                this.renderTasks();
+                this.renderSidebar();
+                this.renderSnippetBars();
+                if (this.activeKey) this.renderReader();
+
+                if (anyLocalPushNeeded) {
+                    this.saveCloudMeta().catch(() => {});
+                }
             },
 
             async saveCloudMeta() {
-                const primary = this.accounts[0];
-                if (!primary) return;
+                if (!this.accounts.length) return;
+                if (this._savingCloudInFlight) {
+                    this._cloudSaveQueued = true;
+                    return;
+                }
+                this._savingCloudInFlight = true;
                 try {
-                    const slot = this.getSlot(primary.email);
-                    if (!slot.auth.currentUser) return;
-                    await setDoc(doc(slot.db, 'puremail_workspaces', primary.email), {
-                        folderOrder: this.meta.folderOrder,
-                        customFolders: this.meta.customFolders,
-                        contacts: this.meta.contacts,
-                        contactGroups: this.meta.contactGroups,
-                        threadFolders: this.meta.threadFolders,
-                        threadCategories: this.meta.threadCategories,
-                        filterRules: this.meta.filterRules,
-                        tasks: this.meta.tasks,
-                        signatures: this.meta.signatures,
-                        signatureCatalog: this.meta.signatureCatalog,
-                        signatureDefaults: this.meta.signatureDefaults,
-                        sigPrefs: this.meta.sigPrefs,
-                        snippets: this.meta.snippets,
-                        metaUpdatedAt: this.meta.metaUpdatedAt || Date.now()
-                    }, { merge: true });
-                } catch (_) {}
+                    for (const acc of this.accounts) {
+                        const docKey = acc.email.toLowerCase();
+                        // Ensure we have merged existing cloud data at least once for this account before writing, so fresh sessions NEVER overwrite cloud tasks/settings!
+                        if (!this._cloudLoadedAccounts.has(docKey)) {
+                            await this.loadCloudMeta(acc.email);
+                        }
+                        const slot = await this.ensureSlotFirebaseAuth(acc);
+                        if (!slot?.auth?.currentUser) continue;
+
+                        const currentTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+                        const corePayload = sanitizeForFirestore({
+                            folderOrder: this.meta.folderOrder || [],
+                            customFolders: this.meta.customFolders || [],
+                            threadFolders: this.meta.threadFolders || {},
+                            threadCategories: this.meta.threadCategories || {},
+                            filterRules: this.meta.filterRules || [],
+                            snoozed: this.meta.snoozed || {},
+                            scheduled: this.meta.scheduled || [],
+                            tasks: this.meta.tasks || [],
+                            deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),
+                            signatureDefaults: this.meta.signatureDefaults || {},
+                            sigPrefs: this.meta.sigPrefs || { autoNew: true, autoReply: true },
+                            snippets: this.meta.snippets || [],
+                            prefs: { ...this.prefs, theme: currentTheme },
+                            prefsUpdatedAt: Number(this.prefs._updatedAt || Date.now()),
+                            oauthClientId: this.oauthClientId || '',
+                            fbConfig: this.fbConfig || DEFAULT_FIREBASE_CONFIG,
+                            configUpdatedAt: Number(this._configUpdatedAt || Date.now()),
+                            savedProfiles: this.savedProfiles || [],
+                            metaUpdatedAt: Number(this.meta.metaUpdatedAt || Date.now())
+                        });
+
+                        const sigPayload = sanitizeForFirestore({
+                            signatures: this.meta.signatures || {},
+                            signatureCatalog: this.meta.signatureCatalog || {},
+                            metaUpdatedAt: Number(this.meta.metaUpdatedAt || Date.now())
+                        });
+
+                        const prioritizedContacts = [
+                            ...(this.meta.contacts || []).filter(c => (c?.groups && c.groups.length > 0) || c?.company || c?.phone),
+                            ...(this.meta.contacts || []).filter(c => !(c?.groups && c.groups.length > 0) && !c?.company && !c?.phone)
+                        ].slice(0, 600);
+
+                        const ctPayload = sanitizeForFirestore({
+                            contactGroups: this.meta.contactGroups || [],
+                            contacts: prioritizedContacts,
+                            metaUpdatedAt: Number(this.meta.metaUpdatedAt || Date.now())
+                        });
+
+                        await setDoc(doc(slot.db, 'puremail_workspaces', docKey), corePayload, { merge: true });
+                        await Promise.all([
+                            setDoc(doc(slot.db, 'puremail_workspaces', `${docKey}__signatures`), sigPayload, { merge: true }).catch(() => {}),
+                            setDoc(doc(slot.db, 'puremail_workspaces', `${docKey}__contacts`), ctPayload, { merge: true }).catch(() => {})
+                        ]);
+                    }
+                } catch (_) {} finally {
+                    this._savingCloudInFlight = false;
+                    if (this._cloudSaveQueued) {
+                        this._cloudSaveQueued = false;
+                        setTimeout(() => this.saveCloudMeta(), 300);
+                    }
+                }
             },
 
             setSyncInterval(val) {
@@ -734,13 +929,23 @@ export const tasksSettingsMethods = {
 
             saveSetupConfig() {
                 try {
-                    const parsed = JSON.parse(document.getElementById('firebaseJsonIn').value.trim());
+                    const rawFb = (document.getElementById('firebaseJsonIn')?.value || '').trim();
+                    const parsed = rawFb ? JSON.parse(rawFb) : (this.fbConfig || DEFAULT_FIREBASE_CONFIG);
+                    if (!parsed?.apiKey) throw new Error('Missing apiKey');
                     this.fbConfig = parsed;
-                    this.oauthClientId = document.getElementById('oauthClientIdIn').value.trim();
-                    localStorage.setItem(KEYS.CFG, JSON.stringify(parsed));
-                    localStorage.setItem(KEYS.CLIENT_ID, this.oauthClientId);
+                    this.oauthClientId = (document.getElementById('oauthClientIdIn')?.value || '').trim();
+                    this._configUpdatedAt = Date.now();
+                    const cfgStr = JSON.stringify(parsed);
+                    safeSetLocalStorage(KEYS.CFG, cfgStr);
+                    safeSetLocalStorage(KEYS.CLIENT_ID, this.oauthClientId);
+                    safeSetLocalStorage('pm_cfg_updated_at_v1', String(this._configUpdatedAt));
+                    setCookieBackup('pm_cid_bak', this.oauthClientId);
+                    setCookieBackup('pm_cfg_ts_bak', String(this._configUpdatedAt));
+                    setCookieBackup('pm_cfg_bak', cfgStr);
+                    this.persistVaultToIndexedDB();
+                    this.saveCloudMeta();
                     this.closeModal('setupModal');
-                    this.toast('Saved Firebase & OAuth session settings');
+                    this.toast('Saved Firebase & OAuth Web Client ID permanently');
                 } catch (_) {
                     this.toast('Invalid JSON in Firebase Config');
                 }
@@ -814,7 +1019,18 @@ export const tasksSettingsMethods = {
                 document.getElementById('mobileBackdrop').classList.toggle('hidden', !show);
             },
 
-            openModal(id) { document.getElementById(id)?.classList.remove('hidden'); },
+            openModal(id) {
+                if (id === 'setupModal') {
+                    if (!this.oauthClientId) {
+                        this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                    }
+                    const cidEl = document.getElementById('oauthClientIdIn');
+                    if (cidEl) cidEl.value = this.oauthClientId || '';
+                    const fbEl = document.getElementById('firebaseJsonIn');
+                    if (fbEl) fbEl.value = JSON.stringify(this.fbConfig || DEFAULT_FIREBASE_CONFIG, null, 2);
+                }
+                document.getElementById(id)?.classList.remove('hidden');
+            },
             closeModal(id) { document.getElementById(id)?.classList.add('hidden'); },
 
             togglePopover(id) {

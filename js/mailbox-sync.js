@@ -1,5 +1,5 @@
 // PureMail v45 — Session Mailbox Loading, Batch Fetching, Search Execution & OS Alerts
-import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet } from './shared.js';
+import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet, safeSetLocalStorage } from './shared.js';
 
 export const mailboxSyncMethods = {
             // =====================================================================
@@ -653,18 +653,23 @@ export const mailboxSyncMethods = {
 
             saveQuickSnapshot(viewKey, threadsArr) {
                 if (this._snapTimer) clearTimeout(this._snapTimer);
-                const slice = (threadsArr || []).slice(0, 30);
+                const slice = (threadsArr || []).slice(0, 20);
                 this._snapTimer = setTimeout(() => {
                     const writeSnap = () => {
                         try {
                             const snap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
+                            delete snap[viewKey];
                             snap[viewKey] = slice.map(t => ({
                                 ...t,
                                 fullLoaded: false,
                                 attachments: [],
                                 messages: (t.messages || []).slice(-1).map(m => ({ ...m, plainBodyText: '', bodyHtml: `<p>${esc(m.snippet || '')}</p>`, attachments: [] }))
                             }));
-                            localStorage.setItem('pm_quick_snap_v1', JSON.stringify(snap));
+                            const keys = Object.keys(snap);
+                            while (keys.length > 4) {
+                                delete snap[keys.shift()];
+                            }
+                            safeSetLocalStorage('pm_quick_snap_v1', JSON.stringify(snap));
                         } catch (_) {}
                     };
                     if (window.requestIdleCallback) window.requestIdleCallback(writeSnap, { timeout: 2000 });
@@ -1483,7 +1488,7 @@ export const mailboxSyncMethods = {
                     this.dispatchDueScheduled();
                     this.checkDueTaskReminders();
                     this.accounts.forEach(acc => {
-                        if (acc.expiresAt - Date.now() < 10 * 60 * 1000) this.silentRenewToken(acc);
+                        if (!acc.expiresAt || acc.expiresAt - Date.now() < 15 * 60 * 1000) this.silentRenewToken(acc);
                     });
                     if (Number(this.prefs.intervalSec) > 0) this.backgroundDeltaCheck();
                 };
@@ -1511,15 +1516,24 @@ export const mailboxSyncMethods = {
 
                 if (!this._syncEventsBound) {
                     this._syncEventsBound = true;
+                    const wakeAndSync = async () => {
+                        if (!this.accounts.length) return;
+                        await Promise.all(this.accounts.map(acc =>
+                            (!acc.expiresAt || acc.expiresAt - Date.now() < 15 * 60 * 1000)
+                                ? this.silentRenewToken(acc).catch(() => false)
+                                : Promise.resolve(true)
+                        ));
+                        this.backgroundDeltaCheck(true);
+                    };
                     document.addEventListener('visibilitychange', () => {
                         if (document.visibilityState === 'visible') {
                             this.stopTitleFlash();
-                            if (this.accounts.length) this.backgroundDeltaCheck(true);
+                            wakeAndSync();
                         }
                     });
                     window.addEventListener('focus', () => {
                         this.stopTitleFlash();
-                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                        wakeAndSync();
                     });
                     window.addEventListener('blur', () => {
                         if (this.accounts.length) {
@@ -1527,7 +1541,7 @@ export const mailboxSyncMethods = {
                         }
                     });
                     window.addEventListener('online', () => {
-                        if (this.accounts.length) this.backgroundDeltaCheck(true);
+                        wakeAndSync();
                     });
                 }
             },

@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Signatures, Snippets, Multi-Compose Dock, Drafts & Send Queue
-import { doc, KEYS, GMAIL_BASE, FastDB, esc, formatInboxDateTime, formatEmailsOnly, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml } from './shared.js';
+import { doc, KEYS, GMAIL_BASE, FastDB, esc, formatInboxDateTime, formatEmailsOnly, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml, safeSetLocalStorage } from './shared.js';
 
 export const signaturesComposeMethods = {
             // =====================================================================
@@ -482,9 +482,8 @@ export const signaturesComposeMethods = {
                 };
                 this.meta.metaUpdatedAt = Date.now();
 
-                // Flush immediately to localStorage (0ms) so fresh compose ALWAYS sees latest signature immediately
-                try { localStorage.setItem(KEYS.META, JSON.stringify(this.meta)); } catch (_) {}
-                this.saveMeta();
+                // Flush immediately to localStorage, IndexedDB & Cloud Firestore so signatures never get lost
+                this.saveMeta(true);
 
                 // Live-refresh any currently open Compose editor & minimized compose sessions!
                 const compModal = document.getElementById('composeModal');

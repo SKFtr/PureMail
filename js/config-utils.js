@@ -1,6 +1,6 @@
 // PureMail v45 — Firebase SDK Exports, Constants & Core Utilities
 export { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js';
-export { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js';
+export { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js';
 export { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js';
 
 export const DEFAULT_FIREBASE_CONFIG = {
@@ -90,9 +90,79 @@ export const FastDB = {
     async set(key, val) {
         const db = await this.open();
         if (!db) return;
-        try { db.transaction('kv', 'readwrite').objectStore('kv').put(val, key); } catch (_) {}
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction('kv', 'readwrite');
+                tx.objectStore('kv').put(val, key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch (_) { resolve(false); }
+        });
     }
 };
+
+export function setCookieBackup(name, val) {
+    try {
+        const encoded = encodeURIComponent(String(val ?? ''));
+        document.cookie = `${name}=${encoded}; path=/; max-age=34560000; SameSite=Lax`;
+    } catch (_) {}
+}
+
+export function getCookieBackup(name) {
+    try {
+        const prefix = `${name}=`;
+        const parts = (document.cookie || '').split(';');
+        for (const raw of parts) {
+            const c = raw.trim();
+            if (c.startsWith(prefix)) {
+                return decodeURIComponent(c.slice(prefix.length));
+            }
+        }
+    } catch (_) {}
+    return '';
+}
+
+export function safeSetLocalStorage(key, valStr, fallbackObjForMeta = null) {
+    try {
+        localStorage.setItem(key, valStr);
+        return true;
+    } catch (_) {
+        try {
+            localStorage.removeItem('pm_quick_snap_v1');
+            localStorage.removeItem('pm_notified_ids_v1');
+            localStorage.removeItem(KEYS.VIEW_STATE);
+            localStorage.setItem(key, valStr);
+            return true;
+        } catch (_) {
+            if (key === KEYS.META && fallbackObjForMeta && typeof fallbackObjForMeta === 'object') {
+                try {
+                    const slimContacts = (fallbackObjForMeta.contacts || [])
+                        .filter(c => (c?.groups && c.groups.length > 0) || c?.company || c?.phone)
+                        .slice(0, 400);
+                    const slimMeta = { ...fallbackObjForMeta, contacts: slimContacts };
+                    localStorage.setItem(key, JSON.stringify(slimMeta));
+                    return true;
+                } catch (_) {}
+            }
+        }
+    }
+    return false;
+}
+
+export function sanitizeForFirestore(val) {
+    if (val === undefined) return null;
+    if (val === null || typeof val !== 'object') return val;
+    if (Array.isArray(val)) {
+        return val.map(item => (item === undefined ? null : sanitizeForFirestore(item)));
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+        if (v !== undefined && typeof v !== 'function') {
+            out[k] = sanitizeForFirestore(v);
+        }
+    }
+    return out;
+}
 
 export const esc = (s) => {
     const d = document.createElement('div');

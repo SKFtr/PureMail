@@ -1,5 +1,5 @@
 // PureMail v45 — Main Application Entrypoint, Core State & Split-Pane Resizer
-import { initializeApp, getApps, getAuth, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl } from './shared.js';
+import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js';
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js';
 import { richEditorMethods } from './rich-editor.js';
@@ -14,6 +14,8 @@ import { tasksSettingsMethods } from './tasks-settings.js';
 export const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
             oauthClientId: '',
+            _configUpdatedAt: 0,
+            _cloudLoadedAccounts: new Set(),
             slots: {},
             accounts: [],
             savedProfiles: [],
@@ -120,6 +122,7 @@ export const app = {
                 filterRules: [],
                 snoozed: {},
                 tasks: [],
+                deletedTaskIds: [],
                 signatures: {},
                 signatureCatalog: {},
                 signatureDefaults: {},
@@ -130,8 +133,10 @@ export const app = {
             },
 
             async init() {
+                try { navigator.storage?.persist?.(); } catch (_) {}
                 this.initTheme();
                 this.loadStorage();
+                await this.hydrateVaultFromIndexedDB();
                 this.bindKeysAndOutsideClicks();
                 this.bindRichEditors();
                 ['compTo', 'compCc', 'compBcc', 'compSubject', 'compFrom'].forEach(fid => {
@@ -141,9 +146,9 @@ export const app = {
                 this.bindEmailAutocompleteInputs();
                 this.renderColorPicker();
 
-                // v45: Flush any pending queued emails safely on exit without saving or restoring previous view state
                 const handlePageExit = () => {
                     this.flushPendingSendsOnUnload();
+                    this.flushAllStorageImmediate();
                 };
                 window.addEventListener('beforeunload', handlePageExit);
                 window.addEventListener('pagehide', handlePageExit);
@@ -171,7 +176,6 @@ export const app = {
 
                 if (this.accounts.length > 0) {
                     const initialKey = this.getViewCacheKey();
-                    // 0ms synchronous snapshot paint before IndexedDB or network resolves
                     try {
                         const quickSnap = JSON.parse(localStorage.getItem('pm_quick_snap_v1') || '{}');
                         if (Array.isArray(quickSnap[initialKey]) && quickSnap[initialKey].length) {
@@ -197,6 +201,12 @@ export const app = {
 
                     this.resetListScroll();
                     this.resetReaderScroll();
+                    // Proactively renew any expired/near-expired tokens right at startup before firing mailbox fetches
+                    await Promise.all(this.accounts.map(acc =>
+                        (!acc.expiresAt || acc.expiresAt - Date.now() < 12 * 60 * 1000)
+                            ? this.silentRenewToken(acc).catch(() => false)
+                            : Promise.resolve(true)
+                    ));
                     this.loadCurrentMailbox();
                     this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
@@ -213,47 +223,93 @@ export const app = {
             },
 
             initTheme() {
-                const t = localStorage.getItem(KEYS.THEME);
+                const t = localStorage.getItem(KEYS.THEME) || getCookieBackup('pm_theme_bak');
                 const dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
                 document.documentElement.classList.toggle('dark', dark);
             },
 
             toggleTheme() {
                 const dark = document.documentElement.classList.toggle('dark');
-                localStorage.setItem(KEYS.THEME, dark ? 'dark' : 'light');
+                const val = dark ? 'dark' : 'light';
+                safeSetLocalStorage(KEYS.THEME, val);
+                setCookieBackup('pm_theme_bak', val);
+                this.prefs.theme = val;
+                this.savePrefs(true);
+            },
+
+            syncSettingsInputsUI() {
+                const fbIn = document.getElementById('firebaseJsonIn');
+                if (fbIn) fbIn.value = JSON.stringify(this.fbConfig, null, 2);
+                const cidIn = document.getElementById('oauthClientIdIn');
+                if (cidIn) cidIn.value = this.oauthClientId || '';
+                this.searchIncludeAttachments = Boolean(this.prefs.searchIncludeAttachments);
+                const syncSel = document.getElementById('syncIntervalSelect');
+                if (syncSel) syncSel.value = String(this.prefs.intervalSec ?? 15);
+                if (this.prefs.theme === 'dark' || this.prefs.theme === 'light') {
+                    const isDark = this.prefs.theme === 'dark';
+                    document.documentElement.classList.toggle('dark', isDark);
+                    safeSetLocalStorage(KEYS.THEME, this.prefs.theme);
+                    setCookieBackup('pm_theme_bak', this.prefs.theme);
+                }
+                this.syncNotificationButtonsUI();
+                this.syncSearchAttModeButtonUI();
             },
 
             loadStorage() {
+                try { localStorage.removeItem(KEYS.VIEW_STATE); } catch (_) {}
                 try {
-                    // v45: Clear any lingering view-state snapshot so every launch starts fresh
-                    localStorage.removeItem(KEYS.VIEW_STATE);
-                    const cfg = localStorage.getItem(KEYS.CFG);
-                    if (cfg) this.fbConfig = JSON.parse(cfg);
-                    this.oauthClientId = localStorage.getItem(KEYS.CLIENT_ID) || '';
+                    const cfg = localStorage.getItem(KEYS.CFG) || getCookieBackup('pm_cfg_bak');
+                    if (cfg) {
+                        const parsedCfg = JSON.parse(cfg);
+                        if (parsedCfg?.apiKey) this.fbConfig = parsedCfg;
+                    }
+                } catch (_) {}
+                try {
+                    this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                    this._configUpdatedAt = Number(localStorage.getItem('pm_cfg_updated_at_v1') || getCookieBackup('pm_cfg_ts_bak') || 0);
+                } catch (_) {}
+                try {
                     const accs = localStorage.getItem(KEYS.ACCOUNTS);
-                    if (accs) this.accounts = JSON.parse(accs);
+                    if (accs) {
+                        const parsedAccs = JSON.parse(accs);
+                        if (Array.isArray(parsedAccs)) this.accounts = parsedAccs;
+                    }
+                } catch (_) {}
+                try {
                     const profs = localStorage.getItem(KEYS.PROFILES);
-                    if (profs) this.savedProfiles = JSON.parse(profs);
+                    if (profs) {
+                        const parsedProfs = JSON.parse(profs);
+                        if (Array.isArray(parsedProfs)) this.savedProfiles = parsedProfs;
+                    }
+                } catch (_) {}
+                try {
                     const m = localStorage.getItem(KEYS.META);
                     if (m) {
                         const parsedM = JSON.parse(m);
                         this.meta = {
                             ...this.meta,
                             ...parsedM,
-                            contacts: parsedM.contacts || [],
-                            contactGroups: parsedM.contactGroups || this.meta.contactGroups
+                            tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
+                            deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
+                            contacts: Array.isArray(parsedM.contacts) ? parsedM.contacts : [],
+                            contactGroups: Array.isArray(parsedM.contactGroups) ? parsedM.contactGroups : this.meta.contactGroups
                         };
                     }
-                    const p = localStorage.getItem(KEYS.PREFS);
+                } catch (_) {}
+                try {
+                    const p = localStorage.getItem(KEYS.PREFS) || getCookieBackup('pm_prefs_bak');
                     if (p) this.prefs = { ...this.prefs, ...JSON.parse(p) };
                 } catch (_) {}
+
                 if (!this.prefs.listPaneWidth || isNaN(this.prefs.listPaneWidth)) this.prefs.listPaneWidth = 390;
                 if (this.accounts.length > 0) {
-                    this.accountScope = this.accounts[0].email;
+                    const prefAcc = (this.prefs.lastSingleAccount && this.accounts.some(a => a.email === this.prefs.lastSingleAccount))
+                        ? this.prefs.lastSingleAccount
+                        : this.accounts[0].email;
+                    this.accountScope = prefAcc;
                 } else {
                     this.accountScope = '';
                 }
-                // Always start fresh on Inbox overview with closed reader & top scroll
                 this.currentFolder = 'inbox';
                 this.currentCategory = 'ALL';
                 this.quickTab = 'all';
@@ -264,19 +320,157 @@ export const app = {
                 this._bootRestoringView = false;
                 this._pendingViewRestore = null;
 
-                document.getElementById('firebaseJsonIn').value = JSON.stringify(this.fbConfig, null, 2);
-                document.getElementById('oauthClientIdIn').value = this.oauthClientId;
-                this.searchIncludeAttachments = Boolean(this.prefs.searchIncludeAttachments);
-                document.getElementById('syncIntervalSelect').value = String(this.prefs.intervalSec);
-                this.syncNotificationButtonsUI();
-                this.syncSearchAttModeButtonUI();
+                this.syncSettingsInputsUI();
             },
 
-            savePrefs() {
+            mergeTaskArraysNonDestructive(localTasks = [], incomingTasks = [], deletedIds = []) {
+                const delSet = new Set(Array.isArray(deletedIds) ? deletedIds : []);
+                const map = new Map();
+                const orderedIds = [];
+                const ingest = (arr) => {
+                    (Array.isArray(arr) ? arr : []).forEach(tk => {
+                        if (!tk || !tk.id || delSet.has(tk.id)) return;
+                        if (!map.has(tk.id)) {
+                            orderedIds.push(tk.id);
+                            map.set(tk.id, { ...tk });
+                        } else {
+                            const prev = map.get(tk.id);
+                            if (Number(tk.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+                                map.set(tk.id, { ...prev, ...tk });
+                            }
+                        }
+                    });
+                };
+                // Put newer-modified list first so user manual ordering is preserved
+                ingest(localTasks);
+                ingest(incomingTasks);
+                return orderedIds.map(id => map.get(id)).filter(Boolean);
+            },
+
+            async hydrateVaultFromIndexedDB() {
+                try {
+                    const vault = await FastDB.get('pm_vault_v1');
+                    if (!vault || typeof vault !== 'object') return;
+                    let restoredSomething = false;
+
+                    if (vault.oauthClientId && (!this.oauthClientId || Number(vault.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0))) {
+                        this.oauthClientId = String(vault.oauthClientId).trim();
+                        this._configUpdatedAt = Math.max(this._configUpdatedAt || 0, Number(vault.configUpdatedAt || 0));
+                        safeSetLocalStorage(KEYS.CLIENT_ID, this.oauthClientId);
+                        safeSetLocalStorage('pm_cfg_updated_at_v1', String(this._configUpdatedAt));
+                        setCookieBackup('pm_cid_bak', this.oauthClientId);
+                        restoredSomething = true;
+                    }
+                    if (vault.fbConfig?.apiKey && Number(vault.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0)) {
+                        this.fbConfig = vault.fbConfig;
+                        safeSetLocalStorage(KEYS.CFG, JSON.stringify(this.fbConfig));
+                        restoredSomething = true;
+                    }
+                    if (vault.prefs && typeof vault.prefs === 'object') {
+                        const vPrefsTs = Number(vault.prefs._updatedAt || 0);
+                        const lPrefsTs = Number(this.prefs._updatedAt || 0);
+                        if (vPrefsTs > lPrefsTs || (!lPrefsTs && Object.keys(vault.prefs).length > 0)) {
+                            this.prefs = { ...this.prefs, ...vault.prefs };
+                            safeSetLocalStorage(KEYS.PREFS, JSON.stringify(this.prefs));
+                            setCookieBackup('pm_prefs_bak', JSON.stringify(this.prefs));
+                            restoredSomething = true;
+                        }
+                    }
+                    if (!this.accounts.length && Array.isArray(vault.accounts) && vault.accounts.length > 0 && !vault.explicitlySignedOutAll) {
+                        this.accounts = vault.accounts;
+                        this.accountScope = (this.prefs.lastSingleAccount && this.accounts.some(a => a.email === this.prefs.lastSingleAccount))
+                            ? this.prefs.lastSingleAccount
+                            : this.accounts[0].email;
+                        safeSetLocalStorage(KEYS.ACCOUNTS, JSON.stringify(this.accounts));
+                        restoredSomething = true;
+                    }
+                    if (Array.isArray(vault.savedProfiles) && vault.savedProfiles.length > this.savedProfiles.length) {
+                        const pMap = new Map();
+                        [...this.savedProfiles, ...vault.savedProfiles].forEach(p => { if (p?.email) pMap.set(p.email, p); });
+                        this.savedProfiles = [...pMap.values()];
+                        safeSetLocalStorage(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
+                        restoredSomething = true;
+                    }
+                    if (vault.meta && typeof vault.meta === 'object') {
+                        const mergedDel = [...new Set([...(this.meta.deletedTaskIds || []), ...(vault.meta.deletedTaskIds || [])])].slice(-300);
+                        const vaultNewer = Number(vault.meta.metaUpdatedAt || 0) > Number(this.meta.metaUpdatedAt || 0);
+                        const mergedTasks = vaultNewer
+                            ? this.mergeTaskArraysNonDestructive(vault.meta.tasks, this.meta.tasks, mergedDel)
+                            : this.mergeTaskArraysNonDestructive(this.meta.tasks, vault.meta.tasks, mergedDel);
+                        if (vaultNewer || mergedTasks.length !== (this.meta.tasks || []).length) {
+                            const baseMeta = vaultNewer ? { ...this.meta, ...vault.meta } : { ...vault.meta, ...this.meta };
+                            this.meta = {
+                                ...baseMeta,
+                                tasks: mergedTasks,
+                                deletedTaskIds: mergedDel,
+                                metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(vault.meta.metaUpdatedAt || 0))
+                            };
+                            safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                            restoredSomething = true;
+                        }
+                    }
+                    if (restoredSomething) {
+                        this.syncSettingsInputsUI();
+                    }
+                } catch (_) {}
+            },
+
+            persistVaultToIndexedDB(explicitlySignedOutAll = false) {
+                if (this._vaultSaveTimer) clearTimeout(this._vaultSaveTimer);
+                this._vaultSaveTimer = setTimeout(() => {
+                    FastDB.set('pm_vault_v1', {
+                        oauthClientId: this.oauthClientId || '',
+                        fbConfig: this.fbConfig,
+                        configUpdatedAt: Number(this._configUpdatedAt || 0),
+                        prefs: { ...this.prefs },
+                        accounts: this.accounts || [],
+                        savedProfiles: this.savedProfiles || [],
+                        explicitlySignedOutAll: Boolean(explicitlySignedOutAll && this.accounts.length === 0),
+                        meta: { ...this.meta },
+                        savedAt: Date.now()
+                    });
+                }, 40);
+            },
+
+            flushAllStorageImmediate() {
+                try {
+                    safeSetLocalStorage(KEYS.PREFS, JSON.stringify(this.prefs));
+                    setCookieBackup('pm_prefs_bak', JSON.stringify(this.prefs));
+                    if (this.oauthClientId) {
+                        safeSetLocalStorage(KEYS.CLIENT_ID, this.oauthClientId);
+                        setCookieBackup('pm_cid_bak', this.oauthClientId);
+                    }
+                    safeSetLocalStorage(KEYS.CFG, JSON.stringify(this.fbConfig));
+                    safeSetLocalStorage(KEYS.ACCOUNTS, JSON.stringify(this.accounts));
+                    safeSetLocalStorage(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
+                    safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                    FastDB.set('pm_vault_v1', {
+                        oauthClientId: this.oauthClientId || '',
+                        fbConfig: this.fbConfig,
+                        configUpdatedAt: Number(this._configUpdatedAt || 0),
+                        prefs: { ...this.prefs },
+                        accounts: this.accounts || [],
+                        savedProfiles: this.savedProfiles || [],
+                        explicitlySignedOutAll: this.accounts.length === 0,
+                        meta: { ...this.meta },
+                        savedAt: Date.now()
+                    });
+                } catch (_) {}
+            },
+
+            savePrefs(userModified = true) {
+                if (userModified) {
+                    this.prefs._updatedAt = Date.now();
+                }
                 if (this._prefsSaveTimer) clearTimeout(this._prefsSaveTimer);
-                this._prefsSaveTimer = setTimeout(() => {
-                    try { localStorage.setItem(KEYS.PREFS, JSON.stringify(this.prefs)); } catch (_) {}
-                }, 80);
+                const prefsJson = JSON.stringify(this.prefs);
+                safeSetLocalStorage(KEYS.PREFS, prefsJson);
+                setCookieBackup('pm_prefs_bak', prefsJson);
+                this.persistVaultToIndexedDB();
+                if (userModified && this.accounts.length > 0) {
+                    if (this._cloudMetaSaveTimer) clearTimeout(this._cloudMetaSaveTimer);
+                    this._cloudMetaSaveTimer = setTimeout(() => { this.saveCloudMeta(); }, 600);
+                }
             },
 
             // v45: Previous session view-state saving/restoration disabled so app always opens fresh
@@ -482,30 +676,44 @@ export const app = {
                 }, 2200);
             },
 
-            saveMeta() {
+            saveMeta(immediate = false, bumpTimestamp = true) {
                 this._contactsDirty = true;
-                this.meta.metaUpdatedAt = Date.now();
+                if (bumpTimestamp) {
+                    this.meta.metaUpdatedAt = Date.now();
+                }
                 if (this._localMetaSaveTimer) clearTimeout(this._localMetaSaveTimer);
-                this._localMetaSaveTimer = setTimeout(() => {
-                    try { localStorage.setItem(KEYS.META, JSON.stringify(this.meta)); } catch (_) {}
-                }, 90);
+                if (immediate) {
+                    safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                } else {
+                    this._localMetaSaveTimer = setTimeout(() => {
+                        safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                    }, 60);
+                }
+                this.persistVaultToIndexedDB();
                 if (this._cloudMetaSaveTimer) clearTimeout(this._cloudMetaSaveTimer);
-                this._cloudMetaSaveTimer = setTimeout(() => {
+                if (immediate) {
                     this.saveCloudMeta();
-                }, 1600);
+                } else {
+                    this._cloudMetaSaveTimer = setTimeout(() => {
+                        this.saveCloudMeta();
+                    }, 900);
+                }
             },
 
-            saveAccounts() {
-                localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(this.accounts));
-                localStorage.setItem(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
+            saveAccounts(explicitlySignedOutAll = false) {
+                safeSetLocalStorage(KEYS.ACCOUNTS, JSON.stringify(this.accounts));
+                safeSetLocalStorage(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
+                this.persistVaultToIndexedDB(explicitlySignedOutAll);
             },
 
             getSlot(emailKey = 'default') {
-                const name = 'puremail_slot_' + emailKey.replace(/[^a-z0-9]/gi, '_');
+                const name = 'puremail_slot_' + String(emailKey || 'default').toLowerCase().replace(/[^a-z0-9]/gi, '_');
                 if (this.slots[name]) return this.slots[name];
                 const existing = getApps().find(a => a.name === name);
                 const appInst = existing || initializeApp(this.fbConfig, name);
-                this.slots[name] = { auth: getAuth(appInst), db: getFirestore(appInst) };
+                const authInst = getAuth(appInst);
+                try { setPersistence(authInst, browserLocalPersistence).catch(() => {}); } catch (_) {}
+                this.slots[name] = { auth: authInst, db: getFirestore(appInst) };
                 return this.slots[name];
             },
 
