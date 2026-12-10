@@ -1055,6 +1055,63 @@ html.dark #acDropdown > div:hover {
     box-shadow: none !important;
 }
 
+
+/* v52: Eliminate Sidebar Folder Double-Borders, Hover Transform Jitter & Popover Stacking/Bleed Issues */
+#systemFolderList > li,
+#customFolderList > li,
+#sidebarGroupsList > li {
+    transform: none !important;
+}
+#systemFolderList > li:hover,
+#customFolderList > li:hover,
+#sidebarGroupsList > li:hover {
+    transform: none !important;
+}
+
+/* Remove inner duplicate borders on buttons inside already-bordered sidebar list rows */
+#systemFolderList > li button,
+#customFolderList > li button,
+#sidebarGroupsList > li > button:first-child {
+    box-shadow: none !important;
+    border: 0 !important;
+    transform: none !important;
+}
+#systemFolderList > li div button:not(:disabled):hover,
+#customFolderList > li .pm-row-act-btn:hover {
+    transform: none !important;
+    box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.65) !important;
+}
+
+/* Guarantee 100% Solid Opaque Surface & Clean Shake-Free Options Inside All Popover Menus */
+.popover-panel {
+    background-color: #ffffff !important;
+    z-index: 85;
+}
+html.dark .popover-panel {
+    background-color: #0c0d14 !important;
+}
+.popover-panel button,
+.popover-panel label {
+    box-shadow: none !important;
+    transform: none !important;
+}
+.popover-panel button.pm-color-swatch,
+.popover-panel button.pm-color-swatch:hover {
+    border-radius: 9999px !important;
+    box-shadow: none !important;
+    background-image: none !important;
+}
+html.dark .popover-panel button.pm-color-swatch,
+html.dark .popover-panel button.pm-color-swatch:hover {
+    background-image: none !important;
+}
+.popover-panel button.pm-color-swatch.ring-2 {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #6366f1 !important;
+}
+html.dark .popover-panel button.pm-color-swatch.ring-2 {
+    box-shadow: 0 0 0 2px #0c0d14, 0 0 0 3.5px #a855f7 !important;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

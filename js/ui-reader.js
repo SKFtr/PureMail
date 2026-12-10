@@ -150,43 +150,29 @@ export const uiReaderMethods = {
                     }
                 });
                 const scopedFolders = this.getScopedCustomFolders();
+                const openMenuFid = (!document.getElementById('customFolderOptionsMenu')?.classList.contains('hidden'))
+                    ? this._activeCustomFolderMenuId
+                    : null;
                 const customFoldersHtml = scopedFolders.map(cf => {
                     const active = this.currentFolder === cf.id;
+                    const menuOpen = openMenuFid === cf.id;
                     const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
                     const count = folderCountMap[cf.id] || 0;
-                    const menuId = `cfMenu_${cf.id}`;
-                    const linkedAccs = Object.keys(cf.gmailLabelIds || {});
+                    const linkedAccs = Object.keys(cf.gmailLabelIds || {}).filter(k => cf.gmailLabelIds[k] && cf.gmailLabelIds[k] !== '__pending__');
                     const accTag = (this.accountScope === 'ALL' && this.accounts.length > 1 && linkedAccs.length > 0)
                         ? `<span class="text-[9px] px-1 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 truncate max-w-[62px]" title="${esc(linkedAccs.join(', '))}">${esc(linkedAccs[0].split('@')[0])}${linkedAccs.length > 1 ? `+${linkedAccs.length - 1}` : ''}</span>`
                         : '';
                     return `
-                        <li class="group relative dropdown-root flex items-center rounded-xl transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                            <button onclick="app.selectFolder('${esc(cf.id)}')" class="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-400'}">
+                        <li class="pm-sidebar-row group relative flex items-center rounded-xl transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                            <button type="button" onclick="app.selectFolder('${esc(cf.id)}')" class="pm-row-main-btn flex-1 min-w-0 flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-300'}">
                                 <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0"></span>
                                 <span class="truncate">${esc(cf.name)}</span>
                                 ${accTag}
-                                ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400">${count}</span>` : ''}
+                                ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400 pl-1">${count}</span>` : ''}
                             </button>
-                            <button type="button" onclick="event.stopPropagation();app.togglePopover('${esc(menuId)}')" class="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 mr-0.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-opacity" title="Folder options">
+                            <button type="button" onclick="event.stopPropagation();app.toggleCustomFolderMenu('${esc(cf.id)}', this)" class="pm-row-act-btn dropdown-root ${menuOpen ? 'opacity-100 text-brand-600 dark:text-white bg-slate-200/80 dark:bg-slate-700' : 'opacity-70 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 text-slate-400'} p-1.5 mr-1 rounded-lg hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-opacity" title="Folder options">
                                 <i class="ph-bold ph-dots-three-vertical text-xs"></i>
                             </button>
-                            <div id="${esc(menuId)}" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-1 top-8 w-44 rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 text-xs">
-                                <button type="button" onclick="app.openEditFolderModal('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                                    <i class="ph-bold ph-pencil-simple text-brand-600"></i><span>Edit</span>
-                                </button>
-                                <button type="button" onclick="app.openFolderAccountsModal('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                                    <i class="ph-bold ph-user-plus text-emerald-500"></i><span>Add Account</span>
-                                </button>
-                                <div class="px-3 py-1.5 border-y border-slate-100 dark:border-slate-800 my-1">
-                                    <div class="text-[10px] font-semibold uppercase text-slate-400 mb-1.5 flex items-center gap-1.5"><i class="ph-bold ph-palette"></i><span>Color</span></div>
-                                    <div class="flex items-center gap-1.5">
-                                        ${FOLDER_COLORS.map(c => `<button type="button" onclick="app.setCustomFolderColor('${esc(cf.id)}','${c.id}')" class="w-4 h-4 rounded-full ${c.dot} ${cf.color === c.id ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : 'opacity-75 hover:opacity-100'}" title="${c.id}"></button>`).join('')}
-                                    </div>
-                                </div>
-                                <button type="button" onclick="app.closeAllPopovers();app.deleteCustomFolder('${esc(cf.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center gap-2 text-rose-600 dark:text-rose-400 font-medium">
-                                    <i class="ph-bold ph-trash"></i><span>Delete</span>
-                                </button>
-                            </div>
                         </li>
                     `;
                 }).join('');
@@ -724,6 +710,42 @@ export const uiReaderMethods = {
                     </div>
                     ${catsSection}
                 `;
+            },
+
+            toggleCustomFolderMenu(folderId, btnEl) {
+                const menu = document.getElementById('customFolderOptionsMenu');
+                const cf = (this.meta.customFolders || []).find(f => f.id === folderId);
+                if (!menu || !cf) return;
+                const isSameOpen = !menu.classList.contains('hidden') && this._activeCustomFolderMenuId === folderId;
+                this.closeAllPopovers();
+                if (isSameOpen) {
+                    this._activeCustomFolderMenuId = null;
+                    return;
+                }
+                this._activeCustomFolderMenuId = folderId;
+                menu.innerHTML = `
+                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate border-b border-slate-100 dark:border-slate-800 mb-1">${esc(cf.name)}</div>
+                    <div class="px-1 space-y-0.5">
+                        <button type="button" onclick="app.openEditFolderModal('${esc(cf.id)}')" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium">
+                            <i class="ph-bold ph-pencil-simple text-brand-600 dark:text-emerald-400"></i><span>Edit</span>
+                        </button>
+                        <button type="button" onclick="app.openFolderAccountsModal('${esc(cf.id)}')" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium">
+                            <i class="ph-bold ph-user-plus text-emerald-500"></i><span>Add Account</span>
+                        </button>
+                    </div>
+                    <div class="px-3 py-2 border-y border-slate-100 dark:border-slate-800 my-1">
+                        <div class="text-[10px] font-semibold uppercase text-slate-400 mb-1.5 flex items-center gap-1.5"><i class="ph-bold ph-palette"></i><span>Color</span></div>
+                        <div class="flex items-center gap-2">
+                            ${FOLDER_COLORS.map(c => `<button type="button" onclick="app.setCustomFolderColor('${esc(cf.id)}','${c.id}')" class="pm-color-swatch w-4 h-4 rounded-full ${c.dot} ${cf.color === c.id ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100 hover:scale-110'} transition-transform" title="${c.id}"></button>`).join('')}
+                        </div>
+                    </div>
+                    <div class="px-1">
+                        <button type="button" onclick="app.closeAllPopovers();app.deleteCustomFolder('${esc(cf.id)}')" class="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center gap-2 text-rose-600 dark:text-rose-400 font-medium">
+                            <i class="ph-bold ph-trash"></i><span>Delete</span>
+                        </button>
+                    </div>
+                `;
+                this.positionFloatingPopover(menu, btnEl, false, 240);
             },
 
             toggleRowFolderMenu(ck, btnEl) {
@@ -2038,7 +2060,7 @@ export const uiReaderMethods = {
                     this.scheduleHideContactHoverCard(200);
                 });
 
-                ['readerScroll', 'threadListEl', 'contactsDirectoryListEl'].forEach(id => {
+                ['readerScroll', 'threadListEl', 'contactsDirectoryListEl', 'sidebarExpandedNav'].forEach(id => {
                     document.getElementById(id)?.addEventListener('scroll', () => {
                         this.hideContactHoverCardNow();
                         if (Date.now() - (this._floatingMenuOpenedAt || 0) < 280) return;
@@ -2046,6 +2068,7 @@ export const uiReaderMethods = {
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('bulkMoveMenu')?.classList.add('hidden');
                         document.getElementById('rowFolderMenu')?.classList.add('hidden');
+                        document.getElementById('customFolderOptionsMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
                         document.getElementById('editorSizePopover')?.classList.add('hidden');
                     }, { passive: true });
