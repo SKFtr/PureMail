@@ -643,6 +643,418 @@ html.dark #mainSearchForm.pm-radiant-search:focus-within {
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
     scroll-padding-bottom: 4.75rem;
 }
+
+/* =========================================================================
+   v51: 1) Purple-Blue Mail List Partition Lines
+        2) Subtle Black-Blue-Purple Radiant Border & Modern Hover Vibe Across Options
+        3) Compact Side Attachments on Minimized Replies
+   ========================================================================= */
+
+/* 1. List View Partition Line Between Emails (Visible Purple-Blue Radiant Line + Modern Row Hover) */
+#threadListEl > .email-row {
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    position: relative;
+    transition: background-color 0.18s ease, box-shadow 0.2s ease !important;
+}
+#threadListEl > .email-row::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.28) 0%,
+        rgba(79, 70, 229, 0.56) 28%,
+        rgba(147, 51, 234, 0.58) 72%,
+        rgba(59, 130, 246, 0.28) 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+    transition: height 0.18s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+html.dark #threadListEl > .email-row::after {
+    height: 1.5px;
+    background: linear-gradient(
+        90deg,
+        rgba(30, 64, 175, 0.42) 0%,
+        rgba(99, 102, 241, 0.78) 30%,
+        rgba(168, 85, 247, 0.82) 70%,
+        rgba(109, 40, 217, 0.42) 100%
+    );
+    box-shadow: 0 0 6px rgba(139, 92, 246, 0.24);
+}
+#threadListEl > .email-row:hover:not(.pm-active-row) {
+    background-image: linear-gradient(90deg, rgba(79, 70, 229, 0.055) 0%, rgba(147, 51, 234, 0.045) 60%, transparent 100%);
+    box-shadow: inset 3px 0 0 #6366f1;
+}
+html.dark #threadListEl > .email-row:hover:not(.pm-active-row) {
+    background-color: #0d0e17 !important;
+    background-image: linear-gradient(90deg, rgba(59, 130, 246, 0.11) 0%, rgba(168, 85, 247, 0.09) 65%, transparent 100%) !important;
+    box-shadow: inset 3px 0 0 #818cf8;
+}
+#threadListEl > .email-row:hover::after {
+    background: linear-gradient(90deg, #1e293b 0%, #2563eb 28%, #7c3aed 72%, #a855f7 100%);
+    box-shadow: 0 1px 8px rgba(99, 102, 241, 0.35);
+}
+html.dark #threadListEl > .email-row:hover::after {
+    background: linear-gradient(90deg, #3b82f6 0%, #818cf8 45%, #c084fc 100%);
+    box-shadow: 0 0 10px rgba(168, 85, 247, 0.48);
+}
+#threadListEl > .email-row .quick-actions {
+    z-index: 10;
+}
+
+/* Refined Black-Blue-Purple Radiant Search Box */
+#mainSearchForm.pm-radiant-search {
+    border: 1.5px solid transparent !important;
+    background-image:
+        linear-gradient(#f8fafc, #f8fafc),
+        linear-gradient(120deg, #0f172a 0%, #2563eb 38%, #6366f1 68%, #9333ea 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+html.dark #mainSearchForm.pm-radiant-search {
+    border: 1.5px solid transparent !important;
+    background-image:
+        linear-gradient(#0b0c13, #0b0c13),
+        linear-gradient(120deg, #111827 0%, #3b82f6 36%, #6366f1 68%, #a855f7 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+
+/* 2. Universal Black-Blue-Purple Radiant Border & Modern Mouse Hover Vibe Across All Workspace Options */
+header button:not(#mainSearchForm button),
+#mobileAccountBar button,
+#mainWorkspaceRow > div:first-child button,
+#sidebar button:not(:disabled),
+#systemFolderList > li,
+#customFolderList > li,
+#sidebarGroupsList > li,
+#sidebarExpandedNav > div.mx-1,
+#listPane > div:first-child button:not(:disabled),
+#threadListEl .quick-actions,
+#threadListEl .quick-actions button,
+#threadListEl > div.p-3 button,
+#paginationFooter button,
+#activeReader > div:first-child button:not(:disabled),
+#threadHeadEl > div,
+#threadHeadEl button:not(:disabled),
+#threadMsgsEl > article.pm-msg-card,
+#threadMsgsEl > article.pm-msg-card button:not(:disabled),
+.pm-mini-att-chip,
+.pm-att-card,
+#smartRepliesEl button,
+#convActionButtonsBar button,
+#inlineReplyBox,
+#inlineReplyBox button:not(:disabled),
+#inlineReplyBox label,
+#tasksDrawer form button:not(:disabled),
+#tasksListEl > div,
+#tasksListEl button:not(:disabled),
+#minimizedDock > div,
+#composeModal button:not(:disabled),
+#composeModal label,
+.popover-panel,
+#acDropdown,
+#contactHoverCard,
+#contactHoverCard button,
+#loginScreen button,
+#contactsModal button:not(:disabled),
+#filterModal button:not(:disabled),
+#newFolderModal button:not(:disabled),
+#folderAccountsModal button:not(:disabled),
+#sigModal button:not(:disabled),
+#sigModal label,
+#setupModal button:not(:disabled),
+#scheduleModal button:not(:disabled),
+#pinTaskModal button:not(:disabled),
+#confirmModal button:not(:disabled),
+#linkModal button:not(:disabled),
+#imgUrlModal button:not(:disabled) {
+    box-shadow:
+        inset 0 0 0 1px rgba(79, 70, 229, 0.22),
+        0 1px 2px rgba(15, 23, 42, 0.10);
+    transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.22s ease,
+        background-color 0.18s ease,
+        filter 0.18s ease;
+}
+
+html.dark header button:not(#mainSearchForm button),
+html.dark #mobileAccountBar button,
+html.dark #mainWorkspaceRow > div:first-child button,
+html.dark #sidebar button:not(:disabled),
+html.dark #systemFolderList > li,
+html.dark #customFolderList > li,
+html.dark #sidebarGroupsList > li,
+html.dark #sidebarExpandedNav > div.mx-1,
+html.dark #listPane > div:first-child button:not(:disabled),
+html.dark #threadListEl .quick-actions,
+html.dark #threadListEl .quick-actions button,
+html.dark #threadListEl > div.p-3 button,
+html.dark #paginationFooter button,
+html.dark #activeReader > div:first-child button:not(:disabled),
+html.dark #threadHeadEl > div,
+html.dark #threadHeadEl button:not(:disabled),
+html.dark #threadMsgsEl > article.pm-msg-card,
+html.dark #threadMsgsEl > article.pm-msg-card button:not(:disabled),
+html.dark .pm-mini-att-chip,
+html.dark .pm-att-card,
+html.dark #smartRepliesEl button,
+html.dark #convActionButtonsBar button,
+html.dark #inlineReplyBox,
+html.dark #inlineReplyBox button:not(:disabled),
+html.dark #inlineReplyBox label,
+html.dark #tasksDrawer form button:not(:disabled),
+html.dark #tasksListEl > div,
+html.dark #tasksListEl button:not(:disabled),
+html.dark #minimizedDock > div,
+html.dark #composeModal button:not(:disabled),
+html.dark #composeModal label,
+html.dark .popover-panel,
+html.dark #acDropdown,
+html.dark #contactHoverCard,
+html.dark #contactHoverCard button,
+html.dark #loginScreen button,
+html.dark #contactsModal button:not(:disabled),
+html.dark #filterModal button:not(:disabled),
+html.dark #newFolderModal button:not(:disabled),
+html.dark #folderAccountsModal button:not(:disabled),
+html.dark #sigModal button:not(:disabled),
+html.dark #sigModal label,
+html.dark #setupModal button:not(:disabled),
+html.dark #scheduleModal button:not(:disabled),
+html.dark #pinTaskModal button:not(:disabled),
+html.dark #confirmModal button:not(:disabled),
+html.dark #linkModal button:not(:disabled),
+html.dark #imgUrlModal button:not(:disabled) {
+    box-shadow:
+        inset 0 0 0 1px rgba(109, 93, 246, 0.34),
+        0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+/* True Gradient Black-Blue-Purple Border on Surface Cards, Message Cards, Compact Attachment Chips, Popovers & Inputs */
+#threadHeadEl > div,
+#threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight),
+.pm-mini-att-chip,
+.pm-att-card,
+#tasksListEl > div,
+#threadListEl .quick-actions,
+.popover-panel,
+#acDropdown,
+#contactHoverCard,
+.pm-recip-box,
+#advSearchPopover input:not(.pm-recip-input):not([type="checkbox"]),
+#advSearchPopover select,
+#tasksDrawer form input,
+#filterModal input:not(.pm-recip-input):not([type="checkbox"]),
+#filterModal select,
+#contactsModal input:not([type="checkbox"]):not([type="hidden"]),
+#pinTaskModal input:not([type="checkbox"]),
+#newFolderModal input:not([type="hidden"]),
+#sigModal select,
+#sigModal input:not([type="file"]),
+#setupModal input,
+#setupModal textarea,
+#scheduleModal input {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#ffffff, #ffffff),
+        linear-gradient(125deg, rgba(15, 23, 42, 0.36) 0%, rgba(37, 99, 235, 0.46) 46%, rgba(147, 51, 234, 0.48) 100%);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+
+html.dark #threadHeadEl > div,
+html.dark #threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight),
+html.dark .pm-mini-att-chip,
+html.dark .pm-att-card,
+html.dark #tasksListEl > div,
+html.dark #threadListEl .quick-actions,
+html.dark .popover-panel,
+html.dark #acDropdown,
+html.dark #contactHoverCard,
+html.dark .pm-recip-box,
+html.dark #advSearchPopover input:not(.pm-recip-input):not([type="checkbox"]),
+html.dark #advSearchPopover select,
+html.dark #tasksDrawer form input,
+html.dark #filterModal input:not(.pm-recip-input):not([type="checkbox"]),
+html.dark #filterModal select,
+html.dark #contactsModal input:not([type="checkbox"]):not([type="hidden"]),
+html.dark #pinTaskModal input:not([type="checkbox"]),
+html.dark #newFolderModal input:not([type="hidden"]),
+html.dark #sigModal select,
+html.dark #sigModal input:not([type="file"]),
+html.dark #setupModal input,
+html.dark #setupModal textarea,
+html.dark #scheduleModal input {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#0c0d14, #0c0d14),
+        linear-gradient(125deg, #090b12 0%, rgba(59, 130, 246, 0.56) 46%, rgba(168, 85, 247, 0.60) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+
+/* Keep recipient chip boxes inside Compose/Inline Forward clean without double-bordering inside dividers */
+#composeModal .divide-y .pm-recip-box,
+#inlineFwdFields .pm-recip-box {
+    border-radius: 0.6rem;
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+}
+
+/* Modern Mouse Hovering Vibe on All Interactive Buttons, Options, Pills & Attachment Chips */
+header button:not(:disabled):hover,
+#mobileAccountBar button:not(:disabled):hover,
+#mainWorkspaceRow > div:first-child button:not(:disabled):hover,
+#sidebar button:not(:disabled):hover,
+#systemFolderList > li:hover,
+#customFolderList > li:hover,
+#sidebarGroupsList > li:hover,
+#listPane > div:first-child button:not(:disabled):hover,
+#threadListEl .quick-actions button:not(:disabled):hover,
+#threadListEl > div.p-3 button:not(:disabled):hover,
+#paginationFooter button:not(:disabled):hover,
+#activeReader > div:first-child button:not(:disabled):hover,
+#threadHeadEl button:not(:disabled):hover,
+#threadMsgsEl > article.pm-msg-card button:not(:disabled):hover,
+.pm-mini-att-chip:hover,
+.pm-att-card:hover,
+#smartRepliesEl button:hover,
+#convActionButtonsBar button:hover,
+#inlineReplyBox button:not(:disabled):hover,
+#inlineReplyBox label:hover,
+#tasksDrawer form button:not(:disabled):hover,
+#tasksListEl button:not(:disabled):hover,
+#composeModal button:not(:disabled):hover,
+#composeModal label:hover,
+#contactHoverCard button:hover,
+#loginScreen button:hover,
+#contactsModal button:not(:disabled):hover,
+#filterModal button:not(:disabled):hover,
+#newFolderModal button:not(:disabled):hover,
+#folderAccountsModal button:not(:disabled):hover,
+#sigModal button:not(:disabled):hover,
+#sigModal label:hover,
+#setupModal button:not(:disabled):hover,
+#scheduleModal button:not(:disabled):hover,
+#pinTaskModal button:not(:disabled):hover,
+#confirmModal button:not(:disabled):hover,
+#linkModal button:not(:disabled):hover,
+#imgUrlModal button:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow:
+        inset 0 0 0 1.25px rgba(99, 102, 241, 0.72),
+        0 4px 14px -2px rgba(37, 99, 235, 0.30),
+        0 4px 16px -2px rgba(147, 51, 234, 0.28) !important;
+}
+
+html.dark header button:not(:disabled):hover,
+html.dark #mobileAccountBar button:not(:disabled):hover,
+html.dark #mainWorkspaceRow > div:first-child button:not(:disabled):hover,
+html.dark #sidebar button:not(:disabled):hover,
+html.dark #systemFolderList > li:hover,
+html.dark #customFolderList > li:hover,
+html.dark #sidebarGroupsList > li:hover,
+html.dark #listPane > div:first-child button:not(:disabled):hover,
+html.dark #threadListEl .quick-actions button:not(:disabled):hover,
+html.dark #threadListEl > div.p-3 button:not(:disabled):hover,
+html.dark #paginationFooter button:not(:disabled):hover,
+html.dark #activeReader > div:first-child button:not(:disabled):hover,
+html.dark #threadHeadEl button:not(:disabled):hover,
+html.dark #threadMsgsEl > article.pm-msg-card button:not(:disabled):hover,
+html.dark .pm-mini-att-chip:hover,
+html.dark .pm-att-card:hover,
+html.dark #smartRepliesEl button:hover,
+html.dark #convActionButtonsBar button:hover,
+html.dark #inlineReplyBox button:not(:disabled):hover,
+html.dark #inlineReplyBox label:hover,
+html.dark #tasksDrawer form button:not(:disabled):hover,
+html.dark #tasksListEl button:not(:disabled):hover,
+html.dark #composeModal button:not(:disabled):hover,
+html.dark #composeModal label:hover,
+html.dark #contactHoverCard button:hover,
+html.dark #loginScreen button:hover,
+html.dark #contactsModal button:not(:disabled):hover,
+html.dark #filterModal button:not(:disabled):hover,
+html.dark #newFolderModal button:not(:disabled):hover,
+html.dark #folderAccountsModal button:not(:disabled):hover,
+html.dark #sigModal button:not(:disabled):hover,
+html.dark #sigModal label:hover,
+html.dark #setupModal button:not(:disabled):hover,
+html.dark #scheduleModal button:not(:disabled):hover,
+html.dark #pinTaskModal button:not(:disabled):hover,
+html.dark #confirmModal button:not(:disabled):hover,
+html.dark #linkModal button:not(:disabled):hover,
+html.dark #imgUrlModal button:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow:
+        inset 0 0 0 1.25px rgba(139, 92, 246, 0.85),
+        0 0 14px -1px rgba(59, 130, 246, 0.44),
+        0 5px 18px -2px rgba(168, 85, 247, 0.40) !important;
+}
+
+/* Smooth Modern Hover on Message Cards, Task Cards & Dropdown Menu Rows (No vertical jump inside scroll lists) */
+#threadMsgsEl > article.pm-msg-card:hover,
+#tasksListEl > div:hover {
+    box-shadow:
+        0 0 0 1px rgba(99, 102, 241, 0.40),
+        0 6px 18px -4px rgba(37, 99, 235, 0.22),
+        0 6px 18px -4px rgba(147, 51, 234, 0.20) !important;
+}
+html.dark #threadMsgsEl > article.pm-msg-card:hover,
+html.dark #tasksListEl > div:hover {
+    background-image:
+        linear-gradient(#10121c, #10121c),
+        linear-gradient(125deg, #0f172a 0%, #3b82f6 45%, #a855f7 100%) !important;
+    box-shadow:
+        0 0 0 1px rgba(129, 140, 248, 0.35),
+        0 6px 20px -4px rgba(59, 130, 246, 0.34),
+        0 6px 22px -4px rgba(168, 85, 247, 0.32) !important;
+}
+
+/* Keep buttons nested inside folder/sidebar list items & search bar from double-lifting */
+#systemFolderList > li button:hover,
+#customFolderList > li button:hover,
+#sidebarGroupsList > li button:hover,
+.popover-panel button:hover,
+#acDropdown > div:hover {
+    transform: none !important;
+}
+.popover-panel button,
+#acDropdown > div {
+    border-radius: 0.55rem;
+    transition: background-color 0.15s ease, box-shadow 0.18s ease, color 0.15s ease;
+}
+.popover-panel button:hover,
+#acDropdown > div:hover {
+    box-shadow:
+        inset 0 0 0 1px rgba(99, 102, 241, 0.55),
+        0 2px 10px -2px rgba(139, 92, 246, 0.28) !important;
+}
+html.dark .popover-panel button:hover,
+html.dark #acDropdown > div:hover {
+    background-color: rgba(79, 70, 229, 0.16) !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(139, 92, 246, 0.70),
+        0 2px 12px -2px rgba(168, 85, 247, 0.35) !important;
+}
+
+/* Prevent nested email HTML content or rich-editor user HTML from inheriting UI button shadows */
+.gmail-html-body button,
+.gmail-html-body button:hover,
+.rich-editor button,
+.rich-editor button:hover {
+    transform: none !important;
+    box-shadow: none !important;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

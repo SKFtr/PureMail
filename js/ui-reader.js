@@ -2224,12 +2224,33 @@ export const uiReaderMethods = {
                     ` : '';
 
                     const genuineMsgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(({ att }) => isGenuineUserAtt(att));
+                    const collapsedSideAttsHtml = (isCollapsed && genuineMsgAtts.length) ? `
+                        <div class="pm-mini-att-rail flex flex-wrap items-center justify-end gap-1 max-w-full" onclick="event.stopPropagation()">
+                            ${genuineMsgAtts.map(({ att, aIdx }) => {
+                                const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                                return `
+                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Preview ${esc(att.name)} (${esc(att.size)} • ${esc(fIcon.label)})" class="pm-mini-att-chip group/miniatt inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-[175px] sm:max-w-[195px]">
+                                    <span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0">
+                                        <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i>
+                                    </span>
+                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate min-w-0 max-w-[95px] sm:max-w-[115px]">${esc(att.name)}</span>
+                                    <span class="text-[9.5px] text-slate-400 dark:text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>
+                                    <button type="button" onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-4 h-4 rounded hover:bg-emerald-600 hover:text-white text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0 transition-colors" title="Show ${esc(att.name)}">
+                                        <i class="ph-bold ph-eye text-[10px]"></i>
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation();app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-4 h-4 rounded hover:bg-brand-600 hover:text-white text-slate-500 dark:text-slate-300 inline-flex items-center justify-center shrink-0 transition-colors" title="Download ${esc(att.name)}">
+                                        <i class="ph-bold ph-download-simple text-[10px]"></i>
+                                    </button>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    ` : '';
                     const attsHtml = genuineMsgAtts.length ? `
                         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2.5">
                             ${genuineMsgAtts.map(({ att, aIdx }) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
                                 return `
-                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to preview ${esc(att.name)} in separate viewer (does not auto-download)" class="group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs cursor-pointer transition-colors max-w-full">
+                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to preview ${esc(att.name)} in separate viewer (does not auto-download)" class="pm-att-card group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs cursor-pointer transition-colors max-w-full">
                                     <div class="flex items-center gap-2.5 min-w-0">
                                         <span class="w-8 h-8 rounded-lg ${fIcon.bg} flex items-center justify-center shrink-0">
                                             <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-base"></i>
@@ -2275,10 +2296,10 @@ export const uiReaderMethods = {
                             || (visibleMsgs.length === 1 ? convLevelPinnedTask : null))
                         : null;
                     return `
-                        <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-shadow">
+                        <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}pm-msg-card bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} ${isCollapsed ? 'px-3.5 py-2.5 sm:px-4 sm:py-3' : 'p-4 sm:p-5'} shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-all">
                             ${draftBannerHtml}
-                            <div class="flex items-start justify-between gap-2">
-                                <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
+                            <div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5">
+                                <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-[170px] flex-1 cursor-pointer">
                                     <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="shrink-0 mt-0.5">
                                         ${renderAvatar(senderAcc?.photoURL || '', m.senderName, m.senderEmail, PALETTE[(m.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-7 h-7 text-[11px]', 'rounded-full')}
                                     </span>
@@ -2312,24 +2333,27 @@ export const uiReaderMethods = {
                                         `}
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    ${isDraftMsg ? `
-                                        <button type="button" onclick="app.editDraftThread('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 mr-1" title="Edit Draft">
-                                            <i class="ph-bold ph-pencil-simple text-xs"></i><span class="hidden sm:inline">Edit</span>
+                                <div class="flex flex-col items-end justify-center gap-1.5 shrink-0 max-w-full sm:max-w-[56%] ml-auto">
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        ${isDraftMsg ? `
+                                            <button type="button" onclick="app.editDraftThread('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 mr-1" title="Edit Draft">
+                                                <i class="ph-bold ph-pencil-simple text-xs"></i><span class="hidden sm:inline">Edit</span>
+                                            </button>
+                                        ` : ''}
+                                        <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
+                                        ${!isDraftMsg ? `
+                                            <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2 py-1 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
+                                                <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i><span class="hidden sm:inline">${msgPinnedTask ? 'Pinned' : 'Pin'}</span>
+                                            </button>
+                                        ` : ''}
+                                        <button type="button" onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">
+                                            <i class="ph-bold ${isCollapsed ? 'ph-plus' : 'ph-minus'} text-xs"></i>
                                         </button>
-                                    ` : ''}
-                                    <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
-                                    ${!isDraftMsg ? `
-                                        <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2 py-1 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
-                                            <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i><span class="hidden sm:inline">${msgPinnedTask ? 'Pinned' : 'Pin'}</span>
+                                        <button type="button" onclick="app.closeMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600" title="Close message card">
+                                            <i class="ph-bold ph-x text-xs"></i>
                                         </button>
-                                    ` : ''}
-                                    <button type="button" onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">
-                                        <i class="ph-bold ${isCollapsed ? 'ph-plus' : 'ph-minus'} text-xs"></i>
-                                    </button>
-                                    <button type="button" onclick="app.closeMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600" title="Close message card">
-                                        <i class="ph-bold ph-x text-xs"></i>
-                                    </button>
+                                    </div>
+                                    ${collapsedSideAttsHtml}
                                 </div>
                             </div>
                             ${(() => {
@@ -2341,24 +2365,24 @@ export const uiReaderMethods = {
                                     ${m.bodyHtml}
                                     ${loadingSkeleton}
                                     ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-xs leading-none tracking-widest inline-flex items-center transition-colors" title="Show / hide trimmed quoted history">&bull;&bull;&bull;</button>` : ''}
-                                    ${imgPreviewsHtml}`;
+                                    ${imgPreviewsHtml}
+                                    ${attsHtml}
+                                    ${(!isDraftMsg && visibleMsgs.length > 1) ? `
+                                        <div class="${(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === m.id) ? 'hidden' : 'flex'} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex-wrap items-center gap-2">
+                                            <button type="button" onclick="app.startThreadReply('reply', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                                <i class="ph-bold ph-arrow-bend-up-left text-brand-600 dark:text-brand-400"></i><span>Reply</span>
+                                            </button>
+                                            <button type="button" onclick="app.startThreadReply('replyAll', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                                <i class="ph-bold ph-arrow-bend-double-up-left text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
+                                            </button>
+                                            <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
+                                                <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
+                                            </button>
+                                        </div>
+                                        <div id="msgReplySlot_${esc(m.id)}" class="mt-3 empty:hidden"></div>
+                                    ` : ''}
+                                </div>`;
                             })()}
-                                ${attsHtml}
-                                ${(!isDraftMsg && visibleMsgs.length > 1) ? `
-                                    <div class="${(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === m.id) ? 'hidden' : 'flex'} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex-wrap items-center gap-2">
-                                        <button type="button" onclick="app.startThreadReply('reply', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
-                                            <i class="ph-bold ph-arrow-bend-up-left text-brand-600 dark:text-brand-400"></i><span>Reply</span>
-                                        </button>
-                                        <button type="button" onclick="app.startThreadReply('replyAll', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
-                                            <i class="ph-bold ph-arrow-bend-double-up-left text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
-                                        </button>
-                                        <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
-                                            <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
-                                        </button>
-                                    </div>
-                                    <div id="msgReplySlot_${esc(m.id)}" class="mt-3 empty:hidden"></div>
-                                ` : ''}
-                            </div>
                         </article>
                     `;
                 }).join('');
