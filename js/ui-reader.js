@@ -2105,6 +2105,21 @@ export const uiReaderMethods = {
                 document.getElementById('readerDeleteBtn').title = (this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash';
                 document.getElementById('readerImportantBtn').innerHTML = `<i class="${t.important ? 'ph-fill text-amber-500' : 'ph'} ph-bookmark-simple text-lg"></i>`;
 
+                const convLevelPinnedTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && !tk.msgId);
+                const anyPinnedTaskForThread = convLevelPinnedTask || (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
+                const readerPinBtn = document.getElementById('readerPinBtn');
+                if (readerPinBtn) {
+                    if (anyPinnedTaskForThread) {
+                        readerPinBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200/80 dark:bg-amber-500/25 dark:hover:bg-amber-500/35 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/60 text-xs font-semibold flex items-center gap-1 transition-colors';
+                        readerPinBtn.title = `Pinned: ${anyPinnedTaskForThread.title} — click to pin another task`;
+                        readerPinBtn.innerHTML = `<i class="ph-fill ph-push-pin text-sm"></i><span>Pinned</span>`;
+                    } else {
+                        readerPinBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1 transition-colors';
+                        readerPinBtn.title = 'Pin Conversation to Tasks (Select Date & Time)';
+                        readerPinBtn.innerHTML = `<i class="ph-bold ph-push-pin text-sm"></i><span class="hidden sm:inline">Pin</span>`;
+                    }
+                }
+
                 const folderIds = this.getThreadCustomFolderIds(t);
                 document.getElementById('readerFolderMenu').innerHTML = this.buildThreadFolderMenuHtml(t, true);
 
@@ -2162,6 +2177,10 @@ export const uiReaderMethods = {
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span data-contact-email="${esc(t.accountEmail)}" data-contact-name="${esc(this.accounts.find(a => a.email === t.accountEmail)?.displayName || '')}" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 dark:hover:bg-brand-500/20 cursor-pointer transition-colors">${esc(t.accountEmail)}</span>
                                 ${t.category && t.category !== 'ALL' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
+                                ${convLevelPinnedTask ? (() => {
+                                    const dueShort = this.formatTaskDueShort(convLevelPinnedTask.due, convLevelPinnedTask.dueTime);
+                                    return `<span onclick="app.toggleTasksDrawer(true)" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/50 cursor-pointer hover:underline" title="Pinned Task: ${esc(convLevelPinnedTask.title)} — click to view in Tasks">${convLevelPinnedTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[11px]"></i>' : '<i class="ph-fill ph-push-pin text-[11px]"></i>'}<span>Pinned${dueShort ? ` • ${esc(dueShort)}` : ''}</span></span>`;
+                                })() : ''}
                                 ${assignedChips}
                             </div>
                             <div class="flex items-center gap-1.5 text-[11px]">
@@ -2252,7 +2271,8 @@ export const uiReaderMethods = {
                     ` : '';
 
                     const msgPinnedTask = !isDraftMsg
-                        ? (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && tk.msgId === m.id)
+                        ? ((this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && tk.msgId === m.id)
+                            || (visibleMsgs.length === 1 ? convLevelPinnedTask : null))
                         : null;
                     return `
                         <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} p-4 sm:p-5 shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-shadow">
@@ -2335,9 +2355,6 @@ export const uiReaderMethods = {
                                         <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
                                             <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
                                         </button>
-                                        <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-amber-50/90 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]" title="Pin this reply to Work Tasks">
-                                            <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin"></i><span>Pin to Task</span>
-                                        </button>
                                     </div>
                                     <div id="msgReplySlot_${esc(m.id)}" class="mt-3 empty:hidden"></div>
                                 ` : ''}
@@ -2375,9 +2392,6 @@ export const uiReaderMethods = {
                             </button>
                             <button type="button" onclick="app.startThreadReply('forward', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-up-right text-sm text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
-                            </button>
-                            <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}', null)" class="px-4 py-2 rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]" title="Pin conversation to Work Tasks">
-                                <i class="ph-bold ph-push-pin text-sm"></i><span>Pin to Task</span>
                             </button>
                         `;
                     }
