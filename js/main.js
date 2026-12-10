@@ -24,11 +24,12 @@ export const app = {
             currentCategory: 'ALL',
             quickTab: 'all',
             searchQuery: '',
-            searchExactMatch: true,
-            searchIncludeAttachments: false, // false = Mail Text Only | true = Mail + Attachments
-            searchSortBy: 'relevance',    // 'relevance' | 'date'
-            searchScopeMode: 'anywhere',  // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
+            searchExactMatch: false,          // Smart Match default (boosts exact words while finding partial/plural/IDs)
+            searchIncludeAttachments: true,   // Search Mail + Attachments by default
+            searchSortBy: 'relevance',        // 'relevance' | 'date'
+            searchScopeMode: 'anywhere',      // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
             searchFallbackUsed: false,
+            bulkFolderActionMode: 'tag',      // 'tag' = Keep in Inbox | 'move' = Move from Inbox to Folder
             threads: [],
             threadCache: new Map(),
             viewMap: new Map(),           // Session live thread arrays per viewKey
@@ -77,7 +78,7 @@ export const app = {
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
             pinTaskState: { editTaskId: null, threadKey: null, msgId: null, senderLabel: '', snippetPreview: '' },
-            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: false },
+            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: true, searchIncludeAttachmentsV2: true },
             syncTimer: null,
             syncWorker: null,
             swReg: null,
@@ -242,7 +243,7 @@ export const app = {
                 if (fbIn) fbIn.value = JSON.stringify(this.fbConfig, null, 2);
                 const cidIn = document.getElementById('oauthClientIdIn');
                 if (cidIn) cidIn.value = this.oauthClientId || '';
-                this.searchIncludeAttachments = Boolean(this.prefs.searchIncludeAttachments);
+                this.searchIncludeAttachments = this.prefs.searchIncludeAttachmentsV2 !== undefined ? Boolean(this.prefs.searchIncludeAttachmentsV2) : true;
                 const syncSel = document.getElementById('syncIntervalSelect');
                 if (syncSel) syncSel.value = String(this.prefs.intervalSec ?? 15);
                 if (this.prefs.theme === 'dark' || this.prefs.theme === 'light') {

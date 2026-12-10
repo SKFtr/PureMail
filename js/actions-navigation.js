@@ -439,21 +439,43 @@ export const actionsNavigationMethods = {
                 );
             },
 
-            async bulkMoveToFolder(folderId) {
+            async bulkApplyFolder(folderId, skipInbox = null) {
                 this.closeAllPopovers();
                 const keys = [...this.selectedKeys];
                 if (!keys.length) return;
                 this.selectedKeys.clear();
-                const skipInbox = this.currentFolder === 'inbox';
+                const shouldSkipInbox = typeof skipInbox === 'boolean' ? skipInbox : (this.bulkFolderActionMode === 'move');
                 for (const ck of keys) {
-                    this.assignThreadToCustomFolder(ck, folderId, skipInbox, true);
+                    this.assignThreadToCustomFolder(ck, folderId, shouldSkipInbox, true);
                 }
                 this.updateSplitPaneLayout();
                 this.renderSidebar();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
                 const f = this.meta.customFolders.find(x => x.id === folderId);
-                this.toast(`Moved ${keys.length} conversation(s) to ${f?.name || 'folder'}`);
+                this.toast(shouldSkipInbox
+                    ? `Moved ${keys.length} conversation(s) from Inbox to "${f?.name || 'folder'}"`
+                    : `Tagged ${keys.length} conversation(s) with "${f?.name || 'folder'}" (Kept in Inbox)`);
+            },
+
+            async bulkMoveToFolder(folderId) {
+                return this.bulkApplyFolder(folderId, this.bulkFolderActionMode === 'move');
+            },
+
+            async bulkRemoveFromFolder(folderId) {
+                this.closeAllPopovers();
+                const keys = [...this.selectedKeys];
+                if (!keys.length) return;
+                this.selectedKeys.clear();
+                for (const ck of keys) {
+                    this.removeThreadFromCustomFolder(ck, folderId, true);
+                }
+                this.updateSplitPaneLayout();
+                this.renderSidebar();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
+                const f = this.meta.customFolders.find(x => x.id === folderId);
+                this.toast(`Removed "${f?.name || 'folder'}" tag from ${keys.length} conversation(s)`);
             },
 
             async bulkArchive() {
@@ -666,6 +688,7 @@ export const actionsNavigationMethods = {
             async setSearchIncludeAttachments(includeAtt) {
                 this.searchIncludeAttachments = Boolean(includeAtt);
                 this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.prefs.searchIncludeAttachmentsV2 = this.searchIncludeAttachments;
                 this.savePrefs();
                 this.syncSearchAttModeButtonUI();
                 const inp = document.getElementById('searchInput');
@@ -686,6 +709,7 @@ export const actionsNavigationMethods = {
                 this._suppressOutsideCloseUntil = Date.now() + 400;
                 this.searchIncludeAttachments = Boolean(includeAtt);
                 this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.prefs.searchIncludeAttachmentsV2 = this.searchIncludeAttachments;
                 this.savePrefs();
                 this.syncSearchAttModeButtonUI();
                 document.getElementById('acDropdown')?.classList.add('hidden');
@@ -716,7 +740,7 @@ export const actionsNavigationMethods = {
                     }
                 }
                 const exactEl = document.getElementById('asExactWord');
-                if (exactEl) exactEl.checked = this.searchExactMatch !== false;
+                if (exactEl) exactEl.checked = Boolean(this.searchExactMatch);
                 const searchInAttEl = document.getElementById('asSearchInAtt');
                 if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
                 ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename'].forEach(id => {
@@ -737,6 +761,21 @@ export const actionsNavigationMethods = {
                 document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
                 this.resetListScroll();
                 this.resetReaderScroll();
+                await this.loadCurrentMailbox(true);
+            },
+
+            async toggleSearchAccountScope() {
+                if (this.accounts.length <= 1) return;
+                this.searchSelectedAccounts = [];
+                if (this.accountScope === 'ALL') {
+                    this.accountScope = (this.prefs.lastSingleAccount && this.accounts.some(a => a.email === this.prefs.lastSingleAccount))
+                        ? this.prefs.lastSingleAccount
+                        : this.accounts[0].email;
+                } else {
+                    this._preSearchAccountScope = this.accountScope;
+                    this.accountScope = 'ALL';
+                }
+                this.resetListScroll();
                 await this.loadCurrentMailbox(true);
             },
 
@@ -785,6 +824,10 @@ export const actionsNavigationMethods = {
                 const hadActiveSearch = Boolean(this.searchQuery);
                 this.searchQuery = '';
                 this.searchFallbackUsed = false;
+                if (this._preSearchAccountScope && this.accounts.some(a => a.email === this._preSearchAccountScope)) {
+                    this.accountScope = this._preSearchAccountScope;
+                    this._preSearchAccountScope = null;
+                }
                 const sInp = document.getElementById('searchInput');
                 if (sInp) sInp.value = '';
                 this.syncSearchClearBtn();
@@ -879,7 +922,7 @@ export const actionsNavigationMethods = {
                 const scopeEl = document.getElementById('asScope');
                 if (scopeEl) scopeEl.value = 'in:anywhere';
                 const exactEl = document.getElementById('asExactWord');
-                if (exactEl) exactEl.checked = true;
+                if (exactEl) exactEl.checked = false;
                 const searchInAttEl = document.getElementById('asSearchInAtt');
                 if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
                 const attEl = document.getElementById('asAtt');
@@ -916,6 +959,7 @@ export const actionsNavigationMethods = {
                     this.prefs.lastSingleAccount = this.accountScope;
                     this.savePrefs();
                 } else {
+                    if (this.accountScope !== 'ALL') this._preSearchAccountScope = this.accountScope;
                     this.accountScope = 'ALL';
                 }
 
@@ -924,6 +968,7 @@ export const actionsNavigationMethods = {
                 const searchInAttChecked = Boolean(document.getElementById('asSearchInAtt')?.checked) || Boolean(document.getElementById('asFilename')?.value?.trim());
                 this.searchIncludeAttachments = searchInAttChecked;
                 this.prefs.searchIncludeAttachments = this.searchIncludeAttachments;
+                this.prefs.searchIncludeAttachmentsV2 = this.searchIncludeAttachments;
                 this.savePrefs();
                 this.syncSearchAttModeButtonUI();
 

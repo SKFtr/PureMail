@@ -126,12 +126,27 @@ export const uiReaderMethods = {
                 this.setHtmlIfChanged(document.getElementById('systemFolderList'), sysFoldersHtml);
 
                 const folderCountMap = {};
+                const countedPairs = new Set();
+                this.threadCache.forEach(th => {
+                    if (this.accountScope !== 'ALL' && th.accountEmail !== this.accountScope) return;
+                    this.getThreadCustomFolderIds(th).forEach(fid => {
+                        const pair = `${th.compositeKey}::${fid}`;
+                        if (!countedPairs.has(pair)) {
+                            countedPairs.add(pair);
+                            folderCountMap[fid] = (folderCountMap[fid] || 0) + 1;
+                        }
+                    });
+                });
                 Object.entries(this.meta.threadFolders || {}).forEach(([ck, arr]) => {
                     if (this.accountScope !== 'ALL' && !ck.startsWith(`${this.accountScope}::`)) return;
                     if (Array.isArray(arr)) {
-                        for (let i = 0; i < arr.length; i++) {
-                            folderCountMap[arr[i]] = (folderCountMap[arr[i]] || 0) + 1;
-                        }
+                        arr.forEach(fid => {
+                            const pair = `${ck}::${fid}`;
+                            if (!countedPairs.has(pair) && !this.isFolderLabelSuppressed(ck, fid)) {
+                                countedPairs.add(pair);
+                                folderCountMap[fid] = (folderCountMap[fid] || 0) + 1;
+                            }
+                        });
                     }
                 });
                 const scopedFolders = this.getScopedCustomFolders();
@@ -271,22 +286,22 @@ export const uiReaderMethods = {
                                     <button type="button" onclick="app.setSearchSort('relevance')" class="${btnCls(this.searchSortBy === 'relevance')}">Best Match</button>
                                     <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy === 'date')}">Newest</button>
                                 </div>
-                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Exact whole-word vs partial match">
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Smart Match (ranks exact words first + finds partial/plural/IDs) vs strict Exact Word only">
+                                    <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Smart Match</button>
                                     <button type="button" onclick="app.setSearchPrecision(true)" class="${btnCls(this.searchExactMatch && !this.searchFallbackUsed)}">Exact Word</button>
-                                    <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Partial</button>
                                 </div>
-                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Choose whether search includes words inside attachments &amp; filenames or Mail Text Only">
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Include attachment filenames &amp; PDF/Office contents or Mail Text Only">
+                                    <button type="button" onclick="app.setSearchIncludeAttachments(true)" class="${btnCls(this.searchIncludeAttachments)} flex items-center gap-1"><i class="ph-bold ph-paperclip text-[10px]"></i><span>All + Attach</span></button>
                                     <button type="button" onclick="app.setSearchIncludeAttachments(false)" class="${btnCls(!this.searchIncludeAttachments)}">Mail Only</button>
-                                    <button type="button" onclick="app.setSearchIncludeAttachments(true)" class="${btnCls(this.searchIncludeAttachments)} flex items-center gap-1"><i class="ph-bold ph-paperclip text-[10px]"></i><span>+ Attachments</span></button>
                                 </div>
                                 <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Where to search">
                                     <button type="button" onclick="app.setSearchPlace('anywhere')" class="${btnCls(this.searchScopeMode === 'anywhere')}">Entire Mail</button>
                                     <button type="button" onclick="app.setSearchPlace('nospamtrash')" class="${btnCls(this.searchScopeMode === 'nospamtrash')}">No Spam/Trash</button>
                                     <button type="button" onclick="app.setSearchPlace('folder')" class="${btnCls(this.searchScopeMode === 'folder')}">This Folder</button>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold truncate max-w-[190px]" title="Results scoped to ${esc(this.accountScope === 'ALL' ? 'Unified Inbox (All Accounts)' : this.accountScope)}">
-                                    ${this.accountScope === 'ALL' ? `Unified (${this.accounts.length})` : esc(this.accountScope)}
-                                </span>
+                                <button type="button" onclick="app.toggleSearchAccountScope()" class="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold truncate max-w-[200px]" title="${multiAcc ? 'Click to switch between This Account and All Connected Accounts' : esc(this.accountScope)}">
+                                    ${(this.accountScope === 'ALL' || (this.searchSelectedAccounts?.length > 1)) ? `All Accounts (${this.getSearchTargetAccounts().length})` : esc(this.getSearchTargetAccounts()[0]?.email || this.accountScope)}
+                                </button>
                                 <button type="button" onclick="app.clearSearch()" class="ml-auto text-[11px] text-rose-500 hover:underline font-semibold flex items-center gap-0.5">
                                     <i class="ph-bold ph-x text-[10px]"></i> Clear
                                 </button>
@@ -511,13 +526,13 @@ export const uiReaderMethods = {
                     const checked = this.selectedKeys.has(t.compositeKey);
                     const accIdx = Math.max(0, this.accounts.findIndex(a => a.email === t.accountEmail));
                     const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (last.senderEmail || '').toLowerCase());
-                    const folderIds = this.meta.threadFolders[t.compositeKey] || [];
+                    const folderIds = this.getThreadCustomFolderIds(t);
 
                     const folderChips = folderIds.map(fid => {
                         const fObj = this.meta.customFolders.find(x => x.id === fid);
                         if (!fObj) return '';
                         const col = FOLDER_COLORS.find(c => c.id === fObj.color) || FOLDER_COLORS[0];
-                        return `<span class="text-[10px] font-medium px-1.5 py-0.2 rounded border ${col.chip}">${esc(fObj.name)}</span>`;
+                        return `<span onclick="event.stopPropagation();app.selectFolder('${esc(fObj.id)}')" class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.2 rounded border ${col.chip} hover:opacity-90 cursor-pointer" title="Tagged in ${esc(fObj.name)} — click to open folder"><i class="ph-fill ph-folder text-[10px]"></i><span>${esc(fObj.name)}</span><button type="button" onclick="event.stopPropagation();app.removeThreadFromCustomFolder('${esc(t.compositeKey)}','${esc(fObj.id)}')" class="ml-0.5 hover:text-rose-600 dark:hover:text-rose-400 inline-flex items-center" title="Remove ${esc(fObj.name)} tag"><i class="ph-bold ph-x text-[8.5px]"></i></button></span>`;
                     }).join('');
 
                     let locChip = '';
@@ -530,6 +545,8 @@ export const uiReaderMethods = {
                         else if (lbls.includes('INBOX')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Inbox</span>`;
                         else if (lbls.includes('SENT')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">Sent</span>`;
                         else locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">Archive</span>`;
+                    } else if (customF && (t.labelIds || []).includes('INBOX')) {
+                        locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Inbox</span>`;
                     }
 
                     const attMatchChip = (isSearching && t._searchMatchedAttName)
@@ -614,6 +631,7 @@ export const uiReaderMethods = {
                                 </div>
                             </div>
                             <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
+                                <button type="button" onclick="app.toggleRowFolderMenu('${esc(t.compositeKey)}', this)" class="p-1 rounded hover:bg-brand-50 dark:hover:bg-slate-700 ${folderIds.length ? 'text-brand-600 dark:text-emerald-400' : 'text-slate-500 hover:text-brand-600'}" title="Tag to Folder (Keep in Inbox) or Move to Folder"><i class="${folderIds.length ? 'ph-fill' : 'ph'} ph-folder-simple-plus text-xs"></i></button>
                                 <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-amber-50 dark:hover:bg-amber-500/20 ${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500 hover:text-amber-600 dark:hover:text-amber-400'}" title="Pin to Tasks (Select Date &amp; Time)"><i class="${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'ph-fill' : 'ph'} ph-push-pin text-xs"></i></button>
                                 ${(inTrash || this.currentFolder === 'spam' || t.inTrash || t.inSpam)
                                     ? `<button type="button" onclick="app.quickRestoreThread('${esc(t.compositeKey)}')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-[10px] font-semibold inline-flex items-center gap-1 transition-colors" title="Restore to Inbox"><i class="ph-bold ph-arrow-u-up-left text-xs"></i><span>Restore</span></button>`
@@ -646,6 +664,80 @@ export const uiReaderMethods = {
                 }
             },
 
+            setBulkFolderMode(mode) {
+                this.bulkFolderActionMode = mode === 'move' ? 'move' : 'tag';
+                const menu = document.getElementById('bulkMoveMenu');
+                if (menu && !menu.classList.contains('hidden')) {
+                    menu.innerHTML = this.buildBulkMoveMenuHtml();
+                }
+            },
+
+            buildThreadFolderMenuHtml(t, includeCategories = false) {
+                if (!t) return '';
+                const folderIds = this.getThreadCustomFolderIds(t);
+                const inInbox = (t.labelIds || []).includes('INBOX');
+                const scoped = this.getScopedCustomFolders(t.accountEmail);
+                const rows = scoped.length
+                    ? scoped.map(f => {
+                        const has = folderIds.includes(f.id);
+                        const col = FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0];
+                        return `
+                            <div class="px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center justify-between gap-1.5">
+                                <button type="button" onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', false)" class="flex items-center gap-2 min-w-0 flex-1 text-left" title="${has ? 'Tagged in ' + esc(f.name) : 'Tag &amp; Keep in Inbox'}">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
+                                    <span class="truncate font-medium text-slate-800 dark:text-slate-100">${esc(f.name)}</span>
+                                </button>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${has ? `
+                                        ${inInbox
+                                            ? `<button type="button" onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', true)" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-slate-700 dark:text-slate-200 text-[10px] font-semibold transition-colors" title="Move out of Inbox into ${esc(f.name)}">Move</button>`
+                                            : `<button type="button" onclick="app.restoreThreadToInboxKeepFolders('${esc(t.compositeKey)}')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 text-[10px] font-semibold transition-colors" title="Also keep in Inbox">+ Inbox</button>`}
+                                        <button type="button" onclick="app.removeThreadFromCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/20 dark:text-rose-300 text-[10px] font-semibold transition-colors">Remove</button>
+                                    ` : `
+                                        <button type="button" onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', false)" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 text-[10px] font-semibold transition-colors" title="Tag with ${esc(f.name)} and KEEP in Inbox">Keep</button>
+                                        <button type="button" onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', true)" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-slate-700 dark:text-slate-200 text-[10px] font-semibold transition-colors" title="Move from Inbox to ${esc(f.name)}">Move</button>
+                                    `}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<div class="px-3 py-2 text-[11px] text-slate-400 italic">No custom folders yet.</div>`;
+
+                const catsSection = includeCategories ? `
+                    <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
+                    <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Gmail Category Tab</div>
+                    ${CATEGORIES.filter(c => c.id !== 'ALL').map(c => `
+                        <button type="button" onclick="app.setThreadCategory('${esc(t.compositeKey)}','${c.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between">
+                            <span>${c.name}</span>
+                            ${t.category === c.id ? '<i class="ph-bold ph-check text-brand-600"></i>' : ''}
+                        </button>
+                    `).join('')}
+                ` : '';
+
+                return `
+                    <div class="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tag (Keep in Inbox) or Move</span>
+                    </div>
+                    <div class="py-1">${rows}</div>
+                    <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left text-brand-600 dark:text-brand-400 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700">+ New Custom Folder</button>
+                    </div>
+                    ${catsSection}
+                `;
+            },
+
+            toggleRowFolderMenu(ck, btnEl) {
+                const menu = document.getElementById('rowFolderMenu');
+                const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
+                if (!menu || !t) return;
+                const isSameOpen = !menu.classList.contains('hidden') && this._activeRowFolderCk === ck;
+                this.closeAllPopovers();
+                if (isSameOpen) return;
+                this._activeRowFolderCk = ck;
+                menu.innerHTML = this.buildThreadFolderMenuHtml(t, false);
+                this.positionFloatingPopover(menu, btnEl, true, 310);
+            },
+
             buildBulkMoveMenuHtml() {
                 const selectedThreads = [...this.selectedKeys]
                     .map(ck => this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck))
@@ -654,18 +746,36 @@ export const uiReaderMethods = {
                 const folders = selectedAccEmails.length === 1
                     ? this.getScopedCustomFolders(selectedAccEmails[0])
                     : this.getScopedCustomFolders(this.accountScope);
+                const isMoveMode = this.bulkFolderActionMode === 'move';
 
                 const itemsHtml = folders.length
-                    ? folders.map(f => `
-                        <button type="button" onclick="app.bulkMoveToFolder('${esc(f.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium transition-colors">
-                            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${(FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0]).dot}"></span>
-                            <span class="truncate">${esc(f.name)}</span>
-                        </button>
-                    `).join('')
+                    ? folders.map(f => {
+                        const col = FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0];
+                        const anyHas = selectedThreads.some(t => this.getThreadCustomFolderIds(t).includes(f.id));
+                        return `
+                            <div class="px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center justify-between gap-1.5">
+                                <button type="button" onclick="app.bulkApplyFolder('${esc(f.id)}', ${isMoveMode})" class="flex items-center gap-2 min-w-0 flex-1 text-left text-slate-700 dark:text-slate-200 font-medium">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
+                                    <span class="truncate">${esc(f.name)}</span>
+                                </button>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="app.bulkApplyFolder('${esc(f.id)}', false)" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 text-[10px] font-semibold transition-colors" title="Tag &amp; Keep in Inbox">Keep</button>
+                                    <button type="button" onclick="app.bulkApplyFolder('${esc(f.id)}', true)" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-slate-700 dark:text-slate-200 text-[10px] font-semibold transition-colors" title="Move from Inbox to ${esc(f.name)}">Move</button>
+                                    ${anyHas ? `<button type="button" onclick="app.bulkRemoveFromFolder('${esc(f.id)}')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/20 dark:text-rose-300 text-[10px] font-semibold transition-colors" title="Remove tag">×</button>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
                     : `<div class="px-3 py-2.5 text-[11px] text-slate-400 italic">No custom folders for this Mail ID yet.</div>`;
 
                 return `
-                    <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">Move ${this.selectedKeys.size} Selected To</div>
+                    <div class="px-3 py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Folder Action (${this.selectedKeys.size} Selected)</div>
+                        <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10.5px]">
+                            <button type="button" onclick="app.setBulkFolderMode('tag')" class="py-1 px-2 rounded-md font-semibold transition-colors ${!isMoveMode ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300'}">Keep in Inbox</button>
+                            <button type="button" onclick="app.setBulkFolderMode('move')" class="py-1 px-2 rounded-md font-semibold transition-colors ${isMoveMode ? 'bg-brand-600 text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300'}">Move to Folder</button>
+                        </div>
+                    </div>
                     <div class="py-1">${itemsHtml}</div>
                     <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
                         <button type="button" onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left hover:bg-brand-50 dark:hover:bg-slate-800 text-brand-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
@@ -1935,6 +2045,7 @@ export const uiReaderMethods = {
                         document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('bulkMoveMenu')?.classList.add('hidden');
+                        document.getElementById('rowFolderMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
                         document.getElementById('editorSizePopover')?.classList.add('hidden');
                     }, { passive: true });
@@ -1994,34 +2105,8 @@ export const uiReaderMethods = {
                 document.getElementById('readerDeleteBtn').title = (this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash';
                 document.getElementById('readerImportantBtn').innerHTML = `<i class="${t.important ? 'ph-fill text-amber-500' : 'ph'} ph-bookmark-simple text-lg"></i>`;
 
-                const folderIds = this.meta.threadFolders[t.compositeKey] || [];
-                document.getElementById('readerFolderMenu').innerHTML = `
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Move to Custom Folder</div>
-                    ${this.getScopedCustomFolders(t.accountEmail).map(f => {
-                        const has = folderIds.includes(f.id);
-                        const col = FOLDER_COLORS.find(c => c.id === f.color) || FOLDER_COLORS[0];
-                        return `
-                            <div class="px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between gap-2">
-                                <button onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', true);app.closeAllPopovers()" class="flex items-center gap-2 flex-1 text-left">
-                                    <span class="w-2.5 h-2.5 rounded-full ${col.dot}"></span>
-                                    <span class="truncate">${esc(f.name)}</span>
-                                </button>
-                                ${has
-                                    ? `<button onclick="app.removeThreadFromCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}')" class="text-[10px] text-rose-500 font-semibold">Remove</button>`
-                                    : `<button onclick="app.assignThreadToCustomFolder('${esc(t.compositeKey)}','${esc(f.id)}', false);app.closeAllPopovers()" class="text-[10px] text-brand-600 font-semibold">+ Tag</button>`}
-                            </div>
-                        `;
-                    }).join('')}
-                    <button onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left text-brand-600 dark:text-brand-400 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700">+ New Custom Folder</button>
-                    <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Gmail Category Tab</div>
-                    ${CATEGORIES.filter(c => c.id !== 'ALL').map(c => `
-                        <button onclick="app.setThreadCategory('${esc(t.compositeKey)}','${c.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between">
-                            <span>${c.name}</span>
-                            ${t.category === c.id ? '<i class="ph-bold ph-check text-brand-600"></i>' : ''}
-                        </button>
-                    `).join('')}
-                `;
+                const folderIds = this.getThreadCustomFolderIds(t);
+                document.getElementById('readerFolderMenu').innerHTML = this.buildThreadFolderMenuHtml(t, true);
 
                 const assignedChips = folderIds.map(fid => {
                     const fObj = this.meta.customFolders.find(x => x.id === fid);

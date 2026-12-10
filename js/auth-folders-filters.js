@@ -365,10 +365,53 @@ export const authFoldersFiltersMethods = {
                 });
             },
 
+            suppressFolderLabel(ck, folderId, ms = 45000) {
+                if (!this._suppressedFolderTags) this._suppressedFolderTags = new Map();
+                this._suppressedFolderTags.set(`${ck}::${folderId}`, Date.now() + ms);
+            },
+
+            isFolderLabelSuppressed(ck, folderId) {
+                const until = this._suppressedFolderTags?.get(`${ck}::${folderId}`);
+                if (!until) return false;
+                if (Date.now() > until) {
+                    this._suppressedFolderTags.delete(`${ck}::${folderId}`);
+                    return false;
+                }
+                return true;
+            },
+
+            getThreadCustomFolderIds(t) {
+                if (!t?.compositeKey) return [];
+                const ck = t.compositeKey;
+                const set = new Set((this.meta.threadFolders[ck] || []).filter(fid => !this.isFolderLabelSuppressed(ck, fid)));
+                const lbls = t.labelIds || [];
+                if (lbls.length && t.accountEmail) {
+                    (this.meta.customFolders || []).forEach(cf => {
+                        const gid = cf.gmailLabelIds?.[t.accountEmail];
+                        if (gid && gid !== '__pending__' && lbls.includes(gid) && !this.isFolderLabelSuppressed(ck, cf.id)) {
+                            set.add(cf.id);
+                        }
+                    });
+                }
+                const merged = [...set].filter(fid => (this.meta.customFolders || []).some(cf => cf.id === fid));
+                const prevArr = this.meta.threadFolders[ck] || [];
+                if (merged.length !== prevArr.length || merged.some((v, idx) => v !== prevArr[idx])) {
+                    this.meta.threadFolders[ck] = merged;
+                }
+                return merged;
+            },
+
             getScopedCustomFolders(scope = this.accountScope) {
                 const folders = this.meta.customFolders || [];
                 if (!scope || scope === 'ALL') return folders;
-                return folders.filter(cf => Boolean(cf.gmailLabelIds && cf.gmailLabelIds[scope]));
+                const usedInScope = new Set();
+                Object.entries(this.meta.threadFolders || {}).forEach(([ck, arr]) => {
+                    if (ck.startsWith(`${scope}::`) && Array.isArray(arr)) arr.forEach(fid => usedInScope.add(fid));
+                });
+                return folders.filter(cf => {
+                    const map = cf.gmailLabelIds || {};
+                    return Boolean(map[scope]) || Object.keys(map).length === 0 || usedInScope.has(cf.id);
+                });
             },
 
             async syncGmailLabelsWithCustomFolders() {
@@ -379,25 +422,21 @@ export const authFoldersFiltersMethods = {
                         const userLabels = (data.labels || []).filter(l => l.type === 'user' && !l.name.startsWith('CATEGORY_'));
                         const validLabelIds = new Set(userLabels.map(l => l.id));
 
-                        // Prune stale label mappings for this account if deleted in Gmail
                         for (const cf of this.meta.customFolders) {
-                            if (cf.gmailLabelIds?.[acc.email] && !validLabelIds.has(cf.gmailLabelIds[acc.email])) {
+                            const curId = cf.gmailLabelIds?.[acc.email];
+                            if (curId && curId !== '__pending__' && !validLabelIds.has(curId)) {
                                 delete cf.gmailLabelIds[acc.email];
                             }
                         }
 
-                        // Link existing folders that match by name or labelId for this account
                         for (const cf of this.meta.customFolders) {
                             cf.gmailLabelIds = cf.gmailLabelIds || {};
-                            if (cf.gmailLabelIds[acc.email]) continue;
+                            if (cf.gmailLabelIds[acc.email] && cf.gmailLabelIds[acc.email] !== '__pending__') continue;
                             const match = userLabels.find(l => l.name.toLowerCase() === cf.name.toLowerCase());
-                            if (match) {
-                                cf.gmailLabelIds[acc.email] = match.id;
-                            }
+                            if (match) cf.gmailLabelIds[acc.email] = match.id;
                         }
 
-                        // Import this account's own Gmail user labels as account-scoped custom folders
-                        userLabels.slice(0, 25).forEach((gl, idx) => {
+                        userLabels.slice(0, 40).forEach((gl, idx) => {
                             const alreadyLinkedToAcc = this.meta.customFolders.find(c => c.gmailLabelIds?.[acc.email] === gl.id);
                             if (alreadyLinkedToAcc) {
                                 alreadyLinkedToAcc.name = gl.name;
@@ -419,21 +458,29 @@ export const authFoldersFiltersMethods = {
                     } catch (_) {}
                 }
 
-                // Remove unlinked starter placeholder folders once real account labels exist
-                const hasRealAccountFolders = this.meta.customFolders.some(cf => cf.gmailLabelIds && Object.keys(cf.gmailLabelIds).length > 0);
+                const usedFolderIds = new Set(Object.values(this.meta.threadFolders || {}).flat());
+                const hasRealAccountFolders = this.meta.customFolders.some(cf =>
+                    cf.gmailLabelIds && Object.values(cf.gmailLabelIds).some(v => v && v !== '__pending__')
+                );
                 if (hasRealAccountFolders) {
                     this.meta.customFolders = this.meta.customFolders.filter(cf =>
-                        !defaultStarterIds.has(cf.id) || (cf.gmailLabelIds && Object.keys(cf.gmailLabelIds).length > 0)
+                        !defaultStarterIds.has(cf.id) ||
+                        usedFolderIds.has(cf.id) ||
+                        (cf.gmailLabelIds && Object.keys(cf.gmailLabelIds).length > 0)
                     );
                 }
 
-                this.saveMeta();
+                this.threadCache.forEach(th => { this.getThreadCustomFolderIds(th); });
+                this.saveMeta(false, false);
                 this.renderSidebar();
+                this.renderThreadList();
+                if (this.activeKey) this.renderReader();
             },
 
             async ensureGmailLabelForFolder(folderObj, email) {
                 folderObj.gmailLabelIds = folderObj.gmailLabelIds || {};
-                if (folderObj.gmailLabelIds[email]) return folderObj.gmailLabelIds[email];
+                const existing = folderObj.gmailLabelIds[email];
+                if (existing && existing !== '__pending__') return existing;
                 try {
                     const created = await this.gmailReq(email, '/labels', {
                         method: 'POST',
@@ -448,7 +495,17 @@ export const authFoldersFiltersMethods = {
                         this.saveMeta();
                         return created.id;
                     }
-                } catch (_) {}
+                } catch (_) {
+                    try {
+                        const list = await this.gmailReq(email, '/labels');
+                        const match = (list.labels || []).find(l => l.name?.toLowerCase() === folderObj.name.toLowerCase());
+                        if (match?.id) {
+                            folderObj.gmailLabelIds[email] = match.id;
+                            this.saveMeta();
+                            return match.id;
+                        }
+                    } catch (_) {}
+                }
                 return null;
             },
 
@@ -640,15 +697,37 @@ export const authFoldersFiltersMethods = {
             deleteCustomFolder(folderId) {
                 const f = this.meta.customFolders.find(x => x.id === folderId);
                 if (!f) return;
-                this.confirm(`Delete Folder "${f.name}"?`, `Conversations inside "${f.name}" will NOT be deleted, only the folder grouping is removed.`, async () => {
+                this.confirm(`Delete Folder "${f.name}"?`, `Conversations inside "${f.name}" will NOT be deleted — any mail moved out of Inbox into "${f.name}" will return safely to Inbox.`, async () => {
+                    const affectedKeys = Object.entries(this.meta.threadFolders || {})
+                        .filter(([, arr]) => Array.isArray(arr) && arr.includes(folderId))
+                        .map(([ck]) => ck);
+
                     this.meta.customFolders = this.meta.customFolders.filter(x => x.id !== folderId);
-                    Object.keys(this.meta.threadFolders).forEach(k => {
-                        this.meta.threadFolders[k] = (this.meta.threadFolders[k] || []).filter(id => id !== folderId);
+                    affectedKeys.forEach(ck => {
+                        const rem = (this.meta.threadFolders[ck] || []).filter(id => id !== folderId);
+                        this.meta.threadFolders[ck] = rem;
+                        const th = this.threadCache.get(ck);
+                        if (th && rem.length === 0) {
+                            const lbls = th.labelIds || [];
+                            if (!lbls.includes('INBOX') && !lbls.includes('TRASH') && !lbls.includes('SPAM') && !lbls.includes('DRAFT')) {
+                                th.labelIds = [...lbls, 'INBOX'];
+                                this.replaceThreadEverywhere(th);
+                                const gid = f.gmailLabelIds?.[th.accountEmail];
+                                this.gmailReq(th.accountEmail, `/threads/${th.id}/modify`, {
+                                    method: 'POST',
+                                    body: JSON.stringify({ addLabelIds: ['INBOX'], ...(gid && gid !== '__pending__' ? { removeLabelIds: [gid] } : {}) })
+                                }).catch(() => {});
+                            }
+                        }
+                    });
+                    ['ALL', ...this.accounts.map(a => a.email)].forEach(sc => {
+                        this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', ''));
+                        this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
                     });
                     if (this.currentFolder === folderId) this.currentFolder = 'inbox';
-                    this.saveMeta();
+                    this.saveMeta(true);
                     this.renderAll();
-                    await this.loadCurrentMailbox();
+                    await this.loadCurrentMailbox(true);
                 });
             },
 
@@ -665,43 +744,77 @@ export const authFoldersFiltersMethods = {
                 });
             },
 
+            upsertThreadIntoViewCache(vk, threadObj) {
+                if (!vk || !threadObj?.compositeKey) return;
+                if (this.viewMap.has(vk)) {
+                    const next = [threadObj, ...this.viewMap.get(vk).filter(x => x.compositeKey !== threadObj.compositeKey)]
+                        .sort((a, b) => b.lastDate - a.lastDate);
+                    this.viewMap.set(vk, next);
+                    this.folderCache.set(vk, next.map(x => x.compositeKey));
+                }
+            },
+
             async assignThreadToCustomFolder(compositeKey, folderId, skipInbox = false, silent = false) {
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 const folder = this.meta.customFolders.find(f => f.id === folderId);
                 if (!t || !folder) return;
 
-                // 0ms Optimistic State & UI Update
-                const cur = new Set(this.meta.threadFolders[compositeKey] || []);
+                this._suppressedFolderTags?.delete(`${compositeKey}::${folderId}`);
+                folder.gmailLabelIds = folder.gmailLabelIds || {};
+                if (!folder.gmailLabelIds[t.accountEmail]) {
+                    folder.gmailLabelIds[t.accountEmail] = '__pending__';
+                }
+
+                const cur = new Set(this.getThreadCustomFolderIds(t));
                 cur.add(folderId);
                 this.meta.threadFolders[compositeKey] = [...cur];
+
+                const knownGid = folder.gmailLabelIds[t.accountEmail];
+                if (knownGid && knownGid !== '__pending__' && !(t.labelIds || []).includes(knownGid)) {
+                    t.labelIds = [...(t.labelIds || []), knownGid];
+                }
+
                 ['ALL', t.accountEmail].forEach(sc => {
-                    this.completedViews.delete(this.getViewCacheKey(sc, folderId, 'ALL', ''));
+                    const folderVk = this.getViewCacheKey(sc, folderId, 'ALL', '');
+                    if (this.viewMap.has(folderVk)) {
+                        this.upsertThreadIntoViewCache(folderVk, t);
+                    } else {
+                        this.completedViews.delete(folderVk);
+                    }
+                    this.upsertThreadIntoViewCache(this.getViewCacheKey(sc, 'allmail', 'ALL', ''), t);
                 });
 
                 if (skipInbox) {
                     t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
                     this.removeThreadFromSessionViews(compositeKey, vk => vk.includes('::inbox::'));
-                    if (this.currentFolder === 'inbox') {
+                    if (this.currentFolder === 'inbox' && !this.searchQuery) {
                         this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
                         if (this.activeKey === compositeKey) this.activeKey = null;
                     }
+                } else {
+                    this.replaceThreadEverywhere(t);
                 }
-                this.saveMeta();
+
+                this.saveMeta(true);
                 if (!silent) {
                     this.closeAllPopovers();
                     this.updateSplitPaneLayout();
                     this.renderSidebar();
                     this.renderThreadList();
                     if (this.activeKey) this.renderReader();
-                    this.toast(`${skipInbox ? 'Moved' : 'Tagged'} to "${folder.name}"`);
+                    this.toast(skipInbox
+                        ? `Moved from Inbox to "${folder.name}"`
+                        : `Tagged with "${folder.name}" (Kept in Inbox)`);
                 }
 
-                // Non-blocking background Gmail API sync
                 (async () => {
                     const existingLbl = folder.gmailLabelIds?.[t.accountEmail];
                     const labelId = (existingLbl && existingLbl !== '__pending__')
                         ? existingLbl
                         : await this.ensureGmailLabelForFolder(folder, t.accountEmail);
+                    if (labelId && !(t.labelIds || []).includes(labelId)) {
+                        t.labelIds = [...(t.labelIds || []), labelId];
+                    }
                     const addLabelIds = labelId ? [labelId] : [];
                     const removeLabelIds = skipInbox ? ['INBOX'] : [];
                     if (addLabelIds.length || removeLabelIds.length) {
@@ -713,28 +826,101 @@ export const authFoldersFiltersMethods = {
                 })();
             },
 
-            async removeThreadFromCustomFolder(compositeKey, folderId) {
+            async restoreThreadToInboxKeepFolders(compositeKey) {
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
-                const folder = this.meta.customFolders.find(f => f.id === folderId);
-                this.meta.threadFolders[compositeKey] = (this.meta.threadFolders[compositeKey] || []).filter(id => id !== folderId);
-                this.removeThreadFromSessionViews(compositeKey, vk => vk.includes(`::${folderId}::`));
-                if (this.currentFolder === folderId) {
-                    this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
-                    if (this.activeKey === compositeKey) this.activeKey = null;
+                if (!t) return;
+                if (!(t.labelIds || []).includes('INBOX')) {
+                    t.labelIds = [...(t.labelIds || []), 'INBOX'];
                 }
+                ['ALL', t.accountEmail].forEach(sc => {
+                    ['ALL', t.category || 'PRIMARY'].forEach(cat => {
+                        const inboxVk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                        if (this.viewMap.has(inboxVk)) this.upsertThreadIntoViewCache(inboxVk, t);
+                        else this.completedViews.delete(inboxVk);
+                    });
+                });
+                this.replaceThreadEverywhere(t);
                 this.closeAllPopovers();
-                this.saveMeta();
-                this.updateSplitPaneLayout();
                 this.renderSidebar();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
+                this.toast('Also added back to Inbox (folder tag kept)');
+                await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                    method: 'POST',
+                    body: JSON.stringify({ addLabelIds: ['INBOX'] })
+                }).catch(() => {});
+            },
+
+            async removeThreadFromCustomFolder(compositeKey, folderId, silent = false) {
+                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                const folder = this.meta.customFolders.find(f => f.id === folderId);
+                this.suppressFolderLabel(compositeKey, folderId, 45000);
+
+                const remainingFolders = (this.getThreadCustomFolderIds(t || { compositeKey })).filter(id => id !== folderId);
+                this.meta.threadFolders[compositeKey] = remainingFolders;
+                this.removeThreadFromSessionViews(compositeKey, vk => vk.includes(`::${folderId}::`));
 
                 const gid = folder?.gmailLabelIds?.[t?.accountEmail];
                 if (t && gid && gid !== '__pending__') {
-                    this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                        method: 'POST',
-                        body: JSON.stringify({ removeLabelIds: [gid] })
-                    }).catch(() => {});
+                    t.labelIds = (t.labelIds || []).filter(l => l !== gid);
+                    (t.messages || []).forEach(m => {
+                        m.labelIds = (m.labelIds || []).filter(l => l !== gid);
+                    });
+                }
+
+                // Anti-Vanish Protection: if mail was moved out of Inbox and has no remaining custom folders, return it safely to Inbox!
+                let restoredToInbox = false;
+                if (t) {
+                    const lbls = t.labelIds || [];
+                    const inTrashSpamDraft = Boolean(t.inTrash || t.inSpam || t.isDraft || lbls.includes('TRASH') || lbls.includes('SPAM') || lbls.includes('DRAFT'));
+                    if (!lbls.includes('INBOX') && !inTrashSpamDraft && remainingFolders.length === 0) {
+                        restoredToInbox = true;
+                        t.labelIds = [...lbls, 'INBOX'];
+                        ['ALL', t.accountEmail].forEach(sc => {
+                            ['ALL', t.category || 'PRIMARY'].forEach(cat => {
+                                const inboxVk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                                if (this.viewMap.has(inboxVk)) this.upsertThreadIntoViewCache(inboxVk, t);
+                                else this.completedViews.delete(inboxVk);
+                            });
+                            const allVk = this.getViewCacheKey(sc, 'allmail', 'ALL', '');
+                            if (this.viewMap.has(allVk)) this.upsertThreadIntoViewCache(allVk, t);
+                            else this.completedViews.delete(allVk);
+                        });
+                    } else if (!inTrashSpamDraft) {
+                        ['ALL', t.accountEmail].forEach(sc => {
+                            const allVk = this.getViewCacheKey(sc, 'allmail', 'ALL', '');
+                            if (this.viewMap.has(allVk)) this.upsertThreadIntoViewCache(allVk, t);
+                        });
+                    }
+                    this.replaceThreadEverywhere(t);
+                }
+
+                if (this.currentFolder === folderId && !this.searchQuery) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
+                    if (this.activeKey === compositeKey) this.activeKey = null;
+                }
+
+                this.saveMeta(true);
+                if (!silent) {
+                    this.closeAllPopovers();
+                    this.updateSplitPaneLayout();
+                    this.renderSidebar();
+                    this.renderThreadList();
+                    if (this.activeKey) this.renderReader();
+                    this.toast(restoredToInbox
+                        ? `Removed "${folder?.name || 'folder'}" tag — mail returned to Inbox`
+                        : `Removed "${folder?.name || 'folder'}" tag`);
+                }
+
+                if (t) {
+                    const removeLabelIds = (gid && gid !== '__pending__') ? [gid] : [];
+                    const addLabelIds = restoredToInbox ? ['INBOX'] : [];
+                    if (removeLabelIds.length || addLabelIds.length) {
+                        this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                            method: 'POST',
+                            body: JSON.stringify({ addLabelIds, removeLabelIds })
+                        }).catch(() => {});
+                    }
                 }
             },
 

@@ -38,7 +38,7 @@ export const mailboxSyncMethods = {
                 this.threadCache.forEach((t, ck) => {
                     if (scope !== 'ALL' && t.accountEmail !== scope) return;
                     if (customF) {
-                        if ((this.meta.threadFolders[ck] || []).includes(customF.id)) out.push(t);
+                        if (this.getThreadCustomFolderIds(t).includes(customF.id)) out.push(t);
                         return;
                     }
                     const lbls = t.labelIds || [];
@@ -232,7 +232,7 @@ export const mailboxSyncMethods = {
 
                 this.meta.customFolders.forEach(cf => {
                     const gid = cf.gmailLabelIds?.[email];
-                    if (gid && allLabels.has(gid)) {
+                    if (gid && gid !== '__pending__' && allLabels.has(gid) && !this.isFolderLabelSuppressed(ck, cf.id)) {
                         const set = new Set(this.meta.threadFolders[ck] || []);
                         set.add(cf.id);
                         this.meta.threadFolders[ck] = [...set];
@@ -686,14 +686,13 @@ export const mailboxSyncMethods = {
             },
 
             buildCompiledSearchQueriesForAccount(ast, email, useExact) {
-                // Determine location clause
                 let locClause = '';
                 let includeSpamTrash = false;
 
                 if (ast.hasExplicitLocation) {
                     includeSpamTrash = ast.explicitSpamOrTrash;
                 } else if (this.searchScopeMode === 'anywhere') {
-                    locClause = 'in:anywhere';
+                    locClause = '';
                     includeSpamTrash = true;
                 } else if (this.searchScopeMode === 'nospamtrash') {
                     locClause = '-in:spam -in:trash';
@@ -709,46 +708,37 @@ export const mailboxSyncMethods = {
                     }
                 }
 
-                // Build verbatim vs broad query string
                 const qParts = [];
                 if (locClause) qParts.push(locClause);
 
-                ast.operators.forEach(op => {
-                    if (op.opName === 'subject' && !op.isNeg && useExact && op.cleanVal) {
-                        const subWords = op.cleanVal.match(/"[^"]+"|\S+/g) || [op.cleanVal];
-                        const wrapped = subWords.map(w => /^".*"$/.test(w) || w === 'OR' ? w : `"${w.replace(/"/g, '')}"`).join(' ');
-                        qParts.push(`subject:(${wrapped})`);
-                    } else {
-                        qParts.push(op.rawToken);
-                    }
-                });
-
-                ast.quotedPhrases.forEach(ph => qParts.push(`"${ph.replace(/"/g, '')}"`));
-
-                if (ast.plainWords.length) {
-                    if (ast.hasOr) {
-                        // Preserve OR structure across raw query when OR is used
-                        const rawRebuilt = ast.raw
-                            .replace(/\b([a-zA-Z0-9_\u00C0-\u024F\u0980-\u09FF-]+)\b/g, (m) => {
-                                if (m === 'OR' || m === 'AND') return m;
-                                return useExact ? `"${m}"` : m;
-                            });
-                        const finalOrQ = [locClause, rawRebuilt].filter(Boolean).join(' ').trim();
-                        return { primaryQuery: finalOrQ, headerBoostQuery: '', includeSpamTrash };
-                    }
-                    ast.plainWords.forEach(w => {
-                        const safeW = w.replace(/"/g, '');
-                        qParts.push(useExact ? `"${safeW}"` : safeW);
+                if (ast.tokens?.length) {
+                    ast.tokens.forEach(tk => {
+                        if (tk.kind === 'or') {
+                            qParts.push('OR');
+                        } else if (tk.kind === 'neg') {
+                            qParts.push(tk.val.includes(' ') ? `-"${tk.val.replace(/"/g, '')}"` : `-${tk.val}`);
+                        } else if (tk.kind === 'op') {
+                            const op = tk.op;
+                            if (op.opName === 'in' && op.cleanVal.toLowerCase() === 'anywhere' && !op.isNeg) {
+                                includeSpamTrash = true;
+                            } else if (op.opName === 'subject' && !op.isNeg && useExact && op.cleanVal) {
+                                const subWords = op.cleanVal.match(/"[^"]+"|\S+/g) || [op.cleanVal];
+                                const wrapped = subWords.map(w => /^".*"$/.test(w) || w === 'OR' ? w : `"${w.replace(/"/g, '')}"`).join(' ');
+                                qParts.push(`subject:(${wrapped})`);
+                            } else {
+                                qParts.push(op.rawToken);
+                            }
+                        } else if (tk.kind === 'phrase') {
+                            qParts.push(`"${tk.val.replace(/"/g, '')}"`);
+                        } else if (tk.kind === 'word') {
+                            const safeW = tk.val.replace(/"/g, '');
+                            qParts.push(useExact ? `"${safeW}"` : safeW);
+                        }
                     });
                 }
 
-                ast.excludedTerms.forEach(ex => {
-                    qParts.push(ex.includes(' ') ? `-"${ex.replace(/"/g, '')}"` : `-${ex}`);
-                });
+                const primaryQuery = qParts.join(' ').replace(/\bOR\s+$/i, '').replace(/^\s*OR\b/i, '').trim();
 
-                const primaryQuery = qParts.join(' ').trim();
-
-                // High-signal parallel boost query: guarantees Subject, Sender, Recipient, and Attachment-Name matches from ANY year are always retrieved!
                 let headerBoostQuery = '';
                 const boostTerms = [...ast.quotedPhrases, ...ast.plainWords].map(x => x.replace(/"/g, '').trim()).filter(Boolean);
                 if (boostTerms.length > 0 && boostTerms.length <= 4 && !ast.operators.length) {
@@ -758,8 +748,18 @@ export const mailboxSyncMethods = {
                         `subject:(${phraseJoined})`,
                         boostTerms.length === 1 ? `from:(${firstW})` : `(from:(${firstW}) ${phraseJoined})`,
                         boostTerms.length === 1 ? `to:(${firstW})` : `(to:(${firstW}) ${phraseJoined})`,
-                        ...(this.searchIncludeAttachments ? [`filename:(${firstW})`] : [])
+                        `filename:(${firstW})`
                     ];
+
+                    const fullNeedle = boostTerms.join(' ').toLowerCase();
+                    const matchedContactEmails = this.getUnifiedContacts(email)
+                        .filter(c => (c.name || '').toLowerCase().includes(fullNeedle) || boostTerms.every(bt => (c.name || '').toLowerCase().includes(bt.toLowerCase())))
+                        .slice(0, 4)
+                        .map(c => c.email);
+                    matchedContactEmails.forEach(em => {
+                        boostClauses.push(`from:${em}`, `to:${em}`);
+                    });
+
                     const negSuffix = ast.excludedTerms.map(ex => ex.includes(' ') ? `-"${ex}"` : `-${ex}`).join(' ');
                     headerBoostQuery = [locClause, `(${boostClauses.join(' OR ')})`, negSuffix].filter(Boolean).join(' ').trim();
                 }
@@ -778,67 +778,11 @@ export const mailboxSyncMethods = {
                 });
                 if (!needIds.length) return;
 
-                const chunks = [];
-                for (let i = 0; i < needIds.length; i += 35) chunks.push(needIds.slice(i, i + 35));
-
-                await batchRun(chunks, 3, async (chunkIds) => {
-                    const boundary = `pm_sbody_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-                    const bodyParts = chunkIds.map((tid, idx) =>
-                        [
-                            `--${boundary}`,
-                            'Content-Type: application/http',
-                            `Content-ID: <s${idx}>`,
-                            '',
-                            `GET /gmail/v1/users/me/threads/${tid}?format=full`,
-                            ''
-                        ].join('\r\n')
-                    ).join('\r\n') + `\r\n--${boundary}--`;
-
-                    const remaining = new Set(chunkIds);
+                await batchRun(needIds, 10, async (tid) => {
                     try {
-                        const res = await fetch('https://www.googleapis.com/batch/gmail/v1', {
-                            method: 'POST',
-                            headers: {
-                                Authorization: `Bearer ${acc.accessToken}`,
-                                'Content-Type': `multipart/mixed; boundary=${boundary}`
-                            },
-                            body: bodyParts
-                        });
-                        if (res.ok) {
-                            const ct = res.headers.get('content-type') || '';
-                            const bMatch = ct.match(/boundary=([^;]+)/i);
-                            const respBoundary = bMatch ? bMatch[1].replace(/^"|"$/g, '').trim() : '';
-                            const rawText = await res.text();
-                            if (respBoundary && rawText.includes(`--${respBoundary}`)) {
-                                const parts = rawText.split(`--${respBoundary}`);
-                                const parsedObjs = [];
-                                for (const part of parts) {
-                                    const jStart = part.indexOf('{');
-                                    const jEnd = part.lastIndexOf('}');
-                                    if (jStart !== -1 && jEnd > jStart) {
-                                        try {
-                                            const obj = JSON.parse(part.slice(jStart, jEnd + 1));
-                                            if (obj?.id && obj?.messages) {
-                                                remaining.delete(obj.id);
-                                                parsedObjs.push(obj);
-                                            }
-                                        } catch (_) {}
-                                    }
-                                }
-                                await Promise.all(parsedObjs.map(obj => this.enrichThreadWithRawSearchPayload(email, obj)));
-                            }
-                        }
+                        const raw = await this.gmailReq(email, `/threads/${tid}?format=full`);
+                        if (raw?.id) await this.enrichThreadWithRawSearchPayload(email, raw);
                     } catch (_) {}
-
-                    // Fallback individual fetch for any missed in chunk (capped cleanly)
-                    if (remaining.size > 0) {
-                        await batchRun([...remaining].slice(0, 25), 8, async (tid) => {
-                            try {
-                                const raw = await this.gmailReq(email, `/threads/${tid}?format=full`);
-                                if (raw?.id) await this.enrichThreadWithRawSearchPayload(email, raw);
-                            } catch (_) {}
-                        });
-                    }
                 });
             },
 
@@ -851,7 +795,6 @@ export const mailboxSyncMethods = {
                 if (!th) return null;
 
                 const rawMsgs = rawThread.messages || [];
-                // Hydrate any oversized text/html or text/plain body parts stored as body.attachmentId (without filename)
                 const largeBodyParts = [];
                 rawMsgs.forEach(rm => {
                     function findLargeTextBody(p) {
@@ -896,13 +839,93 @@ export const mailboxSyncMethods = {
                 return th;
             },
 
+            threadSatisfiesSingleOperator(t, op, senderText, recipText, subjectText, attText, useExact) {
+                const v = (op.cleanVal || '').trim();
+                const vLow = v.toLowerCase();
+                const lbls = t.labelIds || [];
+                let matched = true;
+
+                if (op.opName === 'from') {
+                    const alts = v.split(/\s+OR\s+/i).map(s => s.replace(/^"+|"+$/g, '').trim()).filter(Boolean);
+                    matched = alts.some(a => hasTermMatch(senderText, a, false));
+                } else if (['to', 'cc', 'bcc'].includes(op.opName)) {
+                    const alts = v.split(/\s+OR\s+/i).map(s => s.replace(/^"+|"+$/g, '').trim()).filter(Boolean);
+                    matched = alts.some(a => hasTermMatch(recipText, a, false));
+                } else if (op.opName === 'subject') {
+                    const words = v.split(/\s+OR\s+|\s+/i).map(s => s.replace(/^"+|"+$/g, '').trim()).filter(Boolean);
+                    matched = v.includes(' OR ')
+                        ? words.some(w => hasTermMatch(subjectText, w, useExact))
+                        : words.every(w => hasTermMatch(subjectText, w, useExact));
+                } else if (op.opName === 'filename') {
+                    matched = hasTermMatch(attText, v, false) || Boolean(t._fromPrimaryGmailSearch && t.hasAttachment);
+                } else if (op.opName === 'is') {
+                    if (vLow === 'unread') matched = Boolean(t.unread);
+                    else if (vLow === 'read') matched = !t.unread;
+                    else if (vLow === 'starred') matched = Boolean(t.starred || lbls.includes('STARRED'));
+                    else if (vLow === 'important') matched = Boolean(t.important || lbls.includes('IMPORTANT'));
+                    else if (vLow === 'draft' || vLow === 'drafts') matched = Boolean(t.isDraft || lbls.includes('DRAFT'));
+                    else if (vLow === 'sent') matched = this.threadHasSentMessage(t);
+                } else if (op.opName === 'has') {
+                    if (vLow === 'attachment') matched = Boolean(t.hasAttachment || attText.length > 0);
+                    else if (vLow === 'userlabels') matched = this.getThreadCustomFolderIds(t).length > 0;
+                    else if (vLow === 'nouserlabels') matched = this.getThreadCustomFolderIds(t).length === 0;
+                } else if (op.opName === 'in') {
+                    if (vLow === 'inbox') matched = lbls.includes('INBOX');
+                    else if (vLow === 'sent') matched = this.threadHasSentMessage(t);
+                    else if (vLow === 'draft' || vLow === 'drafts') matched = Boolean(t.isDraft || lbls.includes('DRAFT'));
+                    else if (vLow === 'trash') matched = Boolean(t.inTrash || lbls.includes('TRASH'));
+                    else if (vLow === 'spam') matched = Boolean(t.inSpam || lbls.includes('SPAM'));
+                    else if (vLow === 'starred') matched = Boolean(t.starred || lbls.includes('STARRED'));
+                    else if (vLow === 'important') matched = Boolean(t.important || lbls.includes('IMPORTANT'));
+                    else if (vLow === 'anywhere') matched = true;
+                } else if (op.opName === 'label') {
+                    const folderNames = this.getThreadCustomFolderIds(t)
+                        .map(fid => this.meta.customFolders.find(cf => cf.id === fid)?.name?.toLowerCase())
+                        .filter(Boolean);
+                    matched = folderNames.includes(vLow) || lbls.some(l => l.toLowerCase() === vLow);
+                } else if (op.opName === 'category') {
+                    matched = (t.category || '').toLowerCase() === vLow || (vLow === 'personal' && t.category === 'PRIMARY');
+                } else if (op.opName === 'newer_than' || op.opName === 'older_than') {
+                    const dm = vLow.match(/^(\d+)\s*([dmy])$/);
+                    if (dm) {
+                        const mult = dm[2] === 'y' ? 365 : (dm[2] === 'm' ? 30 : 1);
+                        const cutoff = Date.now() - Number(dm[1]) * mult * 86400000;
+                        matched = op.opName === 'newer_than' ? (t.lastDate >= cutoff) : (t.lastDate < cutoff);
+                    }
+                } else if (op.opName === 'after' || op.opName === 'newer') {
+                    const ts = Date.parse(v.replace(/\//g, '-'));
+                    if (!isNaN(ts)) matched = t.lastDate >= ts;
+                } else if (op.opName === 'before' || op.opName === 'older') {
+                    const ts = Date.parse(v.replace(/\//g, '-'));
+                    if (!isNaN(ts)) matched = t.lastDate < (ts + 86400000);
+                } else if (op.opName === 'larger' || op.opName === 'smaller' || op.opName === 'size') {
+                    matched = Boolean(t._fromPrimaryGmailSearch);
+                }
+
+                return op.isNeg ? !matched : matched;
+            },
+
             evaluateAndScoreThreadForSearch(t, ast, useExact) {
                 if (!t) return { valid: false, score: 0 };
 
                 const msgs = t.messages || [];
                 const subjectText = `${t.subject || ''} ${msgs.map(m => m.subject || '').join(' ')}`.trim();
-                const senderText = msgs.map(m => `${m.senderName || ''} ${m.senderEmail || ''}`).join(' ');
-                const recipText = msgs.map(m => `${m.to || ''} ${m.cc || ''} ${m.bcc || ''}`).join(' ');
+
+                const senderParts = [];
+                const recipParts = [];
+                msgs.forEach(m => {
+                    const sInfo = this.resolveContactDetails?.(m.senderEmail || '', m.senderName || '');
+                    senderParts.push(m.senderName || '', m.senderEmail || '', sInfo?.name || '', sInfo?.company || '');
+                    const rawR = `${m.to || ''}, ${m.cc || ''}, ${m.bcc || ''}`;
+                    recipParts.push(rawR);
+                    extractEmailsFromHeader(rawR).forEach(r => {
+                        const rInfo = this.resolveContactDetails?.(r.email, r.name);
+                        if (rInfo?.name) recipParts.push(rInfo.name);
+                    });
+                });
+                const senderText = senderParts.join(' ');
+                const recipText = recipParts.join(' ');
+
                 const attNamesArr = [
                     ...(t._allAttNames || []),
                     ...(t.attachments || []).map(a => a.name || ''),
@@ -912,46 +935,30 @@ export const mailboxSyncMethods = {
                 const bodyText = msgs.map(m => m.plainBodyText || m.snippet || '').join(' \n ');
                 const fullVisibleHaystack = `${subjectText} \n ${senderText} \n ${recipText} \n ${attText} \n ${bodyText}`;
 
-                // 1. Strict Exclusion Check (-word)
+                const opNegSet = new Set(ast.operators.filter(o => o.isNeg).map(o => o.cleanVal));
                 for (const ex of ast.excludedTerms) {
+                    if (opNegSet.has(ex)) continue;
                     if (hasTermMatch(fullVisibleHaystack, ex, false)) {
                         return { valid: false, score: 0 };
                     }
                 }
 
-                // 2. Strict Field Operator Verification (from:, to:, subject:, filename:)
-                for (const ft of ast.fromTerms) {
-                    const subAlts = ft.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
-                    if (!subAlts.some(a => hasTermMatch(senderText, a, false))) return { valid: false, score: 0 };
-                }
-                for (const tt of ast.toTerms) {
-                    const subAlts = tt.split(/\s+OR\s+/i).map(s => s.trim()).filter(Boolean);
-                    if (!subAlts.some(a => hasTermMatch(recipText, a, false))) return { valid: false, score: 0 };
-                }
-                for (const st of ast.subjectTerms) {
-                    if (!hasTermMatch(subjectText, st, useExact)) return { valid: false, score: 0 };
-                }
-                for (const fn of ast.filenameTerms) {
-                    if (!hasTermMatch(attText, fn, false)) return { valid: false, score: 0 };
+                if (ast.operators.length > 0) {
+                    const groups = [];
+                    ast.operators.forEach(op => {
+                        const res = this.threadSatisfiesSingleOperator(t, op, senderText, recipText, subjectText, attText, useExact);
+                        if (op.orWithPrev && groups.length > 0) {
+                            groups[groups.length - 1].push(res);
+                        } else {
+                            groups.push([res]);
+                        }
+                    });
+                    const allGroupsPass = groups.every(grp => grp.some(Boolean));
+                    if (!allGroupsPass) return { valid: false, score: 0 };
                 }
 
-                // Additional state operators (is:unread, is:starred, is:important, has:attachment)
-                for (const op of ast.operators) {
-                    if (op.isNeg) continue;
-                    if (op.opName === 'is') {
-                        const v = op.cleanVal.toLowerCase();
-                        if (v === 'unread' && !t.unread) return { valid: false, score: 0 };
-                        if (v === 'read' && t.unread) return { valid: false, score: 0 };
-                        if (v === 'starred' && !t.starred) return { valid: false, score: 0 };
-                        if (v === 'important' && !t.important) return { valid: false, score: 0 };
-                    } else if (op.opName === 'has' && op.cleanVal.toLowerCase() === 'attachment' && !t.hasAttachment) {
-                        return { valid: false, score: 0 };
-                    }
-                }
-
-                // 3. Keyword / Phrase Precision Verification & Multi-Factor Relevance Scoring
                 const contentTerms = [...ast.quotedPhrases, ...ast.plainWords];
-                const allowAttachmentMatches = Boolean(this.searchIncludeAttachments);
+                const allowAttachmentBodyMatches = Boolean(this.searchIncludeAttachments);
                 let score = 0;
                 const matchedMsgIds = new Set();
                 let matchedAttName = '';
@@ -961,23 +968,27 @@ export const mailboxSyncMethods = {
                     let matchedTermsCount = 0;
                     for (const term of contentTerms) {
                         const isQuoted = ast.quotedPhrases.includes(term);
-                        const effExact = isQuoted ? true : useExact;
+                        const strictTerm = isQuoted ? true : Boolean(useExact);
 
-                        const inSub = countTermMatches(subjectText, term, effExact);
-                        const inSender = countTermMatches(senderText, term, effExact) || (!isQuoted && senderText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
-                        const inAtt = allowAttachmentMatches ? countTermMatches(attText, term, false) : 0;
-                        const inRecip = countTermMatches(recipText, term, effExact) || (!isQuoted && recipText.toLowerCase().includes(term.toLowerCase()) ? 1 : 0);
+                        const inSub = countTermMatches(subjectText, term, strictTerm);
+                        const inSubExactBonus = (!strictTerm && countTermMatches(subjectText, term, true) > 0) ? 240 : 0;
+                        const inSender = countTermMatches(senderText, term, strictTerm);
+                        const inSenderExactBonus = (!strictTerm && countTermMatches(senderText, term, true) > 0) ? 160 : 0;
+                        const inAtt = countTermMatches(attText, term, false);
+                        const inRecip = countTermMatches(recipText, term, strictTerm);
 
                         let inBody = 0;
+                        let inBodyExact = 0;
                         let inLatestMsg = false;
                         msgs.forEach((m, mIdx) => {
                             const mTxt = `${m.plainBodyText || ''} ${m.snippet || ''}`;
-                            const c = countTermMatches(mTxt, term, effExact);
+                            const c = countTermMatches(mTxt, term, strictTerm);
                             if (c > 0) {
                                 inBody += c;
+                                if (!strictTerm && countTermMatches(mTxt, term, true) > 0) inBodyExact++;
                                 matchedMsgIds.add(m.id);
                                 if (mIdx === msgs.length - 1) inLatestMsg = true;
-                            } else if (countTermMatches(`${m.senderName || ''} ${m.senderEmail || ''} ${m.subject || ''}`, term, effExact) > 0) {
+                            } else if (countTermMatches(`${m.senderName || ''} ${m.senderEmail || ''} ${m.subject || ''}`, term, strictTerm) > 0) {
                                 matchedMsgIds.add(m.id);
                             }
                         });
@@ -990,60 +1001,56 @@ export const mailboxSyncMethods = {
                         if (termMatchedVisibly) {
                             matchedTermsCount++;
                             if (inSub > 0) {
-                                score += 620;
+                                score += 620 + inSubExactBonus;
                                 const cleanSub = (t.subject || '').trim().toLowerCase();
                                 const cleanTerm = term.trim().toLowerCase();
                                 if (cleanSub === cleanTerm) score += 260;
                                 else if (cleanSub.startsWith(cleanTerm)) score += 140;
                             }
-                            if (inSender > 0) score += 480;
-                            if (inAtt > 0) score += 440;
+                            if (inSender > 0) score += 480 + inSenderExactBonus;
+                            if (inAtt > 0) score += 460;
                             if (inRecip > 0) score += 280;
                             if (inBody > 0) {
-                                score += 220 + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
+                                score += 220 + (inBodyExact > 0 ? 120 : 0) + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
                             }
-                        } else if (allowAttachmentMatches && (t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
-                            // Matched text inside an attached PDF / Office document indexed by Gmail (only included when Search Along With Attachments is enabled!)
+                        } else if (allowAttachmentBodyMatches && (t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
                             matchedTermsCount++;
                             matchedInsideAttachmentOnly = true;
-                            score += 95;
+                            score += 115;
+                        } else if (!strictTerm && t._fromPrimaryGmailSearch && (!t.fullLoaded && !t._searchBodyHydrated)) {
+                            matchedTermsCount++;
+                            score += 90;
                         }
                     }
 
                     if (!ast.hasOr && matchedTermsCount < contentTerms.length) {
-                        // Missing at least one required search term in visible text/headers/attachments -> eliminate false positive!
                         return { valid: false, score: 0 };
                     }
-                    if (ast.hasOr && matchedTermsCount === 0) {
+                    if (ast.hasOr && matchedTermsCount === 0 && !(ast.hasOperatorOr && ast.operators.length > 0)) {
                         return { valid: false, score: 0 };
                     }
                     if (contentTerms.length > 1 && matchedTermsCount === contentTerms.length) {
                         score += 320;
                     }
                 } else {
-                    // Operator-only search (e.g. is:unread has:attachment from:someone)
                     score += 200;
                 }
 
-                // 4. Mailbox Quality Signal & Recency Tie-Breaker
                 const lbls = t.labelIds || [];
                 const inSpamOrTrash = t.inTrash || t.inSpam || lbls.includes('TRASH') || lbls.includes('SPAM');
                 if (inSpamOrTrash && !ast.explicitSpamOrTrash) {
                     score -= 180;
                 } else {
-                    if (lbls.includes('INBOX') || lbls.includes('SENT') || (this.meta.threadFolders[t.compositeKey] || []).length > 0) score += 45;
+                    if (lbls.includes('INBOX') || lbls.includes('SENT') || this.getThreadCustomFolderIds(t).length > 0) score += 45;
                     if (t.starred || t.important) score += 25;
                 }
 
-                // Smooth 0..38 pt recency tie-breaker (keeps newer emails first when relevance tier is equal, without letting today's newsletter beat a Subject match!)
                 const ageDays = Math.max(0, (Date.now() - Number(t.lastDate || 0)) / 86400000);
                 score += Math.max(0, 38 - Math.log10(ageDays + 1) * 14);
 
-                // Build best context snippet around matched terms
                 const highlightTerms = ast.positiveTerms;
                 let bestSnippet = t.snippet || '';
                 if (highlightTerms.length > 0) {
-                    // Prefer message body that actually matched
                     const matchedMsg = [...msgs].reverse().find(m => matchedMsgIds.has(m.id) && m.plainBodyText);
                     const sourceTxt = matchedMsg?.plainBodyText || bodyText || t.snippet || '';
                     bestSnippet = extractAroundMatchSnippet(sourceTxt, highlightTerms, useExact, t.snippet || '');
@@ -1077,25 +1084,30 @@ export const mailboxSyncMethods = {
 
                 const runPass = async (useExactMode) => {
                     const candidateMap = new Map();
-
-                    // 1. Instant Local Cache & Snoozed Scan (0ms immediate candidates across entire cached mail place)
                     const allowedEmails = new Set(targetAccs.map(a => a.email));
                     const localPool = [
                         ...this.threadCache.values(),
                         ...Object.values(this.meta.snoozed || {})
                     ];
+
                     localPool.forEach(th => {
                         if (!th || !allowedEmails.has(th.accountEmail)) return;
+                        th._fromGmailSearch = false;
+                        th._fromPrimaryGmailSearch = false;
                         if (this.searchScopeMode === 'folder') {
                             const customF = this.meta.customFolders.find(f => f.id === this.currentFolder);
                             if (customF) {
-                                if (!(this.meta.threadFolders[th.compositeKey] || []).includes(customF.id)) return;
+                                if (!this.getThreadCustomFolderIds(th).includes(customF.id)) return;
                             } else {
                                 const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
-                                if (sys?.labelMatch && sys.labelMatch !== 'ALLMAIL' && !(th.labelIds || []).includes(sys.labelMatch)) return;
+                                if (this.currentFolder === 'sent') {
+                                    if (!this.threadHasSentMessage(th)) return;
+                                } else if (sys?.labelMatch && sys.labelMatch !== 'ALLMAIL' && !(th.labelIds || []).includes(sys.labelMatch)) {
+                                    return;
+                                }
                             }
                         } else if (this.searchScopeMode === 'nospamtrash') {
-                            if (th.inTrash || th.inSpam) return;
+                            if (th.inTrash || th.inSpam || (th.labelIds || []).includes('TRASH') || (th.labelIds || []).includes('SPAM')) return;
                         }
                         const ev = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
                         if (ev.valid) candidateMap.set(th.compositeKey, th);
@@ -1103,55 +1115,47 @@ export const mailboxSyncMethods = {
 
                     if (candidateMap.size > 0 && this.loadReqId === reqId) {
                         this.threads = this.sortSearchResults([...candidateMap.values()]);
-                        this.renderAll();
+                        this.renderCategoryTabs();
+                        this.renderThreadList();
                     }
 
-                    // 2. Parallel Multi-Pass Gmail API Search across all target accounts
                     await Promise.all(targetAccs.map(async (acc) => {
                         const { primaryQuery, headerBoostQuery, includeSpamTrash } = this.buildCompiledSearchQueriesForAccount(ast, acc.email, useExactMode);
                         const spamParam = includeSpamTrash ? '&includeSpamTrash=true' : '';
+                        const qPrimaryStr = primaryQuery || this.searchQuery;
 
-                        const queriesToRun = [];
-                        if (headerBoostQuery) {
-                            queriesToRun.push(
-                                this.gmailReq(acc.email, `/threads?maxResults=150&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
-                            );
-                        }
-                        queriesToRun.push(
-                            this.gmailReq(acc.email, `/threads?maxResults=250&q=${encodeURIComponent(primaryQuery || this.searchQuery)}${spamParam}`).catch(() => ({ threads: [] }))
-                        );
-
-                        const responses = await Promise.all(queriesToRun);
+                        const [boostResp, primaryResp] = await Promise.all([
+                            headerBoostQuery
+                                ? this.gmailReq(acc.email, `/threads?maxResults=120&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                                : Promise.resolve({ threads: [] }),
+                            this.gmailReq(acc.email, `/threads?maxResults=250${qPrimaryStr ? `&q=${encodeURIComponent(qPrimaryStr)}` : ''}${spamParam}`).catch(() => ({ threads: [] }))
+                        ]);
                         if (this.loadReqId !== reqId) return;
 
-                        // Deduplicate preserving high-signal boost IDs first
+                        const primaryIdSet = new Set((primaryResp?.threads || []).map(it => it?.id).filter(Boolean));
                         const orderedIds = [];
                         const seenIds = new Set();
-                        responses.forEach(r => {
-                            (r?.threads || []).forEach(it => {
-                                if (it?.id && !seenIds.has(it.id)) {
-                                    seenIds.add(it.id);
-                                    orderedIds.push(it.id);
-                                }
-                            });
+                        [...(boostResp?.threads || []), ...(primaryResp?.threads || [])].forEach(it => {
+                            if (it?.id && !seenIds.has(it.id)) {
+                                seenIds.add(it.id);
+                                orderedIds.push(it.id);
+                            }
                         });
 
                         if (!orderedIds.length) return;
 
-                        statusChip.textContent = `Scanning ${orderedIds.length} candidate(s)…`;
+                        statusChip.textContent = `Scanning ${orderedIds.length} match(es)…`;
                         statusChip.classList.remove('hidden');
 
-                        // Step 2a: Fast batch metadata fetch for all candidate IDs
                         const metaThreads = await this.fetchThreadsBatchMetadata(acc.email, orderedIds, false);
                         if (this.loadReqId !== reqId) return;
 
-                        metaThreads.forEach(th => { th._fromGmailSearch = true; });
-
-                        // Identify threads already verified by Subject/Sender/Recip/Filename/Snippet vs those needing full visible-body verification
                         const needsBodyIds = [];
                         for (const th of metaThreads) {
+                            th._fromGmailSearch = true;
+                            th._fromPrimaryGmailSearch = primaryIdSet.has(th.id);
                             const quickEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
-                            if (quickEv.valid && !th._searchInsideAttOnly) {
+                            if (quickEv.valid && !th._searchInsideAttOnly && (th.fullLoaded || th._searchBodyHydrated || (th._searchScore || 0) >= 240)) {
                                 candidateMap.set(th.compositeKey, th);
                             } else if (!th.fullLoaded && !th._searchBodyHydrated) {
                                 needsBodyIds.push(th.id);
@@ -1165,17 +1169,18 @@ export const mailboxSyncMethods = {
                             this.renderThreadList();
                         }
 
-                        // Step 2b: Hydrate full visible body text for up to 160 unconfirmed candidates per account to verify exact words & extract match excerpts
                         if (needsBodyIds.length > 0 && this.loadReqId === reqId) {
-                            pagFooterText.textContent = `Verifying exact word matches inside message bodies…`;
+                            const toHydrate = needsBodyIds.slice(0, 100);
+                            pagFooterText.textContent = `Verifying message bodies (${toHydrate.length})…`;
                             pagFooter.classList.remove('hidden');
-                            await this.fetchThreadsSearchBodiesBatch(acc.email, needsBodyIds.slice(0, 160));
+                            await this.fetchThreadsSearchBodiesBatch(acc.email, toHydrate);
                             if (this.loadReqId !== reqId) return;
 
-                            for (const tid of needsBodyIds.slice(0, 160)) {
+                            for (const tid of needsBodyIds) {
                                 const th = this.threadCache.get(`${acc.email}::${tid}`);
                                 if (!th) continue;
                                 th._fromGmailSearch = true;
+                                th._fromPrimaryGmailSearch = primaryIdSet.has(tid);
                                 const deepEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
                                 if (deepEv.valid) {
                                     candidateMap.set(th.compositeKey, th);
@@ -1190,7 +1195,6 @@ export const mailboxSyncMethods = {
                 let verifiedMap = await runPass(this.searchExactMatch);
                 if (this.loadReqId !== reqId) return;
 
-                // Automatic Partial/Broad Fallback if Exact Word returned 0 matches (e.g. user typed prefix "inv" for "invoice")
                 if (verifiedMap.size === 0 && this.searchExactMatch && ast.positiveTerms.length > 0) {
                     this.searchFallbackUsed = true;
                     verifiedMap = await runPass(false);
@@ -1207,7 +1211,9 @@ export const mailboxSyncMethods = {
                 statusChip.classList.add('hidden');
                 pagFooter.classList.add('hidden');
                 this.schedulePersistFastCache();
-                this.renderAll();
+                this.updateSplitPaneLayout();
+                this.renderCategoryTabs();
+                this.renderThreadList();
             },
 
             async loadCurrentMailbox(forceReload = false) {
@@ -1406,11 +1412,27 @@ export const mailboxSyncMethods = {
                 }
 
                 if (customF && !this.searchQuery) {
-                    this.threadCache.forEach((th, ck) => {
-                        if (!collectedMap.has(ck) && (this.meta.threadFolders[ck] || []).includes(customF.id)) {
-                            collectedMap.set(ck, th);
+                    const missingByAcc = {};
+                    Object.entries(this.meta.threadFolders || {}).forEach(([ck, arr]) => {
+                        if (!Array.isArray(arr) || !arr.includes(customF.id) || this.isFolderLabelSuppressed(ck, customF.id)) return;
+                        const sep = ck.indexOf('::');
+                        if (sep <= 0) return;
+                        const accEm = ck.slice(0, sep);
+                        const tid = ck.slice(sep + 2);
+                        if (this.accountScope !== 'ALL' && accEm !== this.accountScope) return;
+                        if (collectedMap.has(ck)) return;
+                        const cachedTh = this.threadCache.get(ck);
+                        if (cachedTh) {
+                            collectedMap.set(ck, cachedTh);
+                        } else if (tid && targetAccs.some(a => a.email === accEm)) {
+                            if (!missingByAcc[accEm]) missingByAcc[accEm] = [];
+                            missingByAcc[accEm].push(tid);
                         }
                     });
+                    for (const [accEm, tids] of Object.entries(missingByAcc)) {
+                        const hydrated = await this.fetchThreadsBatchMetadata(accEm, tids.slice(0, 60), false).catch(() => []);
+                        hydrated.forEach(th => { if (th) collectedMap.set(th.compositeKey, th); });
+                    }
                 }
 
                 if (this.searchQuery && collectedMap.size === 0 && this.advKeywords?.length) {

@@ -711,7 +711,7 @@ export const tasksSettingsMethods = {
                                 ? mergeById(this.meta.contactGroups, cloudGroups)
                                 : mergeById(cloudGroups, this.meta.contactGroups),
                             contacts: [...contactMap.values()],
-                            threadFolders: { ...(data.threadFolders || {}), ...(this.meta.threadFolders || {}) },
+                            threadFolders: localNewer ? { ...(data.threadFolders || {}), ...(this.meta.threadFolders || {}) } : { ...(this.meta.threadFolders || {}), ...(data.threadFolders || {}) },
                             threadCategories: { ...(data.threadCategories || {}), ...(this.meta.threadCategories || {}) },
                             snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
                             scheduled: mergeById(this.meta.scheduled, data.scheduled),

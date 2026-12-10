@@ -1,9 +1,6 @@
-// PureMail v45 — Precision Full-Mail Search AST, Scoring & Highlight Helpers
+// PureMail v49 — Precision Full-Mail Search AST, Scoring & Highlight Helpers
 import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js';
 
-// =====================================================================
-// PRECISION FULL-MAIL SEARCH ENGINE HELPERS (AST + VERIFICATION + RANKING)
-// =====================================================================
 export function extractPlainVisibleTextFromHtml(rawHtml) {
     if (!rawHtml) return '';
     try {
@@ -16,8 +13,7 @@ export function extractPlainVisibleTextFromHtml(rawHtml) {
             .replace(/<[^>]+>/g, ' ');
         const doc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${cleaned}</body>`, 'text/html');
         return (doc.body?.textContent || '')
-            .replace(/https?:\/\/([^\s/?#]+)(?:\/[^\s]*)?/gi, '$1 ')
-            .replace(/[\u200B-\u200D\uFEFF]/g, '')
+            .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
             .replace(/\s+/g, ' ')
             .trim();
     } catch (_) {
@@ -54,7 +50,7 @@ export function extractSearchablePayloadText(payload, attNamesOut = [], docFlagO
         }
         if (mime === 'text/plain' && p.body?.data) {
             const txt = b64DecodeUtf8(p.body.data);
-            if (txt) plainSegs.push(txt.replace(/https?:\/\/([^\s/?#]+)(?:\/[^\s]*)?/gi, '$1 '));
+            if (txt) plainSegs.push(txt);
         } else if (mime === 'text/html' && p.body?.data) {
             const h = b64DecodeUtf8(p.body.data);
             if (h) htmlSegs.push(extractPlainVisibleTextFromHtml(h));
@@ -63,9 +59,7 @@ export function extractSearchablePayloadText(payload, attNamesOut = [], docFlagO
     }
     walk(payload);
 
-    // Combine both plain & visible HTML text (some senders put extra tables only in HTML part)
-    const combined = [...plainSegs, ...htmlSegs].join(' \n ').replace(/\s+/g, ' ').trim();
-    return combined;
+    return [...plainSegs, ...htmlSegs].join(' \n ').replace(/\s+/g, ' ').trim();
 }
 
 export function escapeRegexLit(str) {
@@ -81,11 +75,10 @@ export function buildTermRegex(term, exactMatch = true, globalFlag = false) {
         return new RegExp(escaped, flags);
     }
     try {
-        // Unicode-aware whole-word boundary: only apply boundary on sides that start/end with a letter/digit/underscore
-        const startsWord = /^[\p{L}\p{N}_]/u.test(clean);
-        const endsWord = /[\p{L}\p{N}_]$/u.test(clean);
-        const leftB = startsWord ? '(?<![\\p{L}\\p{N}_])' : '';
-        const rightB = endsWord ? '(?![\\p{L}\\p{N}_])' : '';
+        const startsWord = /^[\p{L}\p{M}\p{N}]/u.test(clean);
+        const endsWord = /[\p{L}\p{M}\p{N}]$/u.test(clean);
+        const leftB = startsWord ? '(?<![\\p{L}\\p{M}\\p{N}])' : '';
+        const rightB = endsWord ? '(?![\\p{L}\\p{M}\\p{N}])' : '';
         return new RegExp(`${leftB}${escaped}${rightB}`, flags);
     } catch (_) {
         return new RegExp(`\\b${escaped}\\b`, globalFlag ? 'gi' : 'i');
@@ -106,10 +99,18 @@ export function hasTermMatch(text, term, exactMatch = true) {
     return rx ? rx.test(String(text)) : false;
 }
 
+function balanceTrailingParens(val, trailingParens) {
+    const opens = (String(val).match(/\(/g) || []).length;
+    const closesBefore = (String(val).slice(0, -trailingParens.length).match(/\)/g) || []).length;
+    const keep = Math.max(0, Math.min(trailingParens.length, opens - closesBefore));
+    return ')'.repeat(keep);
+}
+
 export function parseSearchQueryAST(rawQuery) {
     const q = String(rawQuery || '').trim();
     const ast = {
         raw: q,
+        tokens: [],
         plainWords: [],
         quotedPhrases: [],
         positiveTerms: [],
@@ -120,41 +121,52 @@ export function parseSearchQueryAST(rawQuery) {
         excludedTerms: [],
         operators: [],
         hasOr: false,
+        hasOperatorOr: false,
         hasOperators: false,
         hasExplicitLocation: false,
         explicitSpamOrTrash: false
     };
     if (!q) return ast;
 
-    // Tokenize preserving operator:(...), operator:"...", "quoted phrases", -negations, and words
     const tokenRe = /(-?[a-zA-Z_]+:(?:\([^)]*\)|"[^"]*"|\S+)|-"[^"]+"|"[^"]+"|-\S+|\S+)/g;
     let m;
+    let prevWasOp = false;
+    let pendingOrFromOp = false;
+
     while ((m = tokenRe.exec(q)) !== null) {
         const tok = m[1].trim();
         if (!tok) continue;
         if (tok === 'OR' || tok === '|') {
             ast.hasOr = true;
+            if (prevWasOp) pendingOrFromOp = true;
+            ast.tokens.push({ kind: 'or', raw: 'OR' });
             continue;
         }
         if (tok === 'AND') continue;
 
-        // Negated phrase or word
         if (tok.startsWith('-') && !/^-?[a-zA-Z_]+:/i.test(tok)) {
             const neg = tok.slice(1).replace(/^"+|"+$/g, '').trim();
-            if (neg) ast.excludedTerms.push(neg);
+            if (neg) {
+                ast.excludedTerms.push(neg);
+                ast.tokens.push({ kind: 'neg', val: neg, raw: tok });
+            }
+            prevWasOp = false;
+            pendingOrFromOp = false;
             continue;
         }
 
-        // Operator token
         const opMatch = tok.match(/^(-?)([a-zA-Z_]+):(.*)$/);
         if (opMatch) {
             ast.hasOperators = true;
+            if (pendingOrFromOp) ast.hasOperatorOr = true;
             const isNeg = opMatch[1] === '-';
             const opName = opMatch[2].toLowerCase();
-            const rawVal = opMatch[3].trim();
+            const rawVal = opMatch[3].replace(/\)+$/, (p) => balanceTrailingParens(opMatch[3], p)).trim();
             const cleanVal = rawVal.replace(/^\(|\)$/g, '').replace(/^"+|"+$/g, '').trim();
 
-            ast.operators.push({ isNeg, opName, rawVal, cleanVal, rawToken: tok });
+            const opObj = { isNeg, opName, rawVal, cleanVal, rawToken: tok, orWithPrev: pendingOrFromOp };
+            ast.operators.push(opObj);
+            ast.tokens.push({ kind: 'op', op: opObj, raw: tok });
 
             if (['in', 'label', 'category'].includes(opName) && !isNeg) {
                 ast.hasExplicitLocation = true;
@@ -162,36 +174,45 @@ export function parseSearchQueryAST(rawQuery) {
             }
             if (!isNeg && cleanVal) {
                 const subWords = cleanVal.split(/\s+OR\s+|\s+/i).map(x => x.replace(/^"+|"+$/g, '').trim()).filter(Boolean);
-                if (opName === 'from') ast.fromTerms.push(cleanVal);
-                else if (['to', 'cc', 'bcc'].includes(opName)) ast.toTerms.push(cleanVal);
-                else if (opName === 'subject') {
+                if (opName === 'from') {
+                    ast.fromTerms.push(cleanVal);
+                    ast.positiveTerms.push(...subWords);
+                } else if (['to', 'cc', 'bcc'].includes(opName)) {
+                    ast.toTerms.push(cleanVal);
+                    ast.positiveTerms.push(...subWords);
+                } else if (opName === 'subject') {
                     ast.subjectTerms.push(...subWords);
                     ast.positiveTerms.push(...subWords);
                 } else if (opName === 'filename') {
                     ast.filenameTerms.push(cleanVal);
                     ast.positiveTerms.push(cleanVal);
                 }
-            } else if (isNeg && cleanVal && ['from', 'to', 'subject', 'filename'].includes(opName)) {
+            } else if (isNeg && cleanVal && ['from', 'to', 'cc', 'bcc', 'subject', 'filename'].includes(opName)) {
                 ast.excludedTerms.push(cleanVal);
             }
+            prevWasOp = true;
+            pendingOrFromOp = false;
             continue;
         }
 
-        // Quoted exact phrase
+        prevWasOp = false;
+        pendingOrFromOp = false;
+
         if (tok.startsWith('"') && tok.endsWith('"') && tok.length >= 2) {
             const phrase = tok.slice(1, -1).trim();
             if (phrase) {
                 ast.quotedPhrases.push(phrase);
                 ast.positiveTerms.push(phrase);
+                ast.tokens.push({ kind: 'phrase', val: phrase, raw: tok });
             }
             continue;
         }
 
-        // Plain word (strip stray parens)
         const cleanWord = tok.replace(/^[()]+|[()]+$/g, '').trim();
         if (cleanWord) {
             ast.plainWords.push(cleanWord);
             ast.positiveTerms.push(cleanWord);
+            ast.tokens.push({ kind: 'word', val: cleanWord, raw: cleanWord });
         }
     }
     ast.positiveTerms = [...new Set(ast.positiveTerms)];
@@ -201,16 +222,15 @@ export function parseSearchQueryAST(rawQuery) {
 export function highlightTextWithTerms(rawText, terms, exactMatch = true) {
     const safeBase = esc(rawText ?? '');
     if (!terms?.length || !rawText) return safeBase;
-    // Sort longer terms first so phrases match before sub-words
     const sortedTerms = [...new Set(terms.map(t => t.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
     if (!sortedTerms.length) return safeBase;
 
     const patternParts = sortedTerms.map(t => {
         const escaped = escapeRegexLit(t).replace(/\s+/g, '\\s+');
         if (!exactMatch) return escaped;
-        const startsW = /^[\p{L}\p{N}_]/u.test(t);
-        const endsW = /[\p{L}\p{N}_]$/u.test(t);
-        return `${startsW ? '(?<![\\p{L}\\p{N}_])' : ''}${escaped}${endsW ? '(?![\\p{L}\\p{N}_])' : ''}`;
+        const startsW = /^[\p{L}\p{M}\p{N}]/u.test(t);
+        const endsW = /[\p{L}\p{M}\p{N}]$/u.test(t);
+        return `${startsW ? '(?<![\\p{L}\\p{M}\\p{N}])' : ''}${escaped}${endsW ? '(?![\\p{L}\\p{M}\\p{N}])' : ''}`;
     });
 
     let combinedRx;
@@ -239,16 +259,16 @@ export function extractAroundMatchSnippet(bodyText, terms, exactMatch = true, fa
     const cleanBody = String(bodyText).replace(/\s+/g, ' ').trim();
     if (!cleanBody) return fallbackSnippet || '';
 
-    for (const term of terms) {
-        const rx = buildTermRegex(term, exactMatch, false);
-        const m = rx ? rx.exec(cleanBody) : null;
-        if (m) {
-            const idx = m.index;
-            const start = Math.max(0, idx - 58);
-            const end = Math.min(cleanBody.length, idx + m[0].length + 92);
-            const prefix = start > 0 ? '…' : '';
-            const suffix = end < cleanBody.length ? '…' : '';
-            return `${prefix}${cleanBody.slice(start, end).trim()}${suffix}`;
+    for (const passExact of (exactMatch ? [true, false] : [false])) {
+        for (const term of terms) {
+            const rx = buildTermRegex(term, passExact, false);
+            const m = rx ? rx.exec(cleanBody) : null;
+            if (m) {
+                const idx = m.index;
+                const start = Math.max(0, idx - 58);
+                const end = Math.min(cleanBody.length, idx + m[0].length + 92);
+                return `${start > 0 ? '…' : ''}${cleanBody.slice(start, end).trim()}${end < cleanBody.length ? '…' : ''}`;
+            }
         }
     }
     return fallbackSnippet || cleanBody.slice(0, 145);
