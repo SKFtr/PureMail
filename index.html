@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v52)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v54)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +28,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css">
+    <link rel="stylesheet" href="./css/styles.css?v=54">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -506,7 +506,7 @@
                 <main id="readingPane" class="pane-smooth hidden md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full min-w-0 overflow-hidden">
                     <div id="activeReader" class="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
                         <!-- Overflow-safe Reader Toolbar -->
-                        <div class="shrink-0 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="relative z-30 shrink-0 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
                             <div class="flex items-center gap-0.5 sm:gap-1 flex-wrap min-w-0">
                                 <button id="readerBackBtn" onclick="app.closeActiveThread()" class="md:hidden px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1" title="Back to mailbox list"><i class="ph-bold ph-arrow-left"></i><span id="readerBackBtnLabel" class="hidden">Back</span></button>
                                 <button id="readerShowSplitBtn" onclick="app.exitReaderOnlyMode()" class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center gap-1" title="Show left conversation list alongside this email"><i class="ph-bold ph-columns text-sm"></i><span class="hidden lg:inline">Split View</span></button>
@@ -586,7 +586,7 @@
                         </div>
 
                         <div id="readerLoadingBar" class="hidden h-0.5 w-full bg-brand-500 animate-pulse shrink-0"></div>
-                        <div id="readerScroll" class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4 select-text min-w-0">
+                        <div id="readerScroll" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pb-24 space-y-4 select-text min-w-0">
                             <div id="threadHeadEl" class="space-y-2 min-w-0"></div>
                             <div id="threadMsgsEl" class="space-y-3.5 min-w-0"></div>
                             <div id="convBottomActionsWrap" class="pt-1 pb-4 space-y-3 min-w-0">
@@ -752,13 +752,13 @@
     <div id="contactHoverCard" class="hidden fixed z-[95] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 text-xs select-text animate-slide-up"></div>
 
     <!-- SIDE-BY-SIDE MINIMIZED DOCK & MULTI-COMPOSE BAR -->
-    <div id="bottomWorkspaceBar" class="fixed bottom-0 inset-x-2 sm:inset-x-5 z-[72] flex flex-col sm:flex-row items-end justify-end gap-2 sm:gap-2.5 pointer-events-none">
+    <div id="bottomWorkspaceBar" class="fixed bottom-0 inset-x-2 sm:inset-x-5 z-[72] max-h-[calc(100dvh-3.75rem)] flex flex-col sm:flex-row items-end justify-end gap-2 sm:gap-2.5 pointer-events-none">
         <!-- MINIMIZED COMPOSE DRAFTS & OPEN MESSAGES DOCK (Sits right beside active Compose) -->
         <div id="minimizedDock" class="flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none min-w-0 max-w-full empty:hidden"></div>
 
         <!-- RICH COMPOSE MODAL -->
-        <div id="composeModal" class="hidden pointer-events-auto w-full sm:w-[540px] max-w-full shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
-            <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 cursor-pointer" onclick="app.minimizeComposeToDock()">
+        <div id="composeModal" class="hidden pm-compose-docked pointer-events-auto w-full sm:w-[560px] max-w-full max-h-[calc(100dvh-3.75rem)] shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200">
+            <div class="shrink-0 px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 cursor-pointer" onclick="app.minimizeComposeToDock()">
                 <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
                 <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
                     <button type="button" onclick="app.openCompose()" class="px-2 py-0.5 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-[10.5px] font-semibold flex items-center gap-1 mr-0.5 shadow-2xs" title="Minimize this draft &amp; open a new Compose beside it">
@@ -769,112 +769,116 @@
                     <button type="button" onclick="app.closeCompose()" class="p-1 rounded hover:bg-rose-600" title="Close compose"><i class="ph-bold ph-x text-xs"></i></button>
                 </div>
             </div>
-        <div id="composeBodyWrap" class="flex flex-col max-h-[82vh]">
-            <div class="px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-1 overflow-x-auto">
-                    <button type="button" onclick="app.insertPresetTemplate('standup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Standup</button>
-                    <button type="button" onclick="app.insertPresetTemplate('followup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Follow-up</button>
-                    <div id="composeSnippetsBar" class="flex items-center gap-1"></div>
-                </div>
-                <button type="button" onclick="app.saveCurrentComposeSnippet()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">+ Save Snippet</button>
-            </div>
-            <div class="px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">From</span><select id="compFrom" onchange="app.onComposeFromAccountChange()" class="flex-1 min-w-0 bg-transparent font-semibold outline-none truncate"></select></div>
-                <div class="py-1.5 flex items-start gap-2">
-                    <span class="w-10 pt-1 text-slate-400 shrink-0">To</span>
-                    <div id="compToBox" onclick="document.getElementById('compTo')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
-                        <div id="compToChips" class="contents"></div>
-                        <input id="compTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or mail group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
-                    </div>
-                    <div class="flex items-center gap-2 pt-1 shrink-0">
-                        <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
-                        <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600 font-medium">Cc/Bcc</button>
-                    </div>
-                </div>
-                <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
-                    <div class="flex items-start gap-2">
-                        <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
-                        <div id="compCcBox" onclick="document.getElementById('compCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
-                            <div id="compCcChips" class="contents"></div>
-                            <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+            <div id="composeBodyWrap" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div id="composeScrollArea" class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
+                    <div class="shrink-0 px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-1 overflow-x-auto">
+                            <button type="button" onclick="app.insertPresetTemplate('standup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Standup</button>
+                            <button type="button" onclick="app.insertPresetTemplate('followup')" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] whitespace-nowrap">Follow-up</button>
+                            <div id="composeSnippetsBar" class="flex items-center gap-1"></div>
                         </div>
-                        <button type="button" onclick="app.openContactsModal('compCc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                        <button type="button" onclick="app.saveCurrentComposeSnippet()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">+ Save Snippet</button>
                     </div>
-                    <div class="flex items-start gap-2">
-                        <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
-                        <div id="compBccBox" onclick="document.getElementById('compBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
-                            <div id="compBccChips" class="contents"></div>
-                            <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+
+                    <div class="shrink-0 px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                        <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">From</span><select id="compFrom" onchange="app.onComposeFromAccountChange()" class="flex-1 min-w-0 bg-transparent font-semibold outline-none truncate"></select></div>
+                        <div class="py-1.5 flex items-start gap-2">
+                            <span class="w-10 pt-1 text-slate-400 shrink-0">To</span>
+                            <div id="compToBox" onclick="document.getElementById('compTo')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                <div id="compToChips" class="contents"></div>
+                                <input id="compTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or mail group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                            </div>
+                            <div class="flex items-center gap-2 pt-1 shrink-0">
+                                <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
+                                <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600 font-medium">Cc/Bcc</button>
+                            </div>
                         </div>
-                        <button type="button" onclick="app.openContactsModal('compBcc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                        <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
+                            <div class="flex items-start gap-2">
+                                <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
+                                <div id="compCcBox" onclick="document.getElementById('compCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                                    <div id="compCcChips" class="contents"></div>
+                                    <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                                </div>
+                                <button type="button" onclick="app.openContactsModal('compCc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                            </div>
+                            <div class="flex items-start gap-2">
+                                <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
+                                <div id="compBccBox" onclick="document.getElementById('compBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                                    <div id="compBccChips" class="contents"></div>
+                                    <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
+                                </div>
+                                <button type="button" onclick="app.openContactsModal('compBcc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                            </div>
+                        </div>
+                        <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
+                        <div id="compFwdChainBar" class="hidden py-1.5"></div>
                     </div>
-                </div>
-                <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
-                <div id="compFwdChainBar" class="hidden py-1.5"></div>
-            </div>
 
-            <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
-                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
-                    <button type="button" id="composeEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleFontSizeMenu('composeEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
-                        <span id="composeEditorSizeLabel">14</span>
-                        <i class="ph-bold ph-caret-down text-[8px] text-slate-400"></i>
-                    </button>
-                    <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', 1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Increase Text Size"><i class="ph-bold ph-plus text-[10px]"></i></button>
-                </div>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
-                <div class="relative dropdown-root">
-                    <button type="button" id="composeEditorColorBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleColorPickerMenu('composeEditor', this)" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center justify-center gap-0.5" title="Text Color">
-                        <i class="ph-bold ph-palette text-brand-600 text-xs leading-none"></i>
-                        <span id="composeEditorColorBar" class="w-3.5 h-0.5 rounded-full" style="background-color:#4f46e5;"></span>
-                    </button>
-                </div>
-                <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('composeEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link (Ctrl+K)">
-                    <i class="ph-bold ph-link"></i><span class="text-[11px]">Link</span>
-                </button>
-                <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Upload &amp; Embed Picture">
-                    <i class="ph-bold ph-image"></i>
-                    <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'composeEditor')" class="hidden">
-                </label>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
-                <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.pasteAsPlainTextBtn('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
-                <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
-                <div class="ml-auto relative dropdown-root">
-                    <button type="button" id="compSigPickerBtn" onmousedown="event.preventDefault()" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
-                        <i class="ph-bold ph-signature text-sm"></i><span id="compSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
-                    </button>
-                </div>
-            </div>
-
-            <div id="composeEditor" contenteditable="true" data-placeholder="Write your message... Select text or click any picture to attach a link!" class="rich-editor p-4 min-h-[190px] max-h-[340px] overflow-y-auto text-sm outline-none leading-relaxed select-text flex-1"></div>
-            <div id="compAttList" class="px-4 py-1.5 flex flex-wrap gap-1.5 empty:hidden border-t border-slate-100 dark:border-slate-800"></div>
-            <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div class="flex items-center gap-1.5">
-                    <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
-                        <button onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
-                            <i class="ph-bold ph-paper-plane-right"></i><span>Send</span>
+                    <div id="composeToolbarBar" class="sticky top-0 z-20 shrink-0 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border-y border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-0.5 text-xs">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                        <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
+                            <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
+                            <button type="button" id="composeEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleFontSizeMenu('composeEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
+                                <span id="composeEditorSizeLabel">14</span>
+                                <i class="ph-bold ph-caret-down text-[8px] text-slate-400"></i>
+                            </button>
+                            <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', 1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Increase Text Size"><i class="ph-bold ph-plus text-[10px]"></i></button>
+                        </div>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                        <div class="relative dropdown-root">
+                            <button type="button" id="composeEditorColorBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleColorPickerMenu('composeEditor', this)" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center justify-center gap-0.5" title="Text Color">
+                                <i class="ph-bold ph-palette text-brand-600 text-xs leading-none"></i>
+                                <span id="composeEditorColorBar" class="w-3.5 h-0.5 rounded-full" style="background-color:#4f46e5;"></span>
+                            </button>
+                        </div>
+                        <div class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.openLinkModal('composeEditor')" class="px-2 py-1 rounded hover:bg-brand-50 dark:hover:bg-brand-500/20 text-brand-600 dark:text-brand-400 font-semibold flex items-center gap-1" title="Insert or Edit Link (Ctrl+K)">
+                            <i class="ph-bold ph-link"></i><span class="text-[11px]">Link</span>
                         </button>
-                        <button onclick="app.openScheduleModal('compose')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
-                            <i class="ph-bold ph-clock"></i>
+                        <label onmousedown="app.saveEditorSelection('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title="Upload &amp; Embed Picture">
+                            <i class="ph-bold ph-image"></i>
+                            <input type="file" accept="image/*" onchange="app.insertInlineImg(event,'composeEditor')" class="hidden">
+                        </label>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.promptImageUrl('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert Picture via URL"><i class="ph-bold ph-file-image"></i></button>
+                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.pasteAsPlainTextBtn('composeEditor')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Paste as Plain Text without formatting (Ctrl+Shift+V)"><i class="ph-bold ph-clipboard-text"></i></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','removeFormat')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700" title="Clear Formatting"><i class="ph-bold ph-text-slash"></i></button>
+                        <div class="ml-auto relative dropdown-root">
+                            <button type="button" id="compSigPickerBtn" onmousedown="event.preventDefault()" onclick="app.toggleSignaturePickerMenu('compose', this)" class="px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1" title="Select First, Second, Third or Manage Signatures">
+                                <i class="ph-bold ph-signature text-sm"></i><span id="compSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="composeEditor" contenteditable="true" data-placeholder="Write your message... Select text or click any picture to attach a link!" class="rich-editor p-4 pb-6 min-h-[175px] text-sm outline-none leading-relaxed select-text flex-1"></div>
+                    <div id="compAttList" class="shrink-0 px-4 py-2 bg-white dark:bg-slate-900 flex flex-wrap gap-1.5 empty:hidden border-t border-slate-100 dark:border-slate-800"></div>
+                </div>
+
+                <div id="composeFooterBar" class="shrink-0 px-4 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
+                            <button onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                                <i class="ph-bold ph-paper-plane-right"></i><span>Send</span>
+                            </button>
+                            <button onclick="app.openScheduleModal('compose')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
+                                <i class="ph-bold ph-clock"></i>
+                            </button>
+                        </div>
+                        <label class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Attach Files">
+                            <i class="ph ph-paperclip text-lg"></i>
+                            <input type="file" multiple onchange="app.attachFiles(event)" class="hidden">
+                        </label>
+                        <button type="button" id="compSaveDraftBtn" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                            <i class="ph-bold ph-floppy-disk text-brand-600 dark:text-brand-400"></i><span id="compSaveDraftLabel">Save Draft</span>
                         </button>
                     </div>
-                    <label class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Attach Files">
-                        <i class="ph ph-paperclip text-lg"></i>
-                        <input type="file" multiple onchange="app.attachFiles(event)" class="hidden">
-                    </label>
-                    <button type="button" id="compSaveDraftBtn" onclick="app.saveComposeAsDraft()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1">
-                        <i class="ph-bold ph-floppy-disk text-brand-600 dark:text-brand-400"></i><span id="compSaveDraftLabel">Save Draft</span>
-                    </button>
+                    <button type="button" id="compDiscardBtn" onclick="app.discardComposeDraft()" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1 transition-colors" title="Discard Draft"><i class="ph ph-trash text-base"></i><span id="compDiscardLabel" class="hidden sm:inline">Discard</span></button>
                 </div>
-                <button type="button" id="compDiscardBtn" onclick="app.discardComposeDraft()" class="px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1 transition-colors" title="Discard Draft"><i class="ph ph-trash text-base"></i><span id="compDiscardLabel" class="hidden sm:inline">Discard</span></button>
             </div>
         </div>
-    </div>
     </div>
 
     <!-- CONTACTS & MAIL GROUPS STUDIO MODAL (Gmail-Style Contacts + Group Labels) -->
@@ -970,7 +974,7 @@
     <div id="compSigPickerMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-64 max-w-[calc(100vw-1rem)] max-h-64 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
     <div id="bulkMoveMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-72 max-w-[calc(100vw-1rem)] max-h-80 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
     <div id="rowFolderMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-72 max-w-[calc(100vw-1rem)] max-h-80 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
-    <div id="customFolderOptionsMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[97] w-48 max-w-[calc(100vw-1rem)] rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
+    <div id="customFolderOptionsMenu" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[115] w-52 max-w-[calc(100vw-1rem)] max-h-80 overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 text-xs select-none"></div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
     <div id="linkModal" class="hidden fixed inset-0 z-[93] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('linkModal')">
@@ -1403,6 +1407,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/main.js?v=54"></script>
 </body>
 </html>

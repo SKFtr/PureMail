@@ -1,5 +1,5 @@
 // PureMail v45 — Session Mailbox Loading, Batch Fetching, Search Execution & OS Alerts
-import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet, safeSetLocalStorage } from './shared.js';
+import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet, safeSetLocalStorage } from './shared.js?v=54';
 
 export const mailboxSyncMethods = {
             // =====================================================================

@@ -1032,13 +1032,13 @@ html.dark #tasksListEl > div:hover {
     border-radius: 0.55rem;
     transition: background-color 0.15s ease, box-shadow 0.18s ease, color 0.15s ease;
 }
-.popover-panel button:hover,
+.popover-panel button:not(.pm-color-swatch):hover,
 #acDropdown > div:hover {
     box-shadow:
         inset 0 0 0 1px rgba(99, 102, 241, 0.55),
         0 2px 10px -2px rgba(139, 92, 246, 0.28) !important;
 }
-html.dark .popover-panel button:hover,
+html.dark .popover-panel button:not(.pm-color-swatch):hover,
 html.dark #acDropdown > div:hover {
     background-color: rgba(79, 70, 229, 0.16) !important;
     box-shadow:
@@ -1082,10 +1082,24 @@ html.dark #acDropdown > div:hover {
     box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.65) !important;
 }
 
-/* Guarantee 100% Solid Opaque Surface & Clean Shake-Free Options Inside All Popover Menus */
+/* Guarantee 100% Solid Opaque Surface, Top Stacking & Clean Shake-Free Options Inside All Popover Menus */
+.dropdown-root > button:hover {
+    transform: none !important;
+}
 .popover-panel {
     background-color: #ffffff !important;
-    z-index: 85;
+    isolation: isolate;
+    pointer-events: auto;
+    transform: none !important;
+}
+#customFolderOptionsMenu,
+#rowFolderMenu,
+#bulkMoveMenu,
+#inlineSigPickerMenu,
+#compSigPickerMenu,
+#editorColorPopover,
+#editorSizePopover {
+    z-index: 115 !important;
 }
 html.dark .popover-panel {
     background-color: #0c0d14 !important;
@@ -1095,21 +1109,98 @@ html.dark .popover-panel {
     box-shadow: none !important;
     transform: none !important;
 }
-.popover-panel button.pm-color-swatch,
-.popover-panel button.pm-color-swatch:hover {
+.popover-panel button:not(.pm-color-swatch):hover {
+    transform: none !important;
+}
+
+/* Keep all 6 Folder Color Dots & Color Swatches Distinct in Dark Mode (Indigo & Purple stay true Indigo/Purple) */
+html.dark span.rounded-full.bg-indigo-500,
+html.dark button.bg-indigo-500,
+html.dark #nfColorPicker button.bg-indigo-500 {
+    background-color: #6366f1 !important;
+}
+html.dark span.rounded-full.bg-purple-500,
+html.dark button.bg-purple-500,
+html.dark #nfColorPicker button.bg-purple-500 {
+    background-color: #a855f7 !important;
+}
+.popover-panel button.pm-color-swatch {
     border-radius: 9999px !important;
     box-shadow: none !important;
     background-image: none !important;
 }
-html.dark .popover-panel button.pm-color-swatch,
-html.dark .popover-panel button.pm-color-swatch:hover {
+.popover-panel button.pm-color-swatch:hover {
+    border-radius: 9999px !important;
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.55) !important;
     background-image: none !important;
+    transform: scale(1.12) !important;
 }
-.popover-panel button.pm-color-swatch.ring-2 {
+html.dark .popover-panel button.pm-color-swatch.bg-emerald-500:hover { background-color: #10b981 !important; }
+html.dark .popover-panel button.pm-color-swatch.bg-amber-500:hover { background-color: #f59e0b !important; }
+html.dark .popover-panel button.pm-color-swatch.bg-rose-500:hover { background-color: #f43f5e !important; }
+html.dark .popover-panel button.pm-color-swatch.bg-sky-500:hover { background-color: #0ea5e9 !important; }
+html.dark .popover-panel button.pm-color-swatch.bg-indigo-500:hover { background-color: #6366f1 !important; }
+html.dark .popover-panel button.pm-color-swatch.bg-purple-500:hover { background-color: #a855f7 !important; }
+.popover-panel button.pm-color-swatch.ring-2,
+.popover-panel button.pm-color-swatch.ring-2:hover {
     box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #6366f1 !important;
 }
-html.dark .popover-panel button.pm-color-swatch.ring-2 {
+html.dark .popover-panel button.pm-color-swatch.ring-2,
+html.dark .popover-panel button.pm-color-swatch.ring-2:hover {
     box-shadow: 0 0 0 2px #0c0d14, 0 0 0 3.5px #a855f7 !important;
+}
+
+
+/* v54: Viewport-Safe Compose Panel Scrolling & Always-Visible Pinned Bottom Send Bar (Docked & Full Editor) */
+#bottomWorkspaceBar {
+    max-height: calc(100vh - 3.75rem);
+    max-height: calc(100dvh - 3.75rem);
+}
+#composeModal.pm-compose-docked {
+    height: min(640px, calc(100vh - 3.75rem));
+    height: min(640px, calc(100dvh - 3.75rem));
+    max-height: calc(100vh - 3.75rem) !important;
+    max-height: calc(100dvh - 3.75rem) !important;
+}
+#composeModal.pm-compose-maximized {
+    max-height: calc(100vh - 4.5rem) !important;
+    max-height: calc(100dvh - 4.5rem) !important;
+}
+#composeBodyWrap {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+}
+#composeScrollArea {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain;
+    scroll-behavior: smooth;
+    scroll-padding-bottom: 1.75rem;
+    -webkit-overflow-scrolling: touch;
+}
+#composeToolbarBar {
+    background-color: #f8fafc !important;
+}
+html.dark #composeToolbarBar {
+    background-color: #0c0d14 !important;
+}
+#composeEditor {
+    flex: 1 0 auto !important;
+    min-height: 175px !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+}
+#composeFooterBar {
+    flex-shrink: 0 !important;
+    padding-bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+#readerScroll {
+    min-height: 0 !important;
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 @media print {

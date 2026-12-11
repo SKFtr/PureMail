@@ -1,5 +1,5 @@
 // PureMail v45 — Day-to-Day Work Tasks, Cloud Firestore Sync, Settings & Shortcuts
-import { doc, getDoc, setDoc, DEFAULT_FIREBASE_CONFIG, KEYS, PALETTE, FastDB, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml, safeSetLocalStorage, setCookieBackup, getCookieBackup, sanitizeForFirestore } from './shared.js';
+import { doc, getDoc, setDoc, DEFAULT_FIREBASE_CONFIG, KEYS, PALETTE, FastDB, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml, safeSetLocalStorage, setCookieBackup, getCookieBackup, sanitizeForFirestore } from './shared.js?v=54';
 
 export const tasksSettingsMethods = {
             // =====================================================================

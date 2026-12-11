@@ -1,5 +1,5 @@
 // PureMail v45 — Mail Actions (Delete/Archive/Spam/Snooze/Bulk), Navigation & Adv Search
-import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js';
+import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js?v=54';
 
 export const actionsNavigationMethods = {
             // =====================================================================

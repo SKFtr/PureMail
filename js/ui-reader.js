@@ -1,5 +1,5 @@
 // PureMail v45 — Workspace UI Rendering, Smooth/Instant Scroll Helpers & Conversation Reader
-import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms } from './shared.js';
+import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms } from './shared.js?v=54';
 
 export const uiReaderMethods = {
             // =====================================================================
@@ -170,8 +170,8 @@ export const uiReaderMethods = {
                                 ${accTag}
                                 ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400 pl-1">${count}</span>` : ''}
                             </button>
-                            <button type="button" onclick="event.stopPropagation();app.toggleCustomFolderMenu('${esc(cf.id)}', this)" class="pm-row-act-btn dropdown-root ${menuOpen ? 'opacity-100 text-brand-600 dark:text-white bg-slate-200/80 dark:bg-slate-700' : 'opacity-70 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 text-slate-400'} p-1.5 mr-1 rounded-lg hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-opacity" title="Folder options">
-                                <i class="ph-bold ph-dots-three-vertical text-xs"></i>
+                            <button type="button" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();app.toggleCustomFolderMenu('${esc(cf.id)}', this)" class="pm-row-act-btn dropdown-root ${menuOpen ? 'opacity-100 text-brand-600 dark:text-white bg-slate-200/80 dark:bg-slate-700' : 'opacity-75 group-hover:opacity-100 focus:opacity-100 text-slate-400'} p-1.5 mr-1 rounded-lg hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors" title="Folder options">
+                                <i class="ph-bold ph-dots-three-vertical text-xs pointer-events-none"></i>
                             </button>
                         </li>
                     `;
@@ -745,7 +745,8 @@ export const uiReaderMethods = {
                         </button>
                     </div>
                 `;
-                this.positionFloatingPopover(menu, btnEl, false, 240);
+                const rowEl = btnEl?.closest?.('li') || btnEl;
+                this.positionFloatingPopover(menu, rowEl, true, 300);
             },
 
             toggleRowFolderMenu(ck, btnEl) {
@@ -1707,6 +1708,8 @@ export const uiReaderMethods = {
                 this.renderForwardChainBar('composeEditor');
                 this.syncComposeModalLayout();
                 this.renderMinimizedDock();
+                const csa = document.getElementById('composeScrollArea');
+                if (csa) csa.scrollTop = 0;
                 setTimeout(() => {
                     const targetFocus = focusBody ? ed : document.getElementById('compTo');
                     targetFocus?.focus();
@@ -1719,14 +1722,14 @@ export const uiReaderMethods = {
                 const isHidden = modal.classList.contains('hidden');
                 const hasSidePills = (this.minimizedComposes.length + this.minimizedThreads.length) > 0;
                 if (this.composeMaximized) {
-                    modal.className = `${isHidden ? 'hidden ' : ''}pointer-events-auto fixed inset-3 sm:inset-8 z-[75] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200`;
-                    document.getElementById('composeBodyWrap').className = 'flex-1 flex flex-col overflow-hidden';
+                    modal.className = `${isHidden ? 'hidden ' : ''}pm-compose-maximized pointer-events-auto fixed inset-x-2 sm:inset-x-6 top-[3.75rem] bottom-2.5 sm:bottom-3.5 z-[75] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200`;
+                    document.getElementById('composeBodyWrap').className = 'flex-1 min-h-0 flex flex-col overflow-hidden';
                 } else {
                     const widthCls = hasSidePills
                         ? 'w-full sm:w-[min(540px,calc(100vw-16.5rem))]'
                         : 'w-full sm:w-[560px]';
-                    modal.className = `${isHidden ? 'hidden ' : ''}pointer-events-auto ${widthCls} max-w-full shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200`;
-                    document.getElementById('composeBodyWrap').className = 'flex flex-col max-h-[82vh]';
+                    modal.className = `${isHidden ? 'hidden ' : ''}pm-compose-docked pointer-events-auto ${widthCls} max-w-full max-h-[calc(100dvh-3.75rem)] shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200`;
+                    document.getElementById('composeBodyWrap').className = 'flex-1 min-h-0 flex flex-col overflow-hidden';
                 }
             },
 
@@ -2060,9 +2063,11 @@ export const uiReaderMethods = {
                     this.scheduleHideContactHoverCard(200);
                 });
 
-                ['readerScroll', 'threadListEl', 'contactsDirectoryListEl', 'sidebarExpandedNav'].forEach(id => {
+                ['readerScroll', 'threadListEl', 'contactsDirectoryListEl', 'sidebarExpandedNav', 'composeScrollArea'].forEach(id => {
                     document.getElementById(id)?.addEventListener('scroll', () => {
                         this.hideContactHoverCardNow();
+                        this.hideMediaBubble?.();
+                        this.hidePasteModePill?.();
                         if (Date.now() - (this._floatingMenuOpenedAt || 0) < 280) return;
                         document.getElementById('inlineSigPickerMenu')?.classList.add('hidden');
                         document.getElementById('compSigPickerMenu')?.classList.add('hidden');

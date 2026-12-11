@@ -1,5 +1,5 @@
 // PureMail v45 — Inline Reply, Forward Chain Editor, Document Viewer & History Export
-import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly } from './shared.js';
+import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly } from './shared.js?v=54';
 
 export const replyForwardExportMethods = {
             // =====================================================================

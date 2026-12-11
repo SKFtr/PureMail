@@ -1,5 +1,5 @@
 // PureMail v45 — Rich Editors, Universal Paste Listener, Image/Link Bubbles & Formatting
-import { esc, normalizeHref, compressImg, convertTabSeparatedTextToTableHtml, convertPlainTextToEmailHtml, sanitizeSignatureClipboardHtml, inlineClipboardAndLegacyStyles, sanitizeLiveEditorDom } from './shared.js';
+import { esc, normalizeHref, compressImg, convertTabSeparatedTextToTableHtml, convertPlainTextToEmailHtml, sanitizeSignatureClipboardHtml, inlineClipboardAndLegacyStyles, sanitizeLiveEditorDom } from './shared.js?v=54';
 
 export const richEditorMethods = {
             // =====================================================================
@@ -325,7 +325,8 @@ export const richEditorMethods = {
                 `;
                 pill.classList.remove('hidden');
 
-                const rect = ed.getBoundingClientRect();
+                const scrollWrap = ed.closest('#composeScrollArea');
+                const rect = (scrollWrap || ed).getBoundingClientRect();
                 const pw = pill.offsetWidth || 275;
                 const ph = pill.offsetHeight || 32;
                 const left = Math.max(10, Math.min(rect.right - pw - 10, window.innerWidth - pw - 10));
@@ -868,7 +869,7 @@ export const richEditorMethods = {
                     </div>
                     <div class="grid grid-cols-8 gap-1.5">
                         ${swatches.map(sw => `
-                            <button type="button" onmousedown="event.preventDefault()" onclick="app.applyTextColor('${editorId}', '${sw.hex}', true)" title="${sw.name} (${sw.hex})" class="w-5 h-5 rounded-full border border-black/15 dark:border-white/20 hover:scale-110 transition-transform ${activeHex.toLowerCase() === sw.hex ? 'ring-2 ring-offset-1 ring-brand-500 dark:ring-offset-black' : ''}" style="background-color:${sw.hex};"></button>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.applyTextColor('${editorId}', '${sw.hex}', true)" title="${sw.name} (${sw.hex})" class="pm-color-swatch w-5 h-5 rounded-full border border-black/15 dark:border-white/20 hover:scale-110 transition-transform ${activeHex.toLowerCase() === sw.hex ? 'ring-2 ring-offset-1 ring-brand-500 dark:ring-offset-black' : ''}" style="background-color:${sw.hex};"></button>
                         `).join('')}
                     </div>
                     <div class="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">

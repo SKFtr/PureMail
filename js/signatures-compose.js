@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Signatures, Snippets, Multi-Compose Dock, Drafts & Send Queue
-import { doc, KEYS, GMAIL_BASE, FastDB, esc, formatInboxDateTime, formatEmailsOnly, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml, safeSetLocalStorage } from './shared.js';
+import { doc, KEYS, GMAIL_BASE, FastDB, esc, formatInboxDateTime, formatEmailsOnly, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml, safeSetLocalStorage } from './shared.js?v=54';
 
 export const signaturesComposeMethods = {
             // =====================================================================
