@@ -1,5 +1,5 @@
 // PureMail v45 — Day-to-Day Work Tasks, Cloud Firestore Sync, Settings & Shortcuts
-import { doc, getDoc, setDoc, DEFAULT_FIREBASE_CONFIG, KEYS, PALETTE, FastDB, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml, safeSetLocalStorage, setCookieBackup, getCookieBackup, sanitizeForFirestore } from './shared.js?v=54';
+import { doc, getDoc, setDoc, DEFAULT_FIREBASE_CONFIG, KEYS, PALETTE, FastDB, esc, MONTHS_SHORT, formatInboxDateTime, playChime, extractPlainVisibleTextFromHtml, safeSetLocalStorage, setCookieBackup, getCookieBackup, sanitizeForFirestore } from './shared.js?v=55';
 
 export const tasksSettingsMethods = {
             // =====================================================================
@@ -665,6 +665,12 @@ export const tasksSettingsMethods = {
                             ...(data.deletedTaskIds || [])
                         ])].slice(-300);
 
+                        const mergedDeletedFolderIds = [...new Set([
+                            ...(this.meta.deletedFolderIds || []),
+                            ...(data.deletedFolderIds || [])
+                        ])].slice(-300);
+                        const delFolderSet = new Set(mergedDeletedFolderIds);
+
                         const prevTaskCount = (this.meta.tasks || []).length;
                         const mergedTasks = localNewer
                             ? this.mergeTaskArraysNonDestructive(this.meta.tasks, data.tasks, mergedDeletedTaskIds)
@@ -698,9 +704,10 @@ export const tasksSettingsMethods = {
                         this.meta = {
                             ...this.meta,
                             folderOrder: (localNewer ? (this.meta.folderOrder || data.folderOrder) : (data.folderOrder || this.meta.folderOrder)) || this.meta.folderOrder,
-                            customFolders: localNewer
+                            customFolders: (localNewer
                                 ? mergeById(this.meta.customFolders, data.customFolders)
-                                : mergeById(data.customFolders, this.meta.customFolders),
+                                : mergeById(data.customFolders, this.meta.customFolders)
+                            ).filter(cf => cf && !delFolderSet.has(cf.id)),
                             filterRules: localNewer
                                 ? mergeById(this.meta.filterRules, data.filterRules)
                                 : mergeById(data.filterRules, this.meta.filterRules),
@@ -717,6 +724,7 @@ export const tasksSettingsMethods = {
                             scheduled: mergeById(this.meta.scheduled, data.scheduled),
                             tasks: mergedTasks,
                             deletedTaskIds: mergedDeletedTaskIds,
+                            deletedFolderIds: mergedDeletedFolderIds,
                             signatures: localNewer ? { ...cloudSigs, ...(this.meta.signatures || {}) } : { ...(this.meta.signatures || {}), ...cloudSigs },
                             signatureCatalog: localNewer ? { ...cloudSigCat, ...(this.meta.signatureCatalog || {}) } : { ...(this.meta.signatureCatalog || {}), ...cloudSigCat },
                             signatureDefaults: localNewer ? { ...(data.signatureDefaults || {}), ...(this.meta.signatureDefaults || {}) } : { ...(this.meta.signatureDefaults || {}), ...(data.signatureDefaults || {}) },
@@ -769,6 +777,7 @@ export const tasksSettingsMethods = {
                             scheduled: this.meta.scheduled || [],
                             tasks: this.meta.tasks || [],
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),
+                            deletedFolderIds: (this.meta.deletedFolderIds || []).slice(-300),
                             signatureDefaults: this.meta.signatureDefaults || {},
                             sigPrefs: this.meta.sigPrefs || { autoNew: true, autoReply: true },
                             snippets: this.meta.snippets || [],
@@ -1030,6 +1039,10 @@ export const tasksSettingsMethods = {
                     if (fbEl) fbEl.value = JSON.stringify(this.fbConfig || DEFAULT_FIREBASE_CONFIG, null, 2);
                 }
                 document.getElementById(id)?.classList.remove('hidden');
+                if (id === 'filterModal') {
+                    const fBody = document.getElementById('filterModalScrollBody');
+                    if (fBody) fBody.scrollTop = 0;
+                }
             },
             closeModal(id) { document.getElementById(id)?.classList.add('hidden'); },
 
@@ -1045,7 +1058,12 @@ export const tasksSettingsMethods = {
             },
 
             closeAllPopovers() {
+                const advEl = document.getElementById('advSearchPopover');
+                const advWasOpen = Boolean(advEl && !advEl.classList.contains('hidden'));
                 document.querySelectorAll('.popover-panel').forEach(p => p.classList.add('hidden'));
+                if (advWasOpen && !this._reopenAdvSearchAfterContactPick) {
+                    this.resetAdvSearch?.();
+                }
             },
 
             confirm(title, desc, onOk) {

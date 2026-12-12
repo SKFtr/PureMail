@@ -1,5 +1,5 @@
 // PureMail v49 — Precision Full-Mail Search AST, Scoring & Highlight Helpers
-import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=54';
+import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=55';
 
 export function extractPlainVisibleTextFromHtml(rawHtml) {
     if (!rawHtml) return '';
@@ -48,12 +48,18 @@ export function extractSearchablePayloadText(payload, attNamesOut = [], docFlagO
                 docFlagObj.hasBinaryDoc = true;
             }
         }
-        if (mime === 'text/plain' && p.body?.data) {
-            const txt = b64DecodeUtf8(p.body.data);
-            if (txt) plainSegs.push(txt);
-        } else if (mime === 'text/html' && p.body?.data) {
-            const h = b64DecodeUtf8(p.body.data);
-            if (h) htmlSegs.push(extractPlainVisibleTextFromHtml(h));
+        if (mime === 'message/rfc822' && p !== payload) {
+            if (!fname) attNamesOut.push('Attached_Email.eml');
+            return;
+        }
+        if (!fname && !disp.startsWith('attachment')) {
+            if (mime === 'text/plain' && p.body?.data) {
+                const txt = b64DecodeUtf8(p.body.data);
+                if (txt) plainSegs.push(txt);
+            } else if (mime === 'text/html' && p.body?.data) {
+                const h = b64DecodeUtf8(p.body.data);
+                if (h) htmlSegs.push(extractPlainVisibleTextFromHtml(h));
+            }
         }
         if (p.parts?.length) p.parts.forEach(ch => walk(ch, nextInRelated));
     }

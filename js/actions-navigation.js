@@ -1,5 +1,5 @@
 // PureMail v45 — Mail Actions (Delete/Archive/Spam/Snooze/Bulk), Navigation & Adv Search
-import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js?v=54';
+import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js?v=55';
 
 export const actionsNavigationMethods = {
             // =====================================================================
@@ -556,7 +556,8 @@ export const actionsNavigationMethods = {
             // =====================================================================
             async selectAccountScope(scope) {
                 this.accountScope = scope;
-                this.searchSelectedAccounts = [];
+                this.activeSearchAccounts = [];
+                this.searchSelectedAccounts = this.getDefaultAdvSearchAccounts();
                 this._contactsDirty = true;
                 if (scope && scope !== 'ALL') {
                     this.prefs.lastSingleAccount = scope;
@@ -585,7 +586,8 @@ export const actionsNavigationMethods = {
                 this.currentFolder = folderId;
                 this.activeKey = null;
                 this.searchQuery = '';
-                this.searchSelectedAccounts = [];
+                this.activeSearchAccounts = [];
+                this.resetAdvSearch();
                 document.getElementById('searchInput').value = '';
                 document.getElementById('clearSearchBtn').classList.add('hidden');
                 this.selectedKeys.clear();
@@ -662,6 +664,7 @@ export const actionsNavigationMethods = {
             closeAdvSearchPopover() {
                 document.getElementById('advSearchPopover')?.classList.add('hidden');
                 document.getElementById('acDropdown')?.classList.add('hidden');
+                this.resetAdvSearch();
             },
 
             syncSearchAttModeButtonUI() {
@@ -716,6 +719,7 @@ export const actionsNavigationMethods = {
                 const inp = document.getElementById('searchInput');
                 this.searchQuery = (inp?.value || '').trim();
                 if (!this.searchQuery) return;
+                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.remove('hidden');
                 this.resetListScroll();
@@ -725,29 +729,13 @@ export const actionsNavigationMethods = {
 
             openAdvSearchPopover() {
                 document.getElementById('acDropdown')?.classList.add('hidden');
-                this.renderScopeDropdownInSearch();
-                // Pre-fill Advanced Search fields from current search box if user typed plain words
-                const curIn = document.getElementById('searchInput')?.value?.trim() || '';
-                if (curIn) {
-                    const ast = parseSearchQueryAST(curIn);
-                    const asHasEl = document.getElementById('asHas');
-                    if (asHasEl && !asHasEl.value.trim() && (ast.plainWords.length || ast.quotedPhrases.length)) {
-                        const rebuilt = [
-                            ...ast.quotedPhrases.map(p => `"${p}"`),
-                            ...ast.plainWords
-                        ].join(' ');
-                        asHasEl.value = rebuilt;
-                    }
+                const pop = document.getElementById('advSearchPopover');
+                const willOpen = pop ? pop.classList.contains('hidden') : true;
+                this.resetAdvSearch();
+                if (!willOpen) {
+                    this.closeAllPopovers();
+                    return;
                 }
-                const exactEl = document.getElementById('asExactWord');
-                if (exactEl) exactEl.checked = Boolean(this.searchExactMatch);
-                const searchInAttEl = document.getElementById('asSearchInAtt');
-                if (searchInAttEl) searchInAttEl.checked = Boolean(this.searchIncludeAttachments);
-                ['asFrom', 'asTo', 'asSubject', 'asHas', 'asNot', 'asFilename'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) this.syncAdvInputClearBtn(el);
-                });
-                this.syncAdvChipHighlights();
                 this.togglePopover('advSearchPopover');
             },
 
@@ -757,6 +745,7 @@ export const actionsNavigationMethods = {
                 const inp = document.getElementById('searchInput');
                 if (inp) inp.value = qStr;
                 this.searchQuery = qStr.trim();
+                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
                 this.resetListScroll();
@@ -766,14 +755,16 @@ export const actionsNavigationMethods = {
 
             async toggleSearchAccountScope() {
                 if (this.accounts.length <= 1) return;
-                this.searchSelectedAccounts = [];
-                if (this.accountScope === 'ALL') {
-                    this.accountScope = (this.prefs.lastSingleAccount && this.accounts.some(a => a.email === this.prefs.lastSingleAccount))
-                        ? this.prefs.lastSingleAccount
-                        : this.accounts[0].email;
+                const curTargets = this.getSearchTargetAccounts();
+                if (curTargets.length > 1) {
+                    const fallbackSingle = (this.accountScope && this.accountScope !== 'ALL')
+                        ? this.accountScope
+                        : ((this.prefs.lastSingleAccount && this.accounts.some(a => a.email === this.prefs.lastSingleAccount))
+                            ? this.prefs.lastSingleAccount
+                            : this.accounts[0].email);
+                    this.activeSearchAccounts = [fallbackSingle];
                 } else {
-                    this._preSearchAccountScope = this.accountScope;
-                    this.accountScope = 'ALL';
+                    this.activeSearchAccounts = [];
                 }
                 this.resetListScroll();
                 await this.loadCurrentMailbox(true);
@@ -815,8 +806,8 @@ export const actionsNavigationMethods = {
                     await this.loadCurrentMailbox();
                     return;
                 }
-                // Default to searching the entire mail place with relevance ranking
                 if (!this.searchScopeMode) this.searchScopeMode = 'anywhere';
+                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
                 await this.loadCurrentMailbox(true);
             },
 
@@ -824,6 +815,7 @@ export const actionsNavigationMethods = {
                 const hadActiveSearch = Boolean(this.searchQuery);
                 this.searchQuery = '';
                 this.searchFallbackUsed = false;
+                this.activeSearchAccounts = [];
                 if (this._preSearchAccountScope && this.accounts.some(a => a.email === this._preSearchAccountScope)) {
                     this.accountScope = this._preSearchAccountScope;
                     this._preSearchAccountScope = null;
@@ -906,7 +898,7 @@ export const actionsNavigationMethods = {
 
             resetAdvSearch() {
                 this.advSelectedChips = new Set();
-                this.searchSelectedAccounts = [];
+                this.searchSelectedAccounts = this.getDefaultAdvSearchAccounts();
                 ['asFrom', 'asTo'].forEach(id => {
                     this.setRecipientFieldValue(id, '');
                     const el = document.getElementById(id);
@@ -953,15 +945,7 @@ export const actionsNavigationMethods = {
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope')?.value || 'in:anywhere';
-
-                if (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length === 1) {
-                    this.accountScope = this.searchSelectedAccounts[0];
-                    this.prefs.lastSingleAccount = this.accountScope;
-                    this.savePrefs();
-                } else {
-                    if (this.accountScope !== 'ALL') this._preSearchAccountScope = this.accountScope;
-                    this.accountScope = 'ALL';
-                }
+                const chosenAccs = Array.isArray(this.searchSelectedAccounts) ? [...this.searchSelectedAccounts] : this.getDefaultAdvSearchAccounts();
 
                 const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
                 this.searchExactMatch = exactWordChecked;
@@ -1021,11 +1005,13 @@ export const actionsNavigationMethods = {
                 }
 
                 this.searchQuery = parts.join(' ').trim();
+                this.activeSearchAccounts = chosenAccs;
                 this.activeKey = null;
                 if (this.quickTab !== 'all') this.setQuickTab('all');
                 document.getElementById('searchInput').value = this.searchQuery;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);
                 document.getElementById('acDropdown')?.classList.add('hidden');
+                this.resetAdvSearch();
                 this.closeAllPopovers();
                 this.resetListScroll();
                 this.resetReaderScroll();

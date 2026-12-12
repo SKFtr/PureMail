@@ -1,5 +1,5 @@
 // PureMail v45 — Contacts Directory, Mail Groups & Real-Time Autocomplete
-import { FOLDER_COLORS, PALETTE, esc, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, renderAvatar } from './shared.js?v=54';
+import { FOLDER_COLORS, PALETTE, esc, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, renderAvatar } from './shared.js?v=55';
 
 export const contactsAutocompleteMethods = {
             // =====================================================================
@@ -812,9 +812,27 @@ export const contactsAutocompleteMethods = {
             },
 
             // Contacts & Mail Groups Modal Operations
-            openContactsModal(pickerTargetInputId = null, editContactId = null) {
+            scrollActiveContactGroupIntoView() {
+                const chipsEl = document.getElementById('contactGroupsChipsEl');
+                if (!chipsEl) return;
+                if (!this.contactGroupFilter || this.contactGroupFilter === 'ALL') {
+                    chipsEl.scrollTop = 0;
+                    return;
+                }
+                const targetChip = chipsEl.querySelector(`[data-group-chip="${CSS.escape(this.contactGroupFilter)}"]`);
+                if (targetChip) {
+                    const targetTop = Math.max(0, targetChip.offsetTop - Math.max(8, (chipsEl.clientHeight - targetChip.offsetHeight) / 2));
+                    chipsEl.scrollTo({ top: targetTop, behavior: 'smooth' });
+                    targetChip.querySelector('button')?.focus({ preventScroll: true });
+                }
+            },
+
+            openContactsModal(pickerTargetInputId = null, editContactId = null, initialGroupFilter = null) {
                 this.contactsPickerTargetInputId = pickerTargetInputId;
                 this._reopenAdvSearchAfterContactPick = Boolean(pickerTargetInputId && pickerTargetInputId.startsWith('as'));
+                if (initialGroupFilter !== null) {
+                    this.contactGroupFilter = initialGroupFilter;
+                }
                 this.closeAllPopovers();
                 if (editContactId) {
                     this.editContact(editContactId);
@@ -827,11 +845,15 @@ export const contactsAutocompleteMethods = {
                 }
                 this.renderContactsModal();
                 this.openModal('contactsModal');
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => this.scrollActiveContactGroupIntoView());
+                });
             },
 
             setContactGroupFilter(gid) {
                 this.contactGroupFilter = gid;
                 this.renderContactsModal();
+                requestAnimationFrame(() => this.scrollActiveContactGroupIntoView());
             },
 
             saveContactGroup(e) {
@@ -996,7 +1018,7 @@ export const contactsAutocompleteMethods = {
                     const count = scopedContactsAll.filter(c => (c.groups || []).includes(g.id)).length;
                     const active = this.contactGroupFilter === g.id;
                     return `
-                        <div class="px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 ${active ? 'bg-brand-50 dark:bg-brand-500/20 border border-brand-300 dark:border-brand-500/40' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800'}">
+                        <div data-group-chip="${esc(g.id)}" class="px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 ${active ? 'bg-brand-50 dark:bg-brand-500/20 border border-brand-400 dark:border-emerald-400 ring-1 ring-brand-400/50' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800'}">
                             <button type="button" onclick="app.setContactGroupFilter('${esc(g.id)}')" class="flex items-center gap-2 flex-1 text-left min-w-0">
                                 <i class="ph-bold ph-users-three text-emerald-600"></i>
                                 <span class="font-semibold truncate">${esc(g.name)}</span>

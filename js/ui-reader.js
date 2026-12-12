@@ -1,5 +1,5 @@
 // PureMail v45 — Workspace UI Rendering, Smooth/Instant Scroll Helpers & Conversation Reader
-import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms } from './shared.js?v=54';
+import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms } from './shared.js?v=55';
 
 export const uiReaderMethods = {
             // =====================================================================
@@ -31,9 +31,7 @@ export const uiReaderMethods = {
                 if (chip) chip.textContent = this.accountScope === 'ALL' ? `All Accounts (${this.accounts.length})` : this.accountScope;
                 const sInp = document.getElementById('searchInput');
                 if (sInp) {
-                    sInp.placeholder = this.accountScope === 'ALL'
-                        ? 'Search across all connected accounts (Unified)... Press /'
-                        : `Search mail in ${this.accountScope} (exact word, phrase, sender, file)... Press /`;
+                    sInp.placeholder = 'search in PureMail';
                 }
 
                 const headerStackHtml = this.accounts.slice(0, 4).map((a, i) =>
@@ -41,9 +39,12 @@ export const uiReaderMethods = {
                 ).join('');
                 this.setHtmlIfChanged(document.getElementById('headerAvatarStack'), headerStackHtml);
 
-                document.getElementById('railUnifiedBtn').className = this.accountScope === 'ALL'
-                    ? 'w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm'
-                    : 'w-6 h-6 rounded-lg bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800 flex items-center justify-center';
+                const railUni = document.getElementById('railUnifiedBtn');
+                if (railUni) {
+                    railUni.className = this.accountScope === 'ALL'
+                        ? 'w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0'
+                        : 'w-7 h-7 rounded-lg bg-white dark:bg-slate-900 text-slate-500 hover:text-brand-600 border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0';
+                }
 
                 const railHtml = this.accounts.map((a, i) => `
                     <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative rounded-lg transition-opacity ${this.accountScope === a.email ? 'ring-2 ring-brand-600 opacity-100' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
@@ -193,7 +194,7 @@ export const uiReaderMethods = {
                         const cnt = groupCountMap[g.id] || 0;
                         return `
                             <li class="group flex items-center justify-between px-2.5 py-1 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-                                <button onclick="app.setContactGroupFilter('${esc(g.id)}');app.openContactsModal()" class="flex items-center gap-2 flex-1 text-left truncate">
+                                <button onclick="app.openContactsModal(null, null, '${esc(g.id)}')" class="flex items-center gap-2 flex-1 text-left truncate">
                                     <i class="ph-bold ph-users-three text-emerald-500 text-xs"></i>
                                     <span class="truncate">${esc(g.name)}</span>
                                     <span class="text-[10px] text-slate-400">(${cnt})</span>
@@ -205,8 +206,8 @@ export const uiReaderMethods = {
                     this.setHtmlIfChanged(sgList, sgHtml);
                 }
 
-                const scopedRulesCount = this.getScopedFilterRules().length;
-                document.getElementById('activeRulesCount').textContent = scopedRulesCount;
+                const rulesCntEl = document.getElementById('activeRulesCount');
+                if (rulesCntEl) rulesCntEl.textContent = this.getScopedFilterRules().length;
 
                 // Populate Minimized Compact Icon Rail (#sidebarCollapsedNav)
                 const colNav = document.getElementById('sidebarCollapsedNav');
@@ -242,11 +243,8 @@ export const uiReaderMethods = {
                             <i class="ph-bold ph-folder-plus text-base"></i>
                         </button>
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
-                        <button onclick="app.openContactsModal()" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
+                        <button onclick="app.openContactsModal(null, null, 'ALL')" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
                             <i class="ph-bold ph-address-book text-lg"></i>
-                        </button>
-                        <button onclick="app.openFilterModal()" title="Filter Rules (${scopedRulesCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/15">
-                            <i class="ph-bold ph-funnel text-lg"></i>
                         </button>
                         <button onclick="app.toggleSidebar()" title="Expand Folder Panel" class="mt-auto w-10 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
                             <i class="ph-bold ph-caret-double-right text-sm"></i>
@@ -286,7 +284,10 @@ export const uiReaderMethods = {
                                     <button type="button" onclick="app.setSearchPlace('folder')" class="${btnCls(this.searchScopeMode === 'folder')}">This Folder</button>
                                 </div>
                                 <button type="button" onclick="app.toggleSearchAccountScope()" class="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold truncate max-w-[200px]" title="${multiAcc ? 'Click to switch between This Account and All Connected Accounts' : esc(this.accountScope)}">
-                                    ${(this.accountScope === 'ALL' || (this.searchSelectedAccounts?.length > 1)) ? `All Accounts (${this.getSearchTargetAccounts().length})` : esc(this.getSearchTargetAccounts()[0]?.email || this.accountScope)}
+                                    ${(() => {
+                                        const tAccs = this.getSearchTargetAccounts();
+                                        return tAccs.length > 1 ? `All Mail IDs (${tAccs.length})` : esc(tAccs[0]?.email || this.accountScope);
+                                    })()}
                                 </button>
                                 <button type="button" onclick="app.clearSearch()" class="ml-auto text-[11px] text-rose-500 hover:underline font-semibold flex items-center gap-0.5">
                                     <i class="ph-bold ph-x text-[10px]"></i> Clear
@@ -315,17 +316,29 @@ export const uiReaderMethods = {
                 }).join('');
             },
 
+            getDefaultAdvSearchAccounts() {
+                if (!this.accounts.length) return [];
+                if (this.accountScope === 'ALL') return [];
+                if (this.accountScope && this.accounts.some(a => a.email === this.accountScope)) {
+                    return [this.accountScope];
+                }
+                return [this.accounts[0].email];
+            },
+
             toggleAdvSearchAccount(email) {
-                if (!Array.isArray(this.searchSelectedAccounts)) this.searchSelectedAccounts = [];
+                if (!Array.isArray(this.searchSelectedAccounts)) {
+                    this.searchSelectedAccounts = this.getDefaultAdvSearchAccounts();
+                }
                 if (email === 'ALL') {
                     this.searchSelectedAccounts = [];
                 } else {
                     if (this.searchSelectedAccounts.includes(email)) {
-                        this.searchSelectedAccounts = this.searchSelectedAccounts.filter(e => e !== email);
+                        const rem = this.searchSelectedAccounts.filter(e => e !== email);
+                        this.searchSelectedAccounts = rem.length ? rem : this.getDefaultAdvSearchAccounts();
                     } else {
                         this.searchSelectedAccounts.push(email);
                     }
-                    if (this.searchSelectedAccounts.length === this.accounts.length) {
+                    if (this.accounts.length > 1 && this.searchSelectedAccounts.length === this.accounts.length) {
                         this.searchSelectedAccounts = [];
                     }
                 }
@@ -333,23 +346,29 @@ export const uiReaderMethods = {
             },
 
             renderScopeDropdownInSearch(overrideAccScope = null) {
-                if (!Array.isArray(this.searchSelectedAccounts)) this.searchSelectedAccounts = [];
-                const allSelected = this.searchSelectedAccounts.length === 0 || this.searchSelectedAccounts.length === this.accounts.length;
+                if (!Array.isArray(this.searchSelectedAccounts)) {
+                    this.searchSelectedAccounts = this.getDefaultAdvSearchAccounts();
+                }
+                const isUnifiedView = this.accountScope === 'ALL';
+                const allSelected = this.searchSelectedAccounts.length === 0 || (this.accounts.length > 1 && this.searchSelectedAccounts.length === this.accounts.length);
                 const multiWrap = document.getElementById('asAccountMultiWrap');
                 if (multiWrap) {
                     const allBtnCls = allSelected
                         ? 'bg-brand-600 text-white border-brand-600 font-semibold'
                         : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400';
-                    multiWrap.innerHTML = [
-                        `<button type="button" onclick="app.toggleAdvSearchAccount('ALL')" class="px-2 py-1 rounded-lg border text-[11px] transition-colors ${allBtnCls}">All Mail IDs (${this.accounts.length})</button>`,
-                        ...this.accounts.map(a => {
-                            const on = !allSelected && this.searchSelectedAccounts.includes(a.email);
-                            const cls = on
-                                ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
-                                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400';
-                            return `<button type="button" onclick="app.toggleAdvSearchAccount('${esc(a.email)}')" class="px-2 py-1 rounded-lg border text-[11px] inline-flex items-center gap-1 max-w-full truncate transition-colors ${cls}" title="${esc(a.email)}"><i class="ph-bold ${on ? 'ph-check-square' : 'ph-square'} text-xs shrink-0"></i><span class="truncate">${esc(a.email)}</span></button>`;
-                        })
-                    ].join('');
+                    const pills = [];
+                    // Show "All Mail IDs" option prominently when using Unified Mailbox (and also allow multi-account selection when 2+ accounts exist)
+                    if (isUnifiedView || this.accounts.length > 1) {
+                        pills.push(`<button type="button" onclick="app.toggleAdvSearchAccount('ALL')" class="px-2 py-1 rounded-lg border text-[11px] inline-flex items-center gap-1 transition-colors ${allBtnCls}"><i class="ph-bold ${allSelected ? 'ph-check-square' : 'ph-square'} text-xs shrink-0"></i><span>All Mail IDs (${this.accounts.length})</span></button>`);
+                    }
+                    this.accounts.forEach(a => {
+                        const on = !allSelected && this.searchSelectedAccounts.includes(a.email);
+                        const cls = on
+                            ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400';
+                        pills.push(`<button type="button" onclick="app.toggleAdvSearchAccount('${esc(a.email)}')" class="px-2 py-1 rounded-lg border text-[11px] inline-flex items-center gap-1 max-w-full truncate transition-colors ${cls}" title="${esc(a.email)}"><i class="ph-bold ${on ? 'ph-check-square' : 'ph-square'} text-xs shrink-0"></i><span class="truncate">${esc(a.email)}</span></button>`);
+                    });
+                    multiWrap.innerHTML = pills.join('');
                 }
 
                 const effAcc = overrideAccScope || (!allSelected && this.searchSelectedAccounts.length === 1 ? this.searchSelectedAccounts[0] : 'ALL');
@@ -420,8 +439,10 @@ export const uiReaderMethods = {
 
             getVisibleThreads() {
                 return this.threads.filter(t => {
-                    if (this.searchQuery && Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length > 0) {
-                        if (!this.searchSelectedAccounts.includes(t.accountEmail) && t.compositeKey !== this.activeKey) return false;
+                    if (this.searchQuery) {
+                        if (Array.isArray(this.activeSearchAccounts) && this.activeSearchAccounts.length > 0) {
+                            if (!this.activeSearchAccounts.includes(t.accountEmail) && t.compositeKey !== this.activeKey) return false;
+                        }
                     } else if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) {
                         return false;
                     }
@@ -1015,6 +1036,9 @@ export const uiReaderMethods = {
                 this.setRecipientFieldValue('inlineFwdTo', '');
                 this.setRecipientFieldValue('inlineFwdCc', '');
                 this.setRecipientFieldValue('inlineFwdBcc', '');
+                document.getElementById('inlineFwdCcRow')?.classList.add('hidden');
+                document.getElementById('inlineFwdBccRow')?.classList.add('hidden');
+                this.syncAddrToggleBtnStates();
                 const szLbl = document.getElementById('inlineReplyEditorSizeLabel');
                 if (szLbl) szLbl.textContent = '14';
                 this.inlineFwdChain = null;
@@ -1593,6 +1617,48 @@ export const uiReaderMethods = {
                 this.renderMinimizedDock();
             },
 
+            syncAddrToggleBtnStates() {
+                const pairs = [
+                    ['compCcRow', 'compToggleCcBtn'],
+                    ['compBccRow', 'compToggleBccBtn'],
+                    ['inlineFwdCcRow', 'inlineFwdToggleCcBtn'],
+                    ['inlineFwdBccRow', 'inlineFwdToggleBccBtn']
+                ];
+                pairs.forEach(([rowId, btnId]) => {
+                    const row = document.getElementById(rowId);
+                    const btn = document.getElementById(btnId);
+                    if (!row || !btn) return;
+                    const open = !row.classList.contains('hidden');
+                    btn.className = open
+                        ? 'px-1.5 py-0.5 rounded text-[11px] bg-brand-600 text-white font-semibold'
+                        : 'px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium';
+                });
+            },
+
+            toggleComposeAddrRow(kind) {
+                const isCc = kind === 'cc';
+                const row = document.getElementById(isCc ? 'compCcRow' : 'compBccRow');
+                if (!row) return;
+                const willShow = row.classList.contains('hidden');
+                row.classList.toggle('hidden', !willShow);
+                this.syncAddrToggleBtnStates();
+                if (willShow) {
+                    setTimeout(() => document.getElementById(isCc ? 'compCc' : 'compBcc')?.focus(), 20);
+                }
+            },
+
+            toggleInlineFwdAddrRow(kind) {
+                const isCc = kind === 'cc';
+                const row = document.getElementById(isCc ? 'inlineFwdCcRow' : 'inlineFwdBccRow');
+                if (!row) return;
+                const willShow = row.classList.contains('hidden');
+                row.classList.toggle('hidden', !willShow);
+                this.syncAddrToggleBtnStates();
+                if (willShow) {
+                    setTimeout(() => document.getElementById(isCc ? 'inlineFwdCc' : 'inlineFwdBcc')?.focus(), 20);
+                }
+            },
+
             resetComposeDOM() {
                 delete this.savedRanges['composeEditor'];
                 this.clearSelectedImage();
@@ -1600,7 +1666,9 @@ export const uiReaderMethods = {
                 this.setRecipientFieldValue('compTo', '');
                 this.setRecipientFieldValue('compCc', '');
                 this.setRecipientFieldValue('compBcc', '');
-                document.getElementById('compCcWrap')?.classList.add('hidden');
+                document.getElementById('compCcRow')?.classList.add('hidden');
+                document.getElementById('compBccRow')?.classList.add('hidden');
+                this.syncAddrToggleBtnStates();
                 const subEl = document.getElementById('compSubject');
                 if (subEl) subEl.value = '';
                 const ed = document.getElementById('composeEditor');
@@ -1684,7 +1752,9 @@ export const uiReaderMethods = {
                 this.setRecipientFieldValue('compTo', sess.to || '');
                 this.setRecipientFieldValue('compCc', sess.cc || '');
                 this.setRecipientFieldValue('compBcc', sess.bcc || '');
-                document.getElementById('compCcWrap')?.classList.toggle('hidden', !(sess.cc || sess.bcc));
+                document.getElementById('compCcRow')?.classList.toggle('hidden', !Boolean(sess.cc && String(sess.cc).trim()));
+                document.getElementById('compBccRow')?.classList.toggle('hidden', !Boolean(sess.bcc && String(sess.bcc).trim()));
+                this.syncAddrToggleBtnStates();
                 document.getElementById('compSubject').value = sess.subject || '';
                 this.composeAtts = sess.attachments ? [...sess.attachments] : [];
                 this.composeReplyMeta = { ...(sess.replyMeta || {}) };
@@ -2001,6 +2071,7 @@ export const uiReaderMethods = {
                 const q = `from:${email} OR to:${email}`;
                 document.getElementById('searchInput').value = q;
                 this.searchQuery = q;
+                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.remove('hidden');
                 this.resetListScroll();

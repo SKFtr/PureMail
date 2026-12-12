@@ -1,5 +1,5 @@
 // PureMail v45 — Inline Reply, Forward Chain Editor, Document Viewer & History Export
-import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly } from './shared.js?v=54';
+import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly, b64EncodeUtf8, encodeMimeSubject, encodeStandardBase64Wrapped, serializeGmailMimePartToEml } from './shared.js?v=55';
 
 export const replyForwardExportMethods = {
             // =====================================================================
@@ -493,12 +493,17 @@ export const replyForwardExportMethods = {
                     const d = await this.gmailReq(ownerEmail, `/messages/${att.messageId}/attachments/${att.attachmentId}`);
                     return { ...att, sourceAccountEmail: ownerEmail, base64Data: normalizeB64(d?.data || '') };
                 }
+                if (att.rfc822Part) {
+                    const rawEml = serializeGmailMimePartToEml(att.rfc822Part);
+                    return { ...att, base64Data: normalizeB64(b64EncodeUtf8(rawEml)) };
+                }
                 return att;
             },
 
             getAttachmentIconMeta(filename = '', mimeType = '') {
                 const ext = (String(filename || '').split('.').pop() || '').toLowerCase();
                 const m = String(mimeType || '').toLowerCase();
+                if (ext === 'eml' || m === 'message/rfc822') return { icon: 'ph-envelope-open', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-500/15', label: 'EML Mail' };
                 if (ext === 'pdf' || m === 'application/pdf') return { icon: 'ph-file-pdf', color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-500/15', label: 'PDF' };
                 if (['doc', 'docx', 'rtf', 'odt'].includes(ext) || m.includes('word')) return { icon: 'ph-file-doc', color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-500/15', label: 'Word' };
                 if (['xls', 'xlsx', 'csv', 'tsv', 'ods'].includes(ext) || m.includes('spreadsheet') || m.includes('excel') || m.includes('csv')) return { icon: 'ph-file-xls', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/15', label: 'Spreadsheet' };
@@ -538,6 +543,7 @@ export const replyForwardExportMethods = {
                     tsv: 'text/tab-separated-values;charset=utf-8',
                     json: 'application/json;charset=utf-8',
                     xml: 'text/xml;charset=utf-8',
+                    eml: 'message/rfc822',
                     html: 'text/html;charset=utf-8',
                     htm: 'text/html;charset=utf-8',
                     js: 'text/plain;charset=utf-8',
@@ -608,7 +614,9 @@ export const replyForwardExportMethods = {
                     const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'].includes(ext);
                     const isAudio = mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext);
                     const isVideo = mime.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext);
-                    const isTextLike = !isSheet && (mime.startsWith('text/') || mime.includes('json') || mime.includes('xml') || ['txt', 'log', 'md', 'json', 'xml', 'html', 'htm', 'js', 'ts', 'py', 'sql', 'css', 'yaml', 'yml', 'eml'].includes(ext));
+                    const isEml = ext === 'eml' || mime === 'message/rfc822';
+                    const isHtmlDoc = !isEml && (ext === 'html' || ext === 'htm' || mime.startsWith('text/html'));
+                    const isTextLike = !isSheet && (isEml || isHtmlDoc || mime.startsWith('text/') || mime.includes('json') || mime.includes('xml') || ['txt', 'log', 'md', 'json', 'xml', 'js', 'ts', 'py', 'sql', 'css', 'yaml', 'yml'].includes(ext));
 
                     let textDecoded = '';
                     if (isTextLike) {
@@ -694,7 +702,7 @@ export const replyForwardExportMethods = {
                 <button class="btn" onclick="zoomImg(0.25)">+</button>
                 <button class="btn" onclick="rotateImg()">↻ Rotate</button>
             ` : ''}
-            ${(ext === 'html' || ext === 'htm') ? `<button class="btn" id="toggleHtmlBtn" onclick="toggleHtmlRender()">Render HTML</button>` : ''}
+            ${(isHtmlDoc || isEml) ? `<button class="btn" id="toggleHtmlBtn" onclick="toggleHtmlRender()">View Raw Source</button>` : ''}
             <button class="btn" onclick="window.print()">Print</button>
             <button class="btn btn-emerald" onclick="openInDefaultPcViewer()" title="Save & open with your PC's default desktop app (Word, Excel, Acrobat, Photos, etc.)">Open in Default PC Viewer</button>
             <a class="btn btn-indigo" href="${blobUrl}" download="${safeTitle}">Download</a>
@@ -705,7 +713,7 @@ export const replyForwardExportMethods = {
     <script>
         const data = window.__pmAttData;
         const stage = document.getElementById('stage');
-        let zoom = 1, rot = 0, showingRenderedHtml = false;
+        let zoom = 1, rot = 0, showingRenderedHtml = true;
 
         function escHtml(s) {
             const d = document.createElement('div');
@@ -759,12 +767,197 @@ export const replyForwardExportMethods = {
             a.remove();
         }
 
+        function decodeMimeWord(str) {
+            return String(str || '').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, enc, txt) => {
+                try {
+                    if (enc.toUpperCase() === 'B') {
+                        const bin = atob(txt.replace(/\s+/g, ''));
+                        const arr = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                        return new TextDecoder(cs || 'utf-8').decode(arr);
+                    } else {
+                        const q = txt.replace(/_/g, ' ');
+                        const bytes = [];
+                        for (let i = 0; i < q.length; i++) {
+                            if (q[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(q.slice(i + 1, i + 3))) {
+                                bytes.push(parseInt(q.slice(i + 1, i + 3), 16));
+                                i += 2;
+                            } else {
+                                bytes.push(q.charCodeAt(i));
+                            }
+                        }
+                        return new TextDecoder(cs || 'utf-8').decode(new Uint8Array(bytes));
+                    }
+                } catch (_) { return txt; }
+            });
+        }
+
+        function decodePartBody(rawBody, cte, charset) {
+            const mode = String(cte || '').trim().toLowerCase();
+            try {
+                if (mode === 'base64') {
+                    const clean = rawBody.replace(/[^A-Za-z0-9+/=]/g, '');
+                    const bin = atob(clean);
+                    const arr = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                    return { bytes: arr, text: new TextDecoder(charset || 'utf-8').decode(arr) };
+                }
+                if (mode === 'quoted-printable') {
+                    const soft = rawBody.replace(/=\r?\n/g, '');
+                    const bytes = [];
+                    for (let i = 0; i < soft.length; i++) {
+                        if (soft[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(soft.slice(i + 1, i + 3))) {
+                            bytes.push(parseInt(soft.slice(i + 1, i + 3), 16));
+                            i += 2;
+                        } else {
+                            bytes.push(soft.charCodeAt(i) & 0xff);
+                        }
+                    }
+                    const arr = new Uint8Array(bytes);
+                    return { bytes: arr, text: new TextDecoder(charset || 'utf-8').decode(arr) };
+                }
+            } catch (_) {}
+            return { bytes: new TextEncoder().encode(rawBody), text: rawBody };
+        }
+
+        function parseRawEmlDocument(rawEml) {
+            const cidUrls = {};
+            const files = [];
+            let htmlParts = [];
+            let plainParts = [];
+
+            function splitHdrBody(raw) {
+                const m = raw.match(/\r?\n\r?\n/);
+                if (!m) return { hdrStr: raw, bodyStr: '' };
+                return { hdrStr: raw.slice(0, m.index), bodyStr: raw.slice(m.index + m[0].length) };
+            }
+            function parseHeaders(hdrStr) {
+                const unfolded = hdrStr.replace(/\r?\n[ \t]+/g, ' ');
+                const map = {};
+                unfolded.split(/\r?\n/).forEach(line => {
+                    const idx = line.indexOf(':');
+                    if (idx > 0) {
+                        const k = line.slice(0, idx).trim().toLowerCase();
+                        const v = line.slice(idx + 1).trim();
+                        map[k] = map[k] ? (map[k] + ', ' + v) : v;
+                    }
+                });
+                return map;
+            }
+            function walkEntity(rawEntity, isTop) {
+                const { hdrStr, bodyStr } = splitHdrBody(rawEntity);
+                const h = parseHeaders(hdrStr);
+                const ct = h['content-type'] || (isTop ? 'text/plain; charset=utf-8' : 'text/plain');
+                const ctMime = ct.split(';')[0].trim().toLowerCase();
+                const cte = h['content-transfer-encoding'] || '';
+                const disp = (h['content-disposition'] || '').toLowerCase();
+                const cid = (h['content-id'] || '').replace(/^<|>$/g, '').trim();
+                const csMatch = ct.match(/charset=["']?([^"';\s]+)/i);
+                const charset = csMatch ? csMatch[1] : 'utf-8';
+                const fnMatch = (h['content-disposition'] || '').match(/filename\*?=["']?([^"';\r\n]+)/i) || ct.match(/name=["']?([^"';\r\n]+)/i);
+                const fname = fnMatch ? decodeMimeWord(fnMatch[1].replace(/^UTF-8''/i, '')) : '';
+
+                if (ctMime.startsWith('multipart/')) {
+                    const bMatch = ct.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+                    const bnd = bMatch ? (bMatch[1] || bMatch[2]) : '';
+                    if (bnd) {
+                        const parts = bodyStr.split('--' + bnd);
+                        for (let i = 1; i < parts.length; i++) {
+                            const seg = parts[i];
+                            if (seg.startsWith('--')) break;
+                            const trimmed = seg.replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+                            if (trimmed) walkEntity(trimmed, false);
+                        }
+                    }
+                    return h;
+                }
+
+                const decoded = decodePartBody(bodyStr, cte, charset);
+                if (cid && ctMime.startsWith('image/')) {
+                    const blob = new Blob([decoded.bytes], { type: ctMime });
+                    const u = URL.createObjectURL(blob);
+                    cidUrls[cid] = u;
+                    cidUrls[cid.split('@')[0]] = u;
+                }
+                if (disp.startsWith('attachment') || (fname && !cid && !ctMime.startsWith('text/'))) {
+                    const blob = new Blob([decoded.bytes], { type: ctMime || 'application/octet-stream' });
+                    files.push({ name: fname || 'attachment', mime: ctMime, sizeKb: Math.max(1, Math.round(decoded.bytes.length / 1024)), url: URL.createObjectURL(blob) });
+                } else if (ctMime === 'text/html') {
+                    htmlParts.push(decoded.text);
+                } else if (ctMime === 'text/plain') {
+                    plainParts.push(decoded.text);
+                }
+                return h;
+            }
+
+            const topHeaders = walkEntity(rawEml, true) || {};
+            let bodyHtml = htmlParts.length
+                ? htmlParts.join('<hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0;">')
+                : '<div style="white-space:pre-wrap;font-family:inherit;">' + escHtml(plainParts.join('\n\n') || '(No content)') + '</div>';
+            bodyHtml = bodyHtml.replace(/cid:([^"'\s)>]+)/gi, (full, key) => {
+                const k = key.replace(/^<|>$/g, '').trim();
+                return cidUrls[k] || cidUrls[k.split('@')[0]] || full;
+            });
+            return {
+                subject: decodeMimeWord(topHeaders['subject'] || data.name.replace(/\.eml$/i, '') || '(No Subject)'),
+                from: decodeMimeWord(topHeaders['from'] || ''),
+                to: decodeMimeWord(topHeaders['to'] || ''),
+                cc: decodeMimeWord(topHeaders['cc'] || ''),
+                date: decodeMimeWord(topHeaders['date'] || ''),
+                bodyHtml,
+                files
+            };
+        }
+
+        function renderVisualHtmlOrEml() {
+            if (${isEml ? 'true' : 'false'}) {
+                const parsed = parseRawEmlDocument(data.textDecoded);
+                const attChips = parsed.files.length
+                    ? '<div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:8px;">' +
+                      parsed.files.map(f => '<a href="' + f.url + '" download="' + escHtml(f.name) + '" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;font-size:12px;font-weight:600;">📎 ' + escHtml(f.name) + ' <span style="color:#64748b;font-weight:400;">(' + f.sizeKb + ' KB)</span></a>').join('') +
+                      '</div>'
+                    : '';
+                stage.innerHTML = '<div class="paper-wrap"><div class="paper">' +
+                    '<div style="border-bottom:2px solid #e2e8f0;padding-bottom:14px;margin-bottom:18px;">' +
+                        '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#4f46e5;margin-bottom:4px;">Attached Email (.EML)</div>' +
+                        '<h1 style="margin:0 0 10px 0;font-size:20px;color:#0f172a;line-height:1.35;">' + escHtml(parsed.subject) + '</h1>' +
+                        (parsed.from ? '<div style="font-size:12.5px;color:#334155;margin-top:3px;"><strong>From:</strong> ' + escHtml(parsed.from) + '</div>' : '') +
+                        (parsed.to ? '<div style="font-size:12.5px;color:#334155;margin-top:2px;"><strong>To:</strong> ' + escHtml(parsed.to) + '</div>' : '') +
+                        (parsed.cc ? '<div style="font-size:12.5px;color:#334155;margin-top:2px;"><strong>Cc:</strong> ' + escHtml(parsed.cc) + '</div>' : '') +
+                        (parsed.date ? '<div style="font-size:12px;color:#64748b;margin-top:2px;"><strong>Date:</strong> ' + escHtml(parsed.date) + '</div>' : '') +
+                    '</div>' +
+                    '<div id="emlBodyHost" style="overflow-x:auto;"></div>' +
+                    attChips +
+                '</div></div>';
+                const host = document.getElementById('emlBodyHost');
+                if (host) {
+                    const cleanDoc = new DOMParser().parseFromString(parsed.bodyHtml, 'text/html');
+                    cleanDoc.querySelectorAll('script,iframe,object,embed,base').forEach(e => e.remove());
+                    host.innerHTML = cleanDoc.body.innerHTML;
+                }
+                return;
+            }
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-same-origin');
+            frame.style.cssText = 'border:0;width:100%;height:100%;background:#ffffff;';
+            stage.innerHTML = '';
+            stage.appendChild(frame);
+            const fDoc = frame.contentDocument || frame.contentWindow?.document;
+            if (fDoc) {
+                fDoc.open();
+                fDoc.write(data.textDecoded);
+                fDoc.close();
+            } else {
+                frame.srcdoc = data.textDecoded;
+            }
+        }
+
         function toggleHtmlRender() {
             showingRenderedHtml = !showingRenderedHtml;
             const btn = document.getElementById('toggleHtmlBtn');
-            if (btn) btn.textContent = showingRenderedHtml ? 'View Source' : 'Render HTML';
+            if (btn) btn.textContent = showingRenderedHtml ? 'View Raw Source' : (${isEml ? 'true' : 'false'} ? 'Formatted Mail' : 'Render Document');
             if (showingRenderedHtml) {
-                stage.innerHTML = '<iframe sandbox="" style="border:0;width:100%;height:100%;background:#fff;" srcdoc="' + data.textDecoded.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"></iframe>';
+                renderVisualHtmlOrEml();
             } else {
                 stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
             }
@@ -822,6 +1015,10 @@ export const replyForwardExportMethods = {
                     return;
                 } catch (e) {}
             }
+            if (${(isEml || isHtmlDoc) ? 'true' : 'false'}) {
+                renderVisualHtmlOrEml();
+                return;
+            }
             if (${isTextLike ? 'true' : 'false'}) {
                 stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
                 return;
@@ -861,10 +1058,13 @@ export const replyForwardExportMethods = {
                     const bin = atob(b64);
                     const bytes = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                    const blob = new Blob([bytes], { type: this.inferViewableMime(att) });
+                    const resolvedMime = this.inferViewableMime(att);
+                    const blob = new Blob([bytes], { type: resolvedMime });
                     const url = URL.createObjectURL(blob);
+                    let dlName = att.name || 'attachment';
+                    if (resolvedMime === 'message/rfc822' && !/\.eml$/i.test(dlName)) dlName += '.eml';
                     const a = document.createElement('a');
-                    a.href = url; a.download = att.name;
+                    a.href = url; a.download = dlName;
                     document.body.appendChild(a); a.click(); a.remove();
                     URL.revokeObjectURL(url);
                 } catch (err) {
@@ -1261,27 +1461,38 @@ export const replyForwardExportMethods = {
                 this.closeAllPopovers();
                 let t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                if (!t.fullLoaded || t.schemaV !== 2) {
+                if (!t.fullLoaded || t.schemaV !== 2 || t._hasDeferredMedia) {
                     this.toast('Preparing full conversation for export…');
-                    t = await this.fetchThreadSummary(t.accountEmail, t.id, 'full').catch(() => t);
+                    t = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', Boolean(t._hasDeferredMedia)).catch(() => t);
                 }
                 const safeSub = (t.subject || 'conversation').replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 45) || 'conversation';
                 const htmlDoc = this.buildTranscriptHtml(t);
 
                 if (fmt === 'pdf') {
-                    // Populate fallback #printContainer with inner markup while printing via isolated vector-text iframe
                     const pc = document.getElementById('printContainer');
                     if (pc) pc.innerHTML = this.buildTranscriptInnerMarkup(t);
                     await this.printCleanPdfHtml(htmlDoc, `${safeSub}_History`);
                     return;
                 }
                 if (fmt === 'attach') {
-                    const b64 = btoa(unescape(encodeURIComponent(htmlDoc)));
+                    const utf8Bytes = new TextEncoder().encode(htmlDoc);
+                    let bin = '';
+                    const chunk = 0x8000;
+                    for (let i = 0; i < utf8Bytes.length; i += chunk) {
+                        bin += String.fromCharCode(...utf8Bytes.subarray(i, i + chunk));
+                    }
+                    const b64 = btoa(bin);
+                    const kb = Math.max(1, Math.round(utf8Bytes.length / 1024));
                     this.openCompose({
                         fromEmail: t.accountEmail,
-                        subject: `Transcript: ${t.subject}`,
-                        bodyHtml: `<p>Hi,</p><p>Please find attached the conversation history for <strong>${esc(t.subject)}</strong>.</p>${this.getSignatureBlockHtml(t.accountEmail, 'new')}`,
-                        attachments: [{ name: `${safeSub}_History.html`, size: `${Math.max(1, Math.round(htmlDoc.length / 1024))} KB`, mimeType: 'text/html', base64Data: b64 }]
+                        subject: `Transcript: ${t.subject || '(No Subject)'}`,
+                        bodyHtml: `<p>Hi,</p><p>Please find attached the conversation transcript for <strong>${esc(t.subject || '(No Subject)')}</strong>.</p>${this.getSignatureBlockHtml(t.accountEmail, 'new')}`,
+                        attachments: [{
+                            name: `${safeSub}_History.html`,
+                            size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`,
+                            mimeType: 'text/html',
+                            base64Data: b64
+                        }]
                     });
                     return;
                 }
@@ -1296,7 +1507,24 @@ export const replyForwardExportMethods = {
                 } else if (fmt === 'eml') {
                     ext = 'eml'; mime = 'message/rfc822';
                     const last = t.messages[t.messages.length - 1] || {};
-                    content = `From: "${last.senderName}" <${last.senderEmail}>\r\nTo: ${t.accountEmail}\r\nSubject: ${t.subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset="UTF-8"\r\n\r\n${htmlDoc}`;
+                    const cleanName = (last.senderName || 'Sender').replace(/["\r\n]/g, '').trim();
+                    const encodedFrom = /^[ -~]*$/.test(cleanName) ? `"${cleanName}"` : encodeMimeSubject(cleanName);
+                    const fromAddr = last.senderEmail || t.accountEmail || 'noreply@puremail.local';
+                    const rfcDate = new Date(Number(last.internalDate || Date.now())).toUTCString();
+                    const msgDomain = (t.accountEmail || 'gmail.com').split('@')[1] || 'gmail.com';
+                    content = [
+                        `Date: ${rfcDate}`,
+                        `From: ${encodedFrom} <${fromAddr}>`,
+                        `To: ${t.accountEmail}`,
+                        `Subject: ${encodeMimeSubject(t.subject || '(No Subject)')}`,
+                        `Message-ID: <pm_exp_${t.id || Date.now()}@${msgDomain}>`,
+                        'MIME-Version: 1.0',
+                        'Content-Type: text/html; charset="UTF-8"',
+                        'Content-Transfer-Encoding: base64',
+                        '',
+                        encodeStandardBase64Wrapped(htmlDoc),
+                        ''
+                    ].join('\r\n');
                 }
 
                 const blob = new Blob([content], { type: mime });

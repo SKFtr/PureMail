@@ -1,5 +1,5 @@
 // PureMail v45 — Session Mailbox Loading, Batch Fetching, Search Execution & OS Alerts
-import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet, safeSetLocalStorage } from './shared.js?v=54';
+import { doc, SYSTEM_FOLDERS, CATEGORIES, FastDB, esc, decodeHtmlEntities, formatInboxDateTime, sleep, batchRun, extractEmailsFromHeader, playChime, inferImageMime, parseGmailBody, extractSearchablePayloadText, countTermMatches, hasTermMatch, parseSearchQueryAST, extractAroundMatchSnippet, safeSetLocalStorage } from './shared.js?v=55';
 
 export const mailboxSyncMethods = {
             // =====================================================================
@@ -11,9 +11,10 @@ export const mailboxSyncMethods = {
 
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
                 if (q) {
-                    const multiAccKey = (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length)
-                        ? [...this.searchSelectedAccounts].sort().join(',')
-                        : scope;
+                    const effSearchAccs = Array.isArray(this.activeSearchAccounts) ? this.activeSearchAccounts : [];
+                    const multiAccKey = effSearchAccs.length
+                        ? [...effSearchAccs].sort().join(',')
+                        : 'ALL';
                     const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
                     const attKey = this.searchIncludeAttachments ? 'WITH_ATT' : 'MAIL_ONLY';
                     return `SEARCH::${multiAccKey}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
@@ -61,9 +62,11 @@ export const mailboxSyncMethods = {
                     if (!p) return;
                     const mime = (p.mimeType || '').toLowerCase();
                     const getH = (n) => (p.headers || []).find(h => h.name.toLowerCase() === n)?.value || '';
+                    const disp = getH('content-disposition').toLowerCase();
                     const hasCid = Boolean(getH('content-id') || getH('x-attachment-id'));
                     const imgMime = inferImageMime(mime, p.filename || getH('content-id') || getH('content-location'));
-                    const isBodyText = mime === 'text/html' || mime === 'text/plain';
+                    const isBodyText = (mime === 'text/html' || mime === 'text/plain') && !p.filename && !disp.startsWith('attachment');
+                    if (mime === 'message/rfc822' && p !== msg.payload) return;
                     const sizeBytes = Number(p.body?.size || 0);
                     if (!p.body?.data && p.body?.attachmentId && (hasCid || isBodyText || (imgMime && sizeBytes <= 10 * 1024 * 1024))) {
                         // Only block initial render on missing HTML/plain text body parts — ALL inline CID images hydrate asynchronously in Stage 2!
@@ -678,9 +681,12 @@ export const mailboxSyncMethods = {
             },
 
             getSearchTargetAccounts() {
-                if (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length > 0) {
-                    const picked = this.accounts.filter(a => this.searchSelectedAccounts.includes(a.email));
-                    if (picked.length > 0) return picked;
+                if (this.searchQuery) {
+                    if (Array.isArray(this.activeSearchAccounts) && this.activeSearchAccounts.length > 0) {
+                        const picked = this.accounts.filter(a => this.activeSearchAccounts.includes(a.email));
+                        if (picked.length > 0) return picked;
+                    }
+                    return this.accounts;
                 }
                 return this.getTargetAccounts();
             },

@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Account Auth, Gmail API Client, Custom Folders & Filter Rules
-import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js?v=54';
+import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js?v=55';
 
 export const authFoldersFiltersMethods = {
             // =====================================================================
@@ -414,8 +414,22 @@ export const authFoldersFiltersMethods = {
                 });
             },
 
+            isRecentlyDeletedFolderName(name) {
+                const key = String(name || '').trim().toLowerCase();
+                if (!key || !this._recentlyDeletedFolderNames) return false;
+                const until = this._recentlyDeletedFolderNames.get(key);
+                if (!until) return false;
+                if (Date.now() > until) {
+                    this._recentlyDeletedFolderNames.delete(key);
+                    return false;
+                }
+                return true;
+            },
+
             async syncGmailLabelsWithCustomFolders() {
                 const defaultStarterIds = new Set(['cf_clients', 'cf_finance', 'cf_projects']);
+                const delFolderSet = new Set(this.meta.deletedFolderIds || []);
+                this.meta.customFolders = (this.meta.customFolders || []).filter(cf => cf && !cf._deleted && !delFolderSet.has(cf.id));
                 for (const acc of this.accounts) {
                     try {
                         const data = await this.gmailReq(acc.email, '/labels');
@@ -437,6 +451,10 @@ export const authFoldersFiltersMethods = {
                         }
 
                         userLabels.slice(0, 40).forEach((gl, idx) => {
+                            const syntheticId = 'cf_' + acc.email.replace(/[^a-z0-9]/gi, '_') + '_' + gl.id.replace(/[^a-z0-9]/gi, '');
+                            if (delFolderSet.has(syntheticId) || this.isRecentlyDeletedFolderName(gl.name)) {
+                                return;
+                            }
                             const alreadyLinkedToAcc = this.meta.customFolders.find(c => c.gmailLabelIds?.[acc.email] === gl.id);
                             if (alreadyLinkedToAcc) {
                                 alreadyLinkedToAcc.name = gl.name;
@@ -448,7 +466,7 @@ export const authFoldersFiltersMethods = {
                                 sameNameFolder.gmailLabelIds[acc.email] = gl.id;
                             } else {
                                 this.meta.customFolders.push({
-                                    id: 'cf_' + acc.email.replace(/[^a-z0-9]/gi, '_') + '_' + gl.id.replace(/[^a-z0-9]/gi, ''),
+                                    id: syntheticId,
                                     name: gl.name,
                                     color: FOLDER_COLORS[idx % FOLDER_COLORS.length].id,
                                     gmailLabelIds: { [acc.email]: gl.id }
@@ -478,6 +496,7 @@ export const authFoldersFiltersMethods = {
             },
 
             async ensureGmailLabelForFolder(folderObj, email) {
+                if (!folderObj || folderObj._deleted || (this.meta.deletedFolderIds || []).includes(folderObj.id)) return null;
                 folderObj.gmailLabelIds = folderObj.gmailLabelIds || {};
                 const existing = folderObj.gmailLabelIds[email];
                 if (existing && existing !== '__pending__') return existing;
@@ -491,6 +510,10 @@ export const authFoldersFiltersMethods = {
                         })
                     });
                     if (created?.id) {
+                        if (folderObj._deleted || (this.meta.deletedFolderIds || []).includes(folderObj.id)) {
+                            this.gmailReq(email, `/labels/${encodeURIComponent(created.id)}`, { method: 'DELETE' }).catch(() => {});
+                            return null;
+                        }
                         folderObj.gmailLabelIds[email] = created.id;
                         this.saveMeta();
                         return created.id;
@@ -665,10 +688,16 @@ export const authFoldersFiltersMethods = {
                 this.renderScopeDropdownInSearch();
                 this.toast(`Created folder "${name}"`);
 
+                // Un-tombstone if user intentionally creates a brand-new folder with the same name
+                if (this._recentlyDeletedFolderNames) {
+                    this._recentlyDeletedFolderNames.delete(name.toLowerCase());
+                }
                 Promise.all(targetAccsForFolder.map(async (acc) => {
+                    if (folderObj._deleted || (this.meta.deletedFolderIds || []).includes(folderObj.id)) return;
                     if (folderObj.gmailLabelIds[acc.email] === '__pending__') delete folderObj.gmailLabelIds[acc.email];
                     await this.ensureGmailLabelForFolder(folderObj, acc.email);
                 })).then(() => {
+                    if (folderObj._deleted || (this.meta.deletedFolderIds || []).includes(folderObj.id)) return;
                     this.saveMeta();
                     this.renderSidebar();
                 });
@@ -698,29 +727,69 @@ export const authFoldersFiltersMethods = {
                 const f = this.meta.customFolders.find(x => x.id === folderId);
                 if (!f) return;
                 this.confirm(`Delete Folder "${f.name}"?`, `Conversations inside "${f.name}" will NOT be deleted — any mail moved out of Inbox into "${f.name}" will return safely to Inbox.`, async () => {
+                    f._deleted = true;
+                    const folderNameLow = (f.name || '').trim().toLowerCase();
+                    const savedLabelEntries = Object.entries(f.gmailLabelIds || {});
+
+                    if (!this._recentlyDeletedFolderNames) this._recentlyDeletedFolderNames = new Map();
+                    if (folderNameLow) this._recentlyDeletedFolderNames.set(folderNameLow, Date.now() + 120000);
+
+                    const delSet = new Set(this.meta.deletedFolderIds || []);
+                    delSet.add(folderId);
+                    savedLabelEntries.forEach(([accEm, gid]) => {
+                        if (gid && gid !== '__pending__') {
+                            delSet.add('cf_' + accEm.replace(/[^a-z0-9]/gi, '_') + '_' + gid.replace(/[^a-z0-9]/gi, ''));
+                        }
+                    });
+                    this.meta.deletedFolderIds = [...delSet].slice(-300);
+
                     const affectedKeys = Object.entries(this.meta.threadFolders || {})
                         .filter(([, arr]) => Array.isArray(arr) && arr.includes(folderId))
                         .map(([ck]) => ck);
 
-                    this.meta.customFolders = this.meta.customFolders.filter(x => x.id !== folderId);
+                    this.meta.customFolders = (this.meta.customFolders || []).filter(x => x.id !== folderId);
                     affectedKeys.forEach(ck => {
+                        this.suppressFolderLabel(ck, folderId, 120000);
                         const rem = (this.meta.threadFolders[ck] || []).filter(id => id !== folderId);
                         this.meta.threadFolders[ck] = rem;
                         const th = this.threadCache.get(ck);
-                        if (th && rem.length === 0) {
-                            const lbls = th.labelIds || [];
-                            if (!lbls.includes('INBOX') && !lbls.includes('TRASH') && !lbls.includes('SPAM') && !lbls.includes('DRAFT')) {
-                                th.labelIds = [...lbls, 'INBOX'];
-                                this.replaceThreadEverywhere(th);
-                                const gid = f.gmailLabelIds?.[th.accountEmail];
-                                this.gmailReq(th.accountEmail, `/threads/${th.id}/modify`, {
-                                    method: 'POST',
-                                    body: JSON.stringify({ addLabelIds: ['INBOX'], ...(gid && gid !== '__pending__' ? { removeLabelIds: [gid] } : {}) })
-                                }).catch(() => {});
+                        if (th) {
+                            const gid = savedLabelEntries.find(([em]) => em === th.accountEmail)?.[1];
+                            if (gid && gid !== '__pending__') {
+                                th.labelIds = (th.labelIds || []).filter(l => l !== gid);
+                            }
+                            if (rem.length === 0) {
+                                const lbls = th.labelIds || [];
+                                if (!lbls.includes('INBOX') && !lbls.includes('TRASH') && !lbls.includes('SPAM') && !lbls.includes('DRAFT')) {
+                                    th.labelIds = [...lbls, 'INBOX'];
+                                    this.replaceThreadEverywhere(th);
+                                    this.gmailReq(th.accountEmail, `/threads/${th.id}/modify`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({ addLabelIds: ['INBOX'], ...(gid && gid !== '__pending__' ? { removeLabelIds: [gid] } : {}) })
+                                    }).catch(() => {});
+                                }
                             }
                         }
                     });
+
+                    // Permanently delete the matching Gmail user label on linked accounts so Gmail never re-imports it!
+                    Promise.all(this.accounts.map(async (acc) => {
+                        try {
+                            const knownId = f.gmailLabelIds?.[acc.email];
+                            if (knownId && knownId !== '__pending__') {
+                                await this.gmailReq(acc.email, `/labels/${encodeURIComponent(knownId)}`, { method: 'DELETE' }).catch(() => {});
+                            } else if (knownId === '__pending__' && folderNameLow) {
+                                const list = await this.gmailReq(acc.email, '/labels').catch(() => null);
+                                const match = (list?.labels || []).find(l => l.type === 'user' && l.name?.toLowerCase() === folderNameLow);
+                                if (match?.id) {
+                                    await this.gmailReq(acc.email, `/labels/${encodeURIComponent(match.id)}`, { method: 'DELETE' }).catch(() => {});
+                                }
+                            }
+                        } catch (_) {}
+                    }));
+
                     ['ALL', ...this.accounts.map(a => a.email)].forEach(sc => {
+                        this.completedViews.delete(this.getViewCacheKey(sc, folderId, 'ALL', ''));
                         this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', ''));
                         this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
                     });

@@ -1,5 +1,5 @@
 // PureMail v45 — Universal Copy-Paste, Table Border Engine, HTML Sanitizer & MIME Builder
-import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=54';
+import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=55';
 
 export function sanitizeHtml(raw) {
     const docP = new DOMParser().parseFromString(raw || '', 'text/html');
@@ -44,7 +44,53 @@ export function sanitizeHtml(raw) {
             if (parseFloat(el.style.marginRight) < 0) el.style.marginRight = '0px';
         }
 
-        if (fluidLayoutTags.has(el.tagName) && !el.hasAttribute('data-pm-divider')) {
+        const clsLow = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+        const isGmailInlineChip = /\bgmail_chip\b|\bgmail_drive_chip\b/.test(clsLow) || (
+            (el.tagName === 'DIV' || el.tagName === 'SPAN') &&
+            el.querySelector?.('a[href] img[src*="doclist/images/icon_"], a[href] img[src*="drive-thirdparty.googleusercontent"], a[href*="drive.google.com"] img, a[href*="docs.google.com"] img') &&
+            (el.textContent || '').trim().length < 220
+        );
+        if (isGmailInlineChip) {
+            el.classList.add('pm-inline-body-chip');
+            el.setAttribute('data-pm-divider', '1');
+            el.removeAttribute('width');
+            el.removeAttribute('height');
+            if (el.style) {
+                el.style.width = 'auto';
+                el.style.maxWidth = '100%';
+                el.style.height = 'auto';
+                el.style.maxHeight = 'none';
+                el.style.minHeight = '34px';
+                el.style.overflow = 'visible';
+                el.style.lineHeight = '1.4';
+            }
+            el.querySelectorAll('a, span, div').forEach(ch => {
+                if (ch.style) {
+                    ch.style.height = 'auto';
+                    ch.style.maxHeight = 'none';
+                    ch.style.lineHeight = '1.4';
+                    ch.style.overflow = 'visible';
+                    ch.style.whiteSpace = 'normal';
+                }
+            });
+        } else if (!['IMG', 'HR', 'BR', 'TD', 'TH', 'TR'].includes(el.tagName) && !el.hasAttribute('data-pm-divider') && el.style) {
+            const parseSmallH = (v) => {
+                if (!v) return 0;
+                const s = String(v).trim().toLowerCase();
+                if (!s.endsWith('px') && !s.endsWith('pt')) return 0;
+                const n = parseFloat(s);
+                return isNaN(n) ? 0 : (s.endsWith('pt') ? n * (4 / 3) : n);
+            };
+            const hPx = parseSmallH(el.style.height);
+            const mhPx = parseSmallH(el.style.maxHeight);
+            if (((hPx > 0 && hPx <= 42) || (mhPx > 0 && mhPx <= 42)) && (el.textContent || '').trim().length > 0) {
+                if (hPx > 0 && hPx <= 42) el.style.height = 'auto';
+                if (mhPx > 0 && mhPx <= 42) el.style.maxHeight = 'none';
+                if (el.style.overflow === 'hidden') el.style.overflow = 'visible';
+            }
+        }
+
+        if (fluidLayoutTags.has(el.tagName) && !el.hasAttribute('data-pm-divider') && !el.classList.contains('pm-inline-body-chip')) {
             const wAttrRaw = (el.getAttribute('width') || '').trim();
             const wStyleRaw = (el.style?.width || '').trim();
             const parseFixedPx = (v) => {
@@ -155,6 +201,43 @@ export function isInlineSignatureOrEmbeddedImagePart(part, inRelated = false) {
     return false;
 }
 
+export function serializeGmailMimePartToEml(part) {
+    if (!part) return '';
+    const hdrs = (part.headers || [])
+        .filter(h => h?.name && !/^content-transfer-encoding$/i.test(h.name) && !/^content-type$/i.test(h.name))
+        .map(h => `${h.name}: ${h.value || ''}`);
+    if (!hdrs.some(h => /^mime-version:/i.test(h))) hdrs.push('MIME-Version: 1.0');
+
+    function buildNode(p) {
+        const mime = (p.mimeType || 'text/plain').toLowerCase();
+        if (p.parts?.length) {
+            const subType = mime.startsWith('multipart/') ? mime : 'multipart/mixed';
+            const bnd = `pm_eml_${Math.random().toString(36).slice(2, 10)}`;
+            const segs = p.parts.map(ch => `--${bnd}\r\n${buildNode(ch)}`).join('\r\n');
+            return `Content-Type: ${subType}; boundary="${bnd}"\r\n\r\n${segs}\r\n--${bnd}--`;
+        }
+        const disp = (p.headers || []).find(h => h.name.toLowerCase() === 'content-disposition')?.value || '';
+        const cid = (p.headers || []).find(h => h.name.toLowerCase() === 'content-id')?.value || '';
+        const rawB64 = (p.body?.data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+        const wrapped = rawB64.match(/.{1,76}/g)?.join('\r\n') || '';
+        const lines = [`Content-Type: ${p.mimeType || 'application/octet-stream'}${p.filename ? `; name="${p.filename}"` : ''}`];
+        if (disp) lines.push(`Content-Disposition: ${disp}`);
+        else if (p.filename) lines.push(`Content-Disposition: attachment; filename="${p.filename}"`);
+        if (cid) lines.push(`Content-ID: ${cid}`);
+        lines.push('Content-Transfer-Encoding: base64', '', wrapped);
+        return lines.join('\r\n');
+    }
+
+    const innerPart = (part.mimeType || '').toLowerCase() === 'message/rfc822' && part.parts?.length === 1
+        ? part.parts[0]
+        : part;
+    const innerHdrs = innerPart !== part && innerPart.headers?.length
+        ? innerPart.headers.filter(h => h?.name && !/^content-transfer-encoding$/i.test(h.name) && !/^content-type$/i.test(h.name)).map(h => `${h.name}: ${h.value || ''}`)
+        : hdrs;
+    if (!innerHdrs.some(h => /^mime-version:/i.test(h))) innerHdrs.push('MIME-Version: 1.0');
+    return `${innerHdrs.join('\r\n')}\r\n${buildNode(innerPart)}`;
+}
+
 export function parseGmailBody(payload, msgId, attOut) {
     const cidMap = {};
     const cidAttIndicesMap = {};
@@ -162,9 +245,32 @@ export function parseGmailBody(payload, msgId, attOut) {
 
     const getHdr = (p, name) => (p.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 
-    function collectMedia(p, inRelated = false) {
+    function collectMedia(p, inRelated = false, isRoot = false) {
         if (!p) return;
         const mime = (p.mimeType || '').toLowerCase();
+        // Standalone attached .eml (message/rfc822): record as one clean .eml attachment and do NOT flatten its inner parts into the outer email!
+        if (!isRoot && mime === 'message/rfc822') {
+            const subPart = p.parts?.[0] || p;
+            const subSubj = ((subPart.headers || []).find(h => h.name?.toLowerCase() === 'subject')?.value || p.filename || 'Attached_Email').trim();
+            let emlName = (p.filename || subSubj || 'Attached_Email').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Attached_Email.eml';
+            if (!/\.eml$/i.test(emlName)) emlName += '.eml';
+            const synthesizedEml = (!p.body?.attachmentId && !p.body?.data && p.parts?.length) ? serializeGmailMimePartToEml(p) : '';
+            const inlineB64 = p.body?.data || (synthesizedEml ? b64EncodeUtf8(synthesizedEml) : null);
+            const rawSize = Number(p.body?.size || synthesizedEml.length || 2048);
+            const kb = Math.max(1, Math.round(rawSize / 1024));
+            attOut.push({
+                messageId: msgId,
+                attachmentId: p.body?.attachmentId || null,
+                inlineData: inlineB64,
+                rfc822Part: (!p.body?.attachmentId && !inlineB64) ? p : null,
+                name: emlName,
+                mimeType: 'message/rfc822',
+                size: kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`,
+                previewUrl: '',
+                usedInline: false
+            });
+            return;
+        }
         const nextInRelated = inRelated || mime === 'multipart/related';
         const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
         const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
@@ -223,17 +329,21 @@ export function parseGmailBody(payload, msgId, attOut) {
             unreferencedInlineHtml.push({ cidKeys, dataUri, name: hasRealFilename ? fname : 'Inline image', attIdx: pushedAttIdx });
         }
 
-        if (p.parts?.length) p.parts.forEach(ch => collectMedia(ch, nextInRelated));
+        if (p.parts?.length) p.parts.forEach(ch => collectMedia(ch, nextInRelated, false));
     }
 
-    function extractBodySegments(p) {
+    function extractBodySegments(p, isRoot = false) {
         if (!p) return { htmlSegs: [], plainSegs: [] };
         const mime = (p.mimeType || '').toLowerCase();
-        const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
-        const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
         const disp = getHdr(p, 'content-disposition').toLowerCase();
         const fname = String(p.filename || '').trim();
         const isSyntheticNoname = /^noname(\..*)?$/i.test(fname);
+        // Never merge attached .eml (message/rfc822) or explicit file attachments (.html transcripts, .txt files) into the email body!
+        if (!isRoot && (mime === 'message/rfc822' || disp.startsWith('attachment'))) {
+            return { htmlSegs: [], plainSegs: [] };
+        }
+        const cidRaw = getHdr(p, 'content-id').replace(/^<|>$/g, '').trim();
+        const xAttId = getHdr(p, 'x-attachment-id').replace(/^<|>$/g, '').trim();
         const imgMime = inferImageMime(mime, (!isSyntheticNoname ? fname : '') || cidRaw);
 
         if (mime === 'multipart/alternative' && p.parts?.length) {
@@ -257,10 +367,10 @@ export function parseGmailBody(payload, msgId, attOut) {
             return { htmlSegs, plainSegs };
         }
 
-        if (mime === 'text/html' && p.body?.data) {
+        if (mime === 'text/html' && p.body?.data && !disp.startsWith('attachment') && !fname) {
             return { htmlSegs: [b64DecodeUtf8(p.body.data)], plainSegs: [] };
         }
-        if (mime === 'text/plain' && p.body?.data && !disp.startsWith('attachment')) {
+        if (mime === 'text/plain' && p.body?.data && !disp.startsWith('attachment') && !fname) {
             return { htmlSegs: [], plainSegs: [b64DecodeUtf8(p.body.data)] };
         }
         // Inline image part without Content-ID (e.g. Apple Mail / mobile inline image)
@@ -275,8 +385,8 @@ export function parseGmailBody(payload, msgId, attOut) {
         return { htmlSegs: [], plainSegs: [] };
     }
 
-    collectMedia(payload, false);
-    const { htmlSegs, plainSegs } = extractBodySegments(payload);
+    collectMedia(payload, false, true);
+    const { htmlSegs, plainSegs } = extractBodySegments(payload, true);
 
     let html = '';
     if (htmlSegs.length) {
@@ -1747,7 +1857,7 @@ export function prepareEmailHtmlForSend(rawEditorHtml, quotedReplyHtml = '') {
     }
 }
 
-function encodeStandardBase64Wrapped(utf8Str) {
+export function encodeStandardBase64Wrapped(utf8Str) {
     const bytes = new TextEncoder().encode(utf8Str || '');
     let bin = '';
     for (let i = 0; i < bytes.length; i++) {

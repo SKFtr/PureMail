@@ -686,14 +686,26 @@ html.dark #threadListEl > .email-row::after {
     );
     box-shadow: 0 0 6px rgba(139, 92, 246, 0.24);
 }
+#threadListEl > .email-row {
+    transition: transform 0.17s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.15s ease !important;
+}
 #threadListEl > .email-row:hover:not(.pm-active-row) {
-    background-image: linear-gradient(90deg, rgba(79, 70, 229, 0.055) 0%, rgba(147, 51, 234, 0.045) 60%, transparent 100%);
-    box-shadow: inset 3px 0 0 #6366f1;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    transform: translateY(-2px);
+    z-index: 4;
+    box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.14) !important;
 }
 html.dark #threadListEl > .email-row:hover:not(.pm-active-row) {
-    background-color: #0d0e17 !important;
-    background-image: linear-gradient(90deg, rgba(59, 130, 246, 0.11) 0%, rgba(168, 85, 247, 0.09) 65%, transparent 100%) !important;
-    box-shadow: inset 3px 0 0 #818cf8;
+    background-color: #080808 !important;
+    background-image: none !important;
+    transform: translateY(-2px);
+    z-index: 4;
+    box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.85) !important;
+}
+#threadListEl > .email-row.pm-active-row:hover {
+    transform: translateY(-2px);
+    z-index: 4;
 }
 #threadListEl > .email-row:hover::after {
     background: linear-gradient(90deg, #1e293b 0%, #2563eb 28%, #7c3aed 72%, #a855f7 100%);
@@ -1201,6 +1213,99 @@ html.dark #composeToolbarBar {
 #readerScroll {
     min-height: 0 !important;
     padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+
+/* v55: Clean Modern Card Styling for Inline Body Attachment / Google Drive Chips */
+.gmail-html-body .pm-inline-body-chip,
+.gmail-html-body .gmail_chip,
+.gmail-html-body .gmail_drive_chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 36px !important;
+    max-height: none !important;
+    padding: 7px 13px !important;
+    margin: 5px 6px 6px 0 !important;
+    border-radius: 10px !important;
+    background-color: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+    line-height: 1.4 !important;
+    vertical-align: middle !important;
+    overflow: visible !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+    transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}
+.gmail-html-body .pm-inline-body-chip:hover,
+.gmail-html-body .gmail_chip:hover,
+.gmail-html-body .gmail_drive_chip:hover {
+    transform: translateY(-1px);
+    border-color: #6366f1 !important;
+    box-shadow: 0 4px 12px -2px rgba(99, 102, 241, 0.22) !important;
+}
+html.dark .gmail-html-body .pm-inline-body-chip,
+html.dark .gmail-html-body .gmail_chip,
+html.dark .gmail-html-body .gmail_drive_chip {
+    background-color: #131520 !important;
+    border: 1px solid rgba(129, 140, 248, 0.45) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+}
+html.dark .gmail-html-body .pm-inline-body-chip:hover,
+html.dark .gmail-html-body .gmail_chip:hover,
+html.dark .gmail-html-body .gmail_drive_chip:hover {
+    background-color: #191c2b !important;
+    border-color: rgba(168, 85, 247, 0.78) !important;
+    box-shadow: 0 5px 15px -2px rgba(139, 92, 246, 0.35) !important;
+}
+.gmail-html-body .pm-inline-body-chip a,
+.gmail-html-body .gmail_chip a,
+.gmail-html-body .gmail_drive_chip a {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    height: auto !important;
+    max-height: none !important;
+    line-height: 1.4 !important;
+    text-decoration: none !important;
+    font-weight: 600 !important;
+    font-size: 12.5px !important;
+    color: #1e293b !important;
+    overflow: visible !important;
+}
+.gmail-html-body .pm-inline-body-chip a:hover,
+.gmail-html-body .gmail_chip a:hover,
+.gmail-html-body .gmail_drive_chip a:hover {
+    text-decoration: underline !important;
+}
+html.dark .gmail-html-body .pm-inline-body-chip a,
+html.dark .gmail-html-body .pm-inline-body-chip span,
+html.dark .gmail-html-body .gmail_chip a,
+html.dark .gmail-html-body .gmail_chip span,
+html.dark .gmail-html-body .gmail_drive_chip a,
+html.dark .gmail-html-body .gmail_drive_chip span {
+    color: #e2e8f0 !important;
+}
+html.dark .gmail-html-body .pm-inline-body-chip:hover a,
+html.dark .gmail-html-body .pm-inline-body-chip:hover span,
+html.dark .gmail-html-body .gmail_chip:hover a,
+html.dark .gmail-html-body .gmail_drive_chip:hover a {
+    color: #6ee7b7 !important;
+}
+.gmail-html-body .pm-inline-body-chip img,
+.gmail-html-body .gmail_chip img,
+.gmail-html-body .gmail_drive_chip img {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    max-height: 16px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    flex-shrink: 0 !important;
+    vertical-align: middle !important;
 }
 
 @media print {

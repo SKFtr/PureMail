@@ -8,7 +8,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v54)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v55)</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=54">
+    <link rel="stylesheet" href="./css/styles.css?v=55">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -36,8 +37,12 @@
     <section id="loginScreen" class="h-full w-full flex flex-col justify-between overflow-y-auto bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 dark:from-black dark:via-black dark:to-black p-6">
         <div class="max-w-5xl w-full mx-auto flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-600/30">
-                    <i class="ph-bold ph-paper-plane-tilt text-xl"></i>
+                <div class="w-10 h-10 rounded-2xl overflow-hidden shadow-lg shadow-emerald-600/25 shrink-0 flex items-center justify-center">
+                    <svg class="w-10 h-10 block" viewBox="0 0 96 96" aria-hidden="true">
+                        <rect width="96" height="96" rx="22" fill="#059669"/>
+                        <rect x="16" y="26" width="64" height="44" rx="6" fill="#ffffff"/>
+                        <path d="M18 30 L48 53 L78 30" fill="none" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
                 </div>
                 <div>
                     <span class="font-bold text-lg tracking-tight text-slate-900 dark:text-white">PureMail</span>
@@ -109,12 +114,16 @@
         <!-- Header -->
         <header class="relative h-14 shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 z-[60]">
             <div class="flex items-center gap-2 min-w-fit">
-                <button onclick="app.toggleSidebar()" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Minimize / Expand Menu">
-                    <i id="headerMenuIcon" class="ph ph-list text-xl"></i>
+                <button onclick="app.toggleSidebar()" class="sm:hidden p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="Open Menu">
+                    <i class="ph ph-list text-xl"></i>
                 </button>
-                <div onclick="app.selectFolder('inbox')" class="flex items-center gap-2 cursor-pointer">
-                    <div class="w-8 h-8 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm">
-                        <i class="ph-bold ph-paper-plane-tilt text-base"></i>
+                <div onclick="app.selectFolder('inbox')" class="flex items-center gap-2 cursor-pointer" title="PureMail Inbox">
+                    <div class="w-8 h-8 rounded-xl overflow-hidden shadow-sm shrink-0 flex items-center justify-center">
+                        <svg class="w-8 h-8 block" viewBox="0 0 96 96" aria-hidden="true">
+                            <rect width="96" height="96" rx="22" fill="#059669"/>
+                            <rect x="16" y="26" width="64" height="44" rx="6" fill="#ffffff"/>
+                            <path d="M18 30 L48 53 L78 30" fill="none" stroke="#059669" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
                     </div>
                     <span class="hidden sm:inline font-bold text-base tracking-tight text-slate-900 dark:text-white">PureMail</span>
                 </div>
@@ -126,7 +135,7 @@
                 <div class="flex items-center gap-1.5">
                     <form id="mainSearchForm" onsubmit="app.runSearchForm(event)" class="pm-radiant-search relative flex-1 flex items-center min-w-0 rounded-xl transition-all">
                         <button type="submit" class="pl-3 pr-0.5 py-1.5 text-slate-400 hover:text-brand-600 dark:hover:text-emerald-400 shrink-0 transition-colors" title="Search Mail"><i class="ph-bold ph-magnifying-glass text-base"></i></button>
-                        <input id="searchInput" data-ac="search" oninput="app.syncSearchClearBtn()" autocomplete="off" type="text" placeholder="Search mail by word, phrase, sender, or file... (Press /)" class="flex-1 min-w-0 px-2 py-1.5 text-xs sm:text-sm bg-transparent outline-none select-text">
+                        <input id="searchInput" data-ac="search" oninput="app.syncSearchClearBtn()" autocomplete="off" type="text" placeholder="search in PureMail" class="flex-1 min-w-0 px-2 py-1.5 text-xs sm:text-sm bg-transparent outline-none select-text">
                         <div class="flex items-center gap-1 pr-1.5 shrink-0">
                             <button type="button" id="searchAttModeBtn" onclick="app.toggleSearchIncludeAttachments()" class="px-1.5 py-0.5 rounded-lg text-[10.5px] font-semibold flex items-center gap-1 transition-colors bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" title="Attachment Search OFF (Mail Text Only) — Click to also search inside attachments">
                                 <i class="ph-bold ph-paperclip text-xs"></i><span class="hidden sm:inline">Mail Only</span>
@@ -366,13 +375,19 @@
 
         <!-- Dynamic Resizable Split-View Workspace -->
         <div id="mainWorkspaceRow" class="flex-1 flex overflow-hidden relative min-h-0">
-            <!-- Far-Left Multi-Account Rail (Extra-Compact Profile Size) -->
-            <div class="hidden sm:flex w-9 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2 gap-1.5 z-20">
-                <button id="railUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm" title="All Accounts Unified Inbox">
-                    <i class="ph-bold ph-tray text-xs"></i>
+            <!-- Far-Left Multi-Account Rail (Menu Toggle at Top, Account Avatars Middle, Unified Inbox at Bottom) -->
+            <div class="hidden sm:flex w-10 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2.5 gap-1.5 z-20">
+                <button id="railMenuBtn" type="button" onclick="app.toggleSidebar()" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-white border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 transition-colors" title="Minimize / Expand Menu">
+                    <i id="headerMenuIcon" class="ph-bold ph-list text-sm"></i>
                 </button>
-                <div class="w-4 h-px bg-slate-300 dark:bg-slate-800"></div>
-                <div id="accountRailAvatars" class="flex flex-col items-center gap-1.5 overflow-y-auto"></div>
+                <div class="w-4 h-px bg-slate-300 dark:bg-slate-800 shrink-0"></div>
+                <div id="accountRailAvatars" class="flex-1 min-h-0 w-full flex flex-col items-center gap-1.5 overflow-y-auto py-0.5"></div>
+                <div class="mt-auto pt-1.5 flex flex-col items-center gap-1.5 shrink-0">
+                    <div class="w-4 h-px bg-slate-300 dark:bg-slate-800"></div>
+                    <button id="railUnifiedBtn" type="button" onclick="app.selectAccountScope('ALL')" class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0" title="All Accounts Unified Inbox">
+                        <i class="ph-bold ph-tray text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <div id="mobileBackdrop" onclick="app.toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-[62] hidden lg:hidden"></div>
@@ -410,25 +425,15 @@
                     <div>
                         <div class="px-2.5 mb-1.5 flex items-center justify-between">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Contacts &amp; Groups</span>
-                            <button onclick="app.openContactsModal()" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center gap-1 transition-colors">
+                            <button onclick="app.openContactsModal(null, null, 'ALL')" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 flex items-center gap-1 transition-colors">
                                 <i class="ph-bold ph-plus text-[10px]"></i><span>Manage</span>
                             </button>
                         </div>
-                        <button onclick="app.openContactsModal()" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <button onclick="app.openContactsModal(null, null, 'ALL')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                             <span class="flex items-center gap-2"><i class="ph-bold ph-address-book text-emerald-600 text-sm"></i> All Contacts</span>
                             <span id="sidebarContactsCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold">0</span>
                         </button>
                         <ul id="sidebarGroupsList" class="mt-1 space-y-0.5"></ul>
-                    </div>
-
-                    <div class="mx-1 p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                        <div class="flex items-center justify-between text-xs font-semibold">
-                            <span class="flex items-center gap-1.5"><i class="ph-bold ph-funnel text-amber-500"></i> Filter Rules</span>
-                            <span id="activeRulesCount" class="text-[11px] px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">0</span>
-                        </div>
-                        <button onclick="app.openFilterModal()" class="w-full py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700/70 hover:bg-brand-50 dark:hover:bg-brand-500/20 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-colors">
-                            Manage Auto-Categorization
-                        </button>
                     </div>
                 </nav>
 
@@ -620,9 +625,13 @@
                                             <div id="inlineFwdToChips" class="contents"></div>
                                             <input id="inlineFwdTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
                                         </div>
-                                        <button type="button" onclick="app.openContactsModal('inlineFwdTo')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
+                                        <div class="flex items-center gap-1.5 pt-0.5 shrink-0">
+                                            <button type="button" onclick="app.openContactsModal('inlineFwdTo')" class="px-1.5 py-0.5 rounded text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
+                                            <button type="button" id="inlineFwdToggleCcBtn" onclick="app.toggleInlineFwdAddrRow('cc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Cc</button>
+                                            <button type="button" id="inlineFwdToggleBccBtn" onclick="app.toggleInlineFwdAddrRow('bcc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Bcc</button>
+                                        </div>
                                     </div>
-                                    <div class="flex items-start gap-2">
+                                    <div id="inlineFwdCcRow" class="hidden flex items-start gap-2">
                                         <span class="w-8 pt-1 text-slate-400 shrink-0">Cc:</span>
                                         <div id="inlineFwdCcBox" onclick="document.getElementById('inlineFwdCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
                                             <div id="inlineFwdCcChips" class="contents"></div>
@@ -630,7 +639,7 @@
                                         </div>
                                         <button type="button" onclick="app.openContactsModal('inlineFwdCc')" class="pt-1 text-[11px] text-emerald-600 font-semibold hover:underline shrink-0">Contacts</button>
                                     </div>
-                                    <div class="flex items-start gap-2">
+                                    <div id="inlineFwdBccRow" class="hidden flex items-start gap-2">
                                         <span class="w-8 pt-1 text-slate-400 shrink-0">Bcc:</span>
                                         <div id="inlineFwdBccBox" onclick="document.getElementById('inlineFwdBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto py-0.5 cursor-text">
                                             <div id="inlineFwdBccChips" class="contents"></div>
@@ -788,28 +797,27 @@
                                 <div id="compToChips" class="contents"></div>
                                 <input id="compTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or mail group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
-                            <div class="flex items-center gap-2 pt-1 shrink-0">
-                                <button type="button" onclick="app.openContactsModal('compTo')" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
-                                <button type="button" onclick="document.getElementById('compCcWrap').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-brand-600 font-medium">Cc/Bcc</button>
+                            <div class="flex items-center gap-1.5 pt-0.5 shrink-0">
+                                <button type="button" onclick="app.openContactsModal('compTo')" class="px-1.5 py-0.5 rounded text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Contacts</button>
+                                <button type="button" id="compToggleCcBtn" onclick="app.toggleComposeAddrRow('cc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Cc</button>
+                                <button type="button" id="compToggleBccBtn" onclick="app.toggleComposeAddrRow('bcc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Bcc</button>
                             </div>
                         </div>
-                        <div id="compCcWrap" class="hidden py-1.5 space-y-1.5">
-                            <div class="flex items-start gap-2">
-                                <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
-                                <div id="compCcBox" onclick="document.getElementById('compCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
-                                    <div id="compCcChips" class="contents"></div>
-                                    <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
-                                </div>
-                                <button type="button" onclick="app.openContactsModal('compCc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                        <div id="compCcRow" class="hidden py-1.5 flex items-start gap-2">
+                            <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
+                            <div id="compCcBox" onclick="document.getElementById('compCc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                                <div id="compCcChips" class="contents"></div>
+                                <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
-                            <div class="flex items-start gap-2">
-                                <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
-                                <div id="compBccBox" onclick="document.getElementById('compBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
-                                    <div id="compBccChips" class="contents"></div>
-                                    <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
-                                </div>
-                                <button type="button" onclick="app.openContactsModal('compBcc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                            <button type="button" onclick="app.openContactsModal('compCc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
+                        </div>
+                        <div id="compBccRow" class="hidden py-1.5 flex items-start gap-2">
+                            <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
+                            <div id="compBccBox" onclick="document.getElementById('compBcc')?.focus()" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                                <div id="compBccChips" class="contents"></div>
+                                <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
+                            <button type="button" onclick="app.openContactsModal('compBcc')" class="pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Contacts</button>
                         </div>
                         <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
                         <div id="compFwdChainBar" class="hidden py-1.5"></div>
@@ -882,7 +890,7 @@
     </div>
 
     <!-- CONTACTS & MAIL GROUPS STUDIO MODAL (Gmail-Style Contacts + Group Labels) -->
-    <div id="contactsModal" class="hidden fixed inset-0 z-[75] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="app.closeModal('contactsModal')">
+    <div id="contactsModal" class="hidden fixed inset-0 z-[88] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="app.closeModal('contactsModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl max-h-[92vh] flex flex-col text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
@@ -916,7 +924,7 @@
                             <input id="cgNameIn" type="text" required placeholder="New group (e.g. Leadership, VIP)..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none">
                             <button type="submit" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0">+ Group</button>
                         </form>
-                        <div id="contactGroupsChipsEl" class="space-y-1 max-h-36 overflow-y-auto"></div>
+                        <div id="contactGroupsChipsEl" class="relative space-y-1 max-h-40 overflow-y-auto pr-0.5"></div>
                     </div>
 
                     <!-- Save / Edit Contact Card -->
@@ -1052,18 +1060,19 @@
     </div>
 
     <!-- GMAIL FILTER RULES MODAL -->
-    <div id="filterModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('filterModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto text-xs select-text" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 flex items-center justify-center"><i class="ph-bold ph-funnel text-lg"></i></div>
-                    <div>
-                        <h3 class="font-bold text-base text-slate-900 dark:text-white">Filters &amp; Auto-Categorize Rules</h3>
-                        <p class="text-[11px] text-slate-400">Automatically route matching messages into Custom Folders &amp; Gmail Categories</p>
+    <div id="filterModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5" onclick="app.closeModal('filterModal')">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full shadow-2xl max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden text-xs select-text" onclick="event.stopPropagation()">
+            <div class="shrink-0 px-5 sm:px-6 pt-4 pb-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0"><i class="ph-bold ph-funnel text-lg"></i></div>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-base text-slate-900 dark:text-white leading-snug">Filters &amp; Auto-Categorize Rules</h3>
+                        <p class="text-[11px] text-slate-400 truncate">Automatically route matching messages into Custom Folders &amp; Gmail Categories</p>
                     </div>
                 </div>
-                <button onclick="app.closeModal('filterModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i class="ph-bold ph-x"></i></button>
+                <button type="button" onclick="app.closeModal('filterModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"><i class="ph-bold ph-x"></i></button>
             </div>
+            <div id="filterModalScrollBody" class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 pb-5">
 
             <form onsubmit="app.saveFilterRule(event)" class="py-4 space-y-4">
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
@@ -1140,11 +1149,12 @@
                 <div class="font-bold text-slate-800 dark:text-slate-200">Active Filter Rules</div>
                 <div id="activeFiltersListEl" class="space-y-2 max-h-48 overflow-y-auto"></div>
             </div>
+            </div>
         </div>
     </div>
 
     <!-- CREATE / EDIT CUSTOM FOLDER MODAL -->
-    <div id="newFolderModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('newFolderModal')">
+    <div id="newFolderModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('newFolderModal')">
         <form onsubmit="app.createCustomFolderSubmit(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
             <input id="nfEditId" type="hidden" value="">
             <div class="flex items-center justify-between">
@@ -1167,7 +1177,7 @@
     </div>
 
     <!-- CUSTOM FOLDER ACCOUNT LINK MODAL -->
-    <div id="folderAccountsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('folderAccountsModal')">
+    <div id="folderAccountsModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('folderAccountsModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 id="faModalTitle" class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2"><i class="ph-bold ph-user-circle-plus text-brand-600"></i> Folder Accounts</h3>
@@ -1185,7 +1195,7 @@
     </div>
 
     <!-- SIGNATURE & SNIPPETS STUDIO MODAL -->
-    <div id="sigModal" class="hidden fixed inset-0 z-[82] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
+    <div id="sigModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('sigModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
                 <div>
@@ -1215,7 +1225,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div id="sigSlotsTabsBar" class="flex flex-wrap items-center gap-1.5"></div>
                     <button type="button" onclick="app.addNewSignatureSlot()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white font-semibold flex items-center gap-1 transition-colors">
-                        <i class="ph-bold ph-plus text-[10px]"></i><span>+ Add Signature</span>
+                        <i class="ph-bold ph-plus text-[10px]"></i><span>Add Signature</span>
                     </button>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1287,7 +1297,7 @@
     </div>
 
     <!-- FIREBASE & CONTINUOUS TOKEN RENEWAL SETUP MODAL -->
-    <div id="setupModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('setupModal')">
+    <div id="setupModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('setupModal')">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <h3 class="font-bold text-base">Firebase &amp; Continuous Session Config</h3>
@@ -1407,6 +1417,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=54"></script>
+    <script type="module" src="./js/main.js?v=55"></script>
 </body>
 </html>

@@ -1,15 +1,15 @@
 // PureMail v45 — Main Application Entrypoint, Core State & Split-Pane Resizer
-import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=54';
+import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=55';
 
-import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=54';
-import { richEditorMethods } from './rich-editor.js?v=54';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=54';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=54';
-import { uiReaderMethods } from './ui-reader.js?v=54';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=54';
-import { actionsNavigationMethods } from './actions-navigation.js?v=54';
-import { signaturesComposeMethods } from './signatures-compose.js?v=54';
-import { tasksSettingsMethods } from './tasks-settings.js?v=54';
+import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=55';
+import { richEditorMethods } from './rich-editor.js?v=55';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=55';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=55';
+import { uiReaderMethods } from './ui-reader.js?v=55';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=55';
+import { actionsNavigationMethods } from './actions-navigation.js?v=55';
+import { signaturesComposeMethods } from './signatures-compose.js?v=55';
+import { tasksSettingsMethods } from './tasks-settings.js?v=55';
 
 export const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
@@ -64,6 +64,7 @@ export const app = {
             activeInlineSigId: null,
             lastInlineThreadKey: null,
             searchSelectedAccounts: [],
+            activeSearchAccounts: [],
             recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [], asFrom: [], asTo: [], frFrom: [], frTo: [] },
             colorPopoverEditorId: 'composeEditor',
             sizePopoverEditorId: 'composeEditor',
@@ -124,6 +125,7 @@ export const app = {
                 snoozed: {},
                 tasks: [],
                 deletedTaskIds: [],
+                deletedFolderIds: [],
                 signatures: {},
                 signatureCatalog: {},
                 signatureDefaults: {},
@@ -292,6 +294,7 @@ export const app = {
                             ...parsedM,
                             tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
+                            deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],
                             contacts: Array.isArray(parsedM.contacts) ? parsedM.contacts : [],
                             contactGroups: Array.isArray(parsedM.contactGroups) ? parsedM.contactGroups : this.meta.contactGroups
                         };
@@ -394,16 +397,21 @@ export const app = {
                     }
                     if (vault.meta && typeof vault.meta === 'object') {
                         const mergedDel = [...new Set([...(this.meta.deletedTaskIds || []), ...(vault.meta.deletedTaskIds || [])])].slice(-300);
+                        const mergedDelFolders = [...new Set([...(this.meta.deletedFolderIds || []), ...(vault.meta.deletedFolderIds || [])])].slice(-300);
+                        const delFolderSet = new Set(mergedDelFolders);
                         const vaultNewer = Number(vault.meta.metaUpdatedAt || 0) > Number(this.meta.metaUpdatedAt || 0);
                         const mergedTasks = vaultNewer
                             ? this.mergeTaskArraysNonDestructive(vault.meta.tasks, this.meta.tasks, mergedDel)
                             : this.mergeTaskArraysNonDestructive(this.meta.tasks, vault.meta.tasks, mergedDel);
-                        if (vaultNewer || mergedTasks.length !== (this.meta.tasks || []).length) {
-                            const baseMeta = vaultNewer ? { ...this.meta, ...vault.meta } : { ...vault.meta, ...this.meta };
+                        const baseMeta = vaultNewer ? { ...this.meta, ...vault.meta } : { ...vault.meta, ...this.meta };
+                        const filteredFolders = (baseMeta.customFolders || []).filter(cf => cf && !delFolderSet.has(cf.id));
+                        if (vaultNewer || mergedTasks.length !== (this.meta.tasks || []).length || filteredFolders.length !== (this.meta.customFolders || []).length) {
                             this.meta = {
                                 ...baseMeta,
+                                customFolders: filteredFolders,
                                 tasks: mergedTasks,
                                 deletedTaskIds: mergedDel,
+                                deletedFolderIds: mergedDelFolders,
                                 metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(vault.meta.metaUpdatedAt || 0))
                             };
                             safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
