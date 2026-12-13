@@ -1,5 +1,5 @@
 // PureMail v45 — Workspace UI Rendering, Smooth/Instant Scroll Helpers & Conversation Reader
-import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms, normalizeInlineBodyAttachmentChips } from './shared.js?v=56';
+import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms, normalizeInlineBodyAttachmentChips } from './shared.js?v=57';
 
 export const uiReaderMethods = {
             // =====================================================================
@@ -41,33 +41,41 @@ export const uiReaderMethods = {
 
                 const railUni = document.getElementById('railUnifiedBtn');
                 if (railUni) {
-                    railUni.className = this.accountScope === 'ALL'
-                        ? 'w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0'
-                        : 'w-7 h-7 rounded-lg bg-white dark:bg-slate-900 text-slate-500 hover:text-brand-600 border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0';
+                    const uniActive = this.accountScope === 'ALL';
+                    railUni.setAttribute('aria-current', uniActive ? 'true' : 'false');
+                    railUni.setAttribute('aria-pressed', uniActive ? 'true' : 'false');
+                    railUni.className = uniActive
+                        ? 'pm-rail-acc-btn pm-acc-active relative w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 focus:outline-none'
+                        : 'pm-rail-acc-btn pm-acc-idle relative w-8 h-8 rounded-xl bg-white dark:bg-slate-900 text-slate-500 hover:text-brand-600 border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 focus:outline-none';
                 }
 
-                const railHtml = this.accounts.map((a, i) => `
-                    <button onclick="app.selectAccountScope('${esc(a.email)}')" class="relative rounded-lg transition-opacity ${this.accountScope === a.email ? 'ring-2 ring-brand-600 opacity-100' : 'opacity-80 hover:opacity-100'}" title="${esc(a.email)} (${a.unread || 0} unread)">
-                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-lg')}
-                        ${a.unread > 0 ? `<span class="absolute -top-1 -right-1 px-0.5 min-w-[13px] h-3 rounded-full bg-rose-600 text-white text-[8px] font-bold flex items-center justify-center">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
+                const railHtml = this.accounts.map((a, i) => {
+                    const isActive = this.accountScope === a.email;
+                    return `
+                    <button type="button" tabindex="0" data-acc-email="${esc(a.email)}" aria-current="${isActive ? 'true' : 'false'}" aria-pressed="${isActive ? 'true' : 'false'}" onclick="app.selectAccountScope('${esc(a.email)}')" class="pm-rail-acc-btn ${isActive ? 'pm-acc-active' : 'pm-acc-idle'} relative rounded-xl shrink-0 focus:outline-none" title="${esc(a.email)}${isActive ? ' (Open & Active)' : ''} — ${a.unread || 0} unread">
+                        ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-7 h-7 text-[11px]', 'rounded-xl')}
+                        ${a.unread > 0 ? `<span class="absolute -top-1.5 -right-1.5 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white text-[8px] font-bold flex items-center justify-center shadow-xs pointer-events-none">${a.unread > 99 ? '99+' : a.unread}</span>` : ''}
                     </button>
-                `).join('');
+                `;
+                }).join('');
                 this.setHtmlIfChanged(document.getElementById('accountRailAvatars'), railHtml);
 
                 const mobUniBtn = document.getElementById('mobileUnifiedBtn');
                 if (mobUniBtn) {
-                    mobUniBtn.className = this.accountScope === 'ALL'
-                        ? 'px-2 py-0.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-brand-600 text-white'
-                        : 'px-2 py-0.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800';
+                    const uniActive = this.accountScope === 'ALL';
+                    mobUniBtn.setAttribute('aria-current', uniActive ? 'true' : 'false');
+                    mobUniBtn.className = uniActive
+                        ? 'pm-mob-acc-btn pm-acc-active px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-brand-600 text-white focus:outline-none'
+                        : 'pm-mob-acc-btn pm-acc-idle px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 focus:outline-none';
                 }
                 const mobChips = document.getElementById('mobileAccountChips');
                 if (mobChips) {
                     const mobHtml = this.accounts.map((a, i) => {
                         const active = this.accountScope === a.email;
                         return `
-                            <button onclick="app.selectAccountScope('${esc(a.email)}')" class="px-1.5 py-0.5 rounded-lg text-[11px] flex items-center gap-1 shrink-0 border ${active ? 'bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
-                                ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-3.5 h-3.5 text-[9px]', 'rounded-full')}
-                                <span class="max-w-[100px] truncate">${esc(a.email.split('@')[0])}</span>
+                            <button type="button" tabindex="0" data-mob-acc-email="${esc(a.email)}" aria-current="${active ? 'true' : 'false'}" onclick="app.selectAccountScope('${esc(a.email)}')" class="pm-mob-acc-btn ${active ? 'pm-acc-active bg-brand-50 dark:bg-brand-500/20 border-brand-500 font-semibold text-brand-700 dark:text-white' : 'pm-acc-idle bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'} px-2 py-1 rounded-lg text-[11px] flex items-center gap-1.5 shrink-0 border focus:outline-none">
+                                ${renderAvatar(a.photoURL, a.displayName, a.email, PALETTE[i % PALETTE.length], 'w-4 h-4 text-[9px]', 'rounded-full')}
+                                <span class="max-w-[105px] truncate">${esc(a.email.split('@')[0])}</span>
                                 ${a.unread > 0 ? `<span class="px-1 rounded-full bg-rose-600 text-white text-[8.5px] font-bold">${a.unread}</span>` : ''}
                             </button>
                         `;

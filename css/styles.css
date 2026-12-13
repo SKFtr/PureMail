@@ -1352,6 +1352,183 @@ html.dark .gmail-html-body .gmail_drive_chip:hover a {
     vertical-align: middle !important;
 }
 
+
+/* =========================================================================
+   v57: 1) Left Rail Account ID Upward Lift, Focusable Ring & Generous Spacing
+        2) Opened Mail Background Matched 100% to Mail Inbox List (Except Subject Box)
+   ========================================================================= */
+
+/* 1. Left Rail Account IDs: Normal When Unused, Upward Lifted & Focusable When Open/Active */
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-idle,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-idle {
+    transform: none !important;
+    box-shadow: none !important;
+    opacity: 0.75;
+    filter: saturate(0.92);
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        filter 0.18s ease !important;
+}
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-idle:hover,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-idle:hover {
+    opacity: 0.96;
+    filter: none;
+    transform: translateY(-1.5px) !important;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18) !important;
+}
+html.dark #accountRailAvatars > button.pm-rail-acc-btn.pm-acc-idle:hover,
+html.dark #railUnifiedBtn.pm-rail-acc-btn.pm-acc-idle:hover {
+    opacity: 0.96;
+    filter: none;
+    transform: translateY(-1.5px) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75) !important;
+}
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-idle:focus-visible,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-idle:focus-visible {
+    opacity: 1;
+    outline: 2px solid #6366f1 !important;
+    outline-offset: 2px;
+}
+
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active,
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active:hover,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-active,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-active:hover {
+    opacity: 1 !important;
+    filter: none !important;
+    z-index: 6;
+    transform: translateY(-6px) scale(1.13) !important;
+    box-shadow:
+        0 0 0 2px #f1f5f9,
+        0 0 0 4px #059669,
+        0 10px 18px -3px rgba(5, 150, 105, 0.45),
+        0 4px 10px -2px rgba(79, 70, 229, 0.28) !important;
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease !important;
+}
+html.dark #accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active,
+html.dark #accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active:hover,
+html.dark #railUnifiedBtn.pm-rail-acc-btn.pm-acc-active,
+html.dark #railUnifiedBtn.pm-rail-acc-btn.pm-acc-active:hover {
+    opacity: 1 !important;
+    filter: none !important;
+    z-index: 6;
+    transform: translateY(-6px) scale(1.13) !important;
+    box-shadow:
+        0 0 0 2px #000000,
+        0 0 0 3.5px #34d399,
+        0 0 16px rgba(16, 185, 129, 0.68),
+        0 10px 20px -2px rgba(0, 0, 0, 0.95) !important;
+}
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active:focus-visible,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-active:focus-visible {
+    box-shadow:
+        0 0 0 2px #ffffff,
+        0 0 0 4px #059669,
+        0 0 0 6.5px rgba(99, 102, 241, 0.55),
+        0 10px 20px -3px rgba(5, 150, 105, 0.5) !important;
+}
+html.dark #accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active:focus-visible,
+html.dark #railUnifiedBtn.pm-rail-acc-btn.pm-acc-active:focus-visible {
+    box-shadow:
+        0 0 0 2px #000000,
+        0 0 0 3.5px #34d399,
+        0 0 0 6px rgba(129, 140, 248, 0.65),
+        0 0 18px rgba(16, 185, 129, 0.78) !important;
+}
+#accountRailAvatars > button.pm-rail-acc-btn.pm-acc-active::before,
+#railUnifiedBtn.pm-rail-acc-btn.pm-acc-active::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 3px;
+    bottom: 3px;
+    width: 3.5px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #10b981 0%, #3b82f6 52%, #a855f7 100%);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+    pointer-events: none;
+}
+
+/* Mobile Account Bar Active Lift vs Idle Normal */
+#mobileAccountBar button.pm-mob-acc-btn.pm-acc-idle {
+    transform: none !important;
+    box-shadow: none !important;
+    opacity: 0.82;
+}
+#mobileAccountBar button.pm-mob-acc-btn.pm-acc-active,
+#mobileAccountBar button.pm-mob-acc-btn.pm-acc-active:hover {
+    opacity: 1 !important;
+    transform: translateY(-2.5px) !important;
+    box-shadow: 0 0 0 1.5px #10b981, 0 5px 12px -2px rgba(16, 185, 129, 0.35) !important;
+}
+
+/* 2. Opened Mail Background 100% Identical to Mail Inbox List Background — EXCEPT the Subject Box (#threadHeadEl > div) */
+#listPane,
+#threadListEl,
+#readingPane,
+#activeReader,
+#readerScroll {
+    background-color: #ffffff !important;
+    background-image: none !important;
+}
+html.dark #listPane,
+html.dark #threadListEl,
+html.dark #readingPane,
+html.dark #activeReader,
+html.dark #readerScroll {
+    background-color: #000000 !important;
+    background-image: none !important;
+}
+
+/* Opened Mail Message Cards: Same Background Fill (#ffffff Light / #000000 Dark) as Inbox List */
+#threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight),
+#threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight):hover {
+    background-color: #ffffff !important;
+    background-image:
+        linear-gradient(#ffffff, #ffffff),
+        linear-gradient(125deg, rgba(15, 23, 42, 0.32) 0%, rgba(37, 99, 235, 0.44) 46%, rgba(147, 51, 234, 0.46) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+html.dark #threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight),
+html.dark #threadMsgsEl > article.pm-msg-card:not(.pm-reply-jump-highlight):hover {
+    background-color: #000000 !important;
+    background-image:
+        linear-gradient(#000000, #000000),
+        linear-gradient(125deg, #090b12 0%, rgba(59, 130, 246, 0.56) 46%, rgba(168, 85, 247, 0.60) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+#threadMsgsEl > article.pm-msg-card.pm-reply-jump-highlight {
+    background-color: #ffffff !important;
+}
+html.dark #threadMsgsEl > article.pm-msg-card.pm-reply-jump-highlight {
+    background-color: #000000 !important;
+}
+
+/* Subject Box of Opened Mail (#threadHeadEl > div): Distinct Elevated Surface */
+#threadHeadEl > div {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(135deg, #f1f5f9 0%, #eef2ff 100%),
+        linear-gradient(125deg, rgba(15, 23, 42, 0.38) 0%, rgba(37, 99, 235, 0.52) 46%, rgba(147, 51, 234, 0.54) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+html.dark #threadHeadEl > div {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(135deg, #0f1220 0%, #15182b 100%),
+        linear-gradient(125deg, #0f172a 0%, rgba(59, 130, 246, 0.65) 46%, rgba(168, 85, 247, 0.70) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

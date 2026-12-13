@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v56)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v57)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=56">
+    <link rel="stylesheet" href="./css/styles.css?v=57">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -366,26 +366,26 @@
         </header>
 
         <!-- Compact Mobile Account Switcher Bar (< 640px) -->
-        <div id="mobileAccountBar" class="flex sm:hidden items-center gap-1.5 px-3 py-1.5 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 overflow-x-auto shrink-0">
-            <button id="mobileUnifiedBtn" onclick="app.selectAccountScope('ALL')" class="px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+        <div id="mobileAccountBar" class="flex sm:hidden items-center gap-3 px-3.5 py-2.5 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 overflow-x-auto shrink-0">
+            <button id="mobileUnifiedBtn" type="button" onclick="app.selectAccountScope('ALL')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
                 <i class="ph-bold ph-tray text-xs"></i><span>Unified</span>
             </button>
-            <div id="mobileAccountChips" class="flex items-center gap-1.5 overflow-x-auto"></div>
+            <div id="mobileAccountChips" class="flex items-center gap-3 py-1 px-0.5 overflow-x-auto"></div>
         </div>
 
         <!-- Dynamic Resizable Split-View Workspace -->
         <div id="mainWorkspaceRow" class="flex-1 flex overflow-hidden relative min-h-0">
-            <!-- Far-Left Multi-Account Rail (Menu Toggle at Top, Account Avatars Middle, Unified Inbox at Bottom) -->
-            <div class="hidden sm:flex w-10 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-2.5 gap-1.5 z-20">
-                <button id="railMenuBtn" type="button" onclick="app.toggleSidebar()" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-white border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 transition-colors" title="Minimize / Expand Menu">
+            <!-- Far-Left Multi-Account Rail (Menu Toggle at Top, Well-Spaced Focusable Account IDs Middle, Unified Inbox at Bottom) -->
+            <div id="accountRailCol" class="hidden sm:flex w-12 shrink-0 bg-slate-100/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex-col items-center py-3 gap-2.5 z-20">
+                <button id="railMenuBtn" type="button" onclick="app.toggleSidebar()" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-white border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0 transition-colors" title="Minimize / Expand Menu">
                     <i id="headerMenuIcon" class="ph-bold ph-list text-sm"></i>
                 </button>
-                <div class="w-4 h-px bg-slate-300 dark:bg-slate-800 shrink-0"></div>
-                <div id="accountRailAvatars" class="flex-1 min-h-0 w-full flex flex-col items-center gap-1.5 overflow-y-auto py-0.5"></div>
-                <div class="mt-auto pt-1.5 flex flex-col items-center gap-1.5 shrink-0">
-                    <div class="w-4 h-px bg-slate-300 dark:bg-slate-800"></div>
-                    <button id="railUnifiedBtn" type="button" onclick="app.selectAccountScope('ALL')" class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0" title="All Accounts Unified Inbox">
-                        <i class="ph-bold ph-tray text-xs"></i>
+                <div class="w-5 h-px bg-slate-300 dark:bg-slate-800 shrink-0"></div>
+                <div id="accountRailAvatars" class="flex-1 min-h-0 w-full flex flex-col items-center gap-5 overflow-y-auto overflow-x-hidden py-3.5 px-1"></div>
+                <div class="mt-auto pt-2 flex flex-col items-center gap-2.5 shrink-0">
+                    <div class="w-5 h-px bg-slate-300 dark:bg-slate-800"></div>
+                    <button id="railUnifiedBtn" type="button" tabindex="0" data-acc-email="ALL" onclick="app.selectAccountScope('ALL')" class="pm-rail-acc-btn w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0 focus:outline-none" title="All Accounts Unified Inbox">
+                        <i class="ph-bold ph-tray text-sm"></i>
                     </button>
                 </div>
             </div>
@@ -508,7 +508,7 @@
                 </div>
 
                 <!-- Right Pane: Conversation Reader -->
-                <main id="readingPane" class="pane-smooth hidden md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full min-w-0 overflow-hidden">
+                <main id="readingPane" class="pane-smooth hidden md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-white dark:bg-slate-900 h-full min-w-0 overflow-hidden">
                     <div id="activeReader" class="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
                         <!-- Overflow-safe Reader Toolbar -->
                         <div class="relative z-30 shrink-0 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
@@ -1417,6 +1417,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=56"></script>
+    <script type="module" src="./js/main.js?v=57"></script>
 </body>
 </html>

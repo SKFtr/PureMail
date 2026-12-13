@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Account Auth, Gmail API Client, Custom Folders & Filter Rules
-import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js?v=56';
+import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js?v=57';
 
 export const authFoldersFiltersMethods = {
             // =====================================================================

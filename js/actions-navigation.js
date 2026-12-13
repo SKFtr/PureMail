@@ -1,5 +1,5 @@
 // PureMail v45 — Mail Actions (Delete/Archive/Spam/Snooze/Bulk), Navigation & Adv Search
-import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js?v=56';
+import { batchRun, extractEmailsFromHeader, parseSearchQueryAST } from './shared.js?v=57';
 
 export const actionsNavigationMethods = {
             // =====================================================================
@@ -576,6 +576,17 @@ export const actionsNavigationMethods = {
                 this.closeAllPopovers();
                 this.resetListScroll();
                 this.resetReaderScroll();
+                this.renderAccountControls();
+                this.renderSidebar();
+                requestAnimationFrame(() => {
+                    const selector = scope === 'ALL'
+                        ? '#railUnifiedBtn'
+                        : `#accountRailAvatars > button.pm-rail-acc-btn[data-acc-email="${CSS.escape(scope)}"]`;
+                    const btn = document.querySelector(selector);
+                    if (btn && btn.offsetParent !== null) {
+                        btn.focus({ preventScroll: true });
+                    }
+                });
                 this.renderTasks();
                 this.renderMinimizedDock();
                 this.renderSnippetBars();
