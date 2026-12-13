@@ -594,7 +594,21 @@ export const actionsNavigationMethods = {
             },
 
             async selectFolder(folderId) {
+                const wasAlreadyInbox = this.currentFolder === 'inbox' && folderId === 'inbox';
+                this.stopPagination();
                 this.currentFolder = folderId;
+                if (folderId === 'inbox') {
+                    if (wasAlreadyInbox) this.currentCategory = 'ALL';
+                    if (this.quickTab !== 'all') {
+                        this.quickTab = 'all';
+                        document.querySelectorAll('.qtab-btn').forEach(b => {
+                            const on = b.dataset.qtab === 'all';
+                            b.className = on
+                                ? 'qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs'
+                                : 'qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500';
+                        });
+                    }
+                }
                 this.activeKey = null;
                 this.searchQuery = '';
                 this.activeSearchAccounts = [];
@@ -664,12 +678,13 @@ export const actionsNavigationMethods = {
                 if (!inp) return;
                 if (inp.dataset.recipChip) {
                     this.setRecipientFieldValue(inputId, '');
+                    this.activateRecipientField(inputId);
                 } else {
                     inp.value = '';
+                    inp.focus();
                 }
                 this.syncAdvInputClearBtn(inp);
                 document.getElementById('acDropdown')?.classList.add('hidden');
-                inp.focus();
             },
 
             closeAdvSearchPopover() {

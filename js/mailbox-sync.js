@@ -1256,12 +1256,17 @@ export const mailboxSyncMethods = {
 
                 const viewKey = this.getViewCacheKey();
 
-                // ONE-TIME COMPLETE LOAD RULE: If already loaded in this session, restore in 0ms with zero network reloading!
+                // ONE-TIME COMPLETE LOAD RULE: Restore in 0ms, but NEVER get stuck on an empty cached array for Inbox / Sent / All Mail!
                 if (!forceReload && this.completedViews.has(viewKey) && this.viewMap.has(viewKey)) {
-                    this.stopPagination();
-                    this.threads = this.viewMap.get(viewKey);
-                    this.renderAll();
-                    return;
+                    const cachedList = this.viewMap.get(viewKey) || [];
+                    const isPrimarySystemFolder = this.currentFolder === 'inbox' || this.currentFolder === 'sent' || this.currentFolder === 'allmail';
+                    if (cachedList.length > 0 || !isPrimarySystemFolder) {
+                        this.stopPagination();
+                        this.threads = cachedList;
+                        this.renderAll();
+                        return;
+                    }
+                    this.completedViews.delete(viewKey);
                 }
 
                 const reqId = ++this.loadReqId;
@@ -1451,9 +1456,12 @@ export const mailboxSyncMethods = {
                 }
 
                 let finalSorted = [...collectedMap.values()].sort((a, b) => b.lastDate - a.lastDate);
-                if (finalSorted.length === 0 && hadFetchError && this.threads.length > 0) {
-                    finalSorted = this.threads;
-                } else {
+                if (finalSorted.length === 0 && hadFetchError) {
+                    const fallbackProjected = !this.searchQuery ? this.projectThreadsFromMemory() : [];
+                    if (cachedSession?.length) finalSorted = cachedSession;
+                    else if (this.threads.length > 0) finalSorted = this.threads;
+                    else if (fallbackProjected.length > 0) finalSorted = fallbackProjected;
+                } else if (!hadFetchError) {
                     this.completedViews.add(viewKey);
                     this.folderCache.set(viewKey, finalSorted.map(x => x.compositeKey));
                     if (finalSorted.length > 0) this.saveQuickSnapshot(viewKey, finalSorted);
@@ -2062,7 +2070,6 @@ export const mailboxSyncMethods = {
             async notifyNewMessages(arr) {
                 if (this.prefs.notifications === false) return;
                 if (this.prefs.sound !== false) playChime();
-                document.getElementById('bellDot')?.classList.remove('hidden');
 
                 const first = arr[0];
                 const lastM = first.messages[first.messages.length - 1];

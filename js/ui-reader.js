@@ -492,9 +492,10 @@ export const uiReaderMethods = {
 
                 this.syncBulkBarUI();
 
+                const activeViewSig = `${this.accountScope}|${this.currentFolder}|${this.currentCategory}|${this.quickTab}|${this.searchQuery}`;
                 if (!visible.length) {
                     if (this.isPaginating) {
-                        listEl.innerHTML = Array.from({ length: 6 }).map(() => `
+                        const skelHtml = Array.from({ length: 6 }).map(() => `
                             <div class="px-4 py-3.5 animate-pulse flex items-start gap-3">
                                 <div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0"></div>
                                 <div class="flex-1 space-y-2">
@@ -504,15 +505,21 @@ export const uiReaderMethods = {
                                 </div>
                             </div>
                         `).join('');
+                        listEl._pmLastHtml = skelHtml;
+                        listEl._pmLastViewSig = activeViewSig;
+                        listEl.innerHTML = skelHtml;
                         return;
                     }
-                    listEl.innerHTML = `
+                    const emptyHtml = `
                         <div class="py-16 px-6 text-center text-xs text-slate-400">
                             <i class="ph ph-tray text-3xl block mx-auto mb-2"></i>
                             <div class="font-semibold text-slate-600 dark:text-slate-300">No conversations found</div>
                             <div class="mt-1">Try another category tab, folder, or search filter.</div>
                         </div>
                     `;
+                    listEl._pmLastHtml = emptyHtml;
+                    listEl._pmLastViewSig = activeViewSig;
+                    listEl.innerHTML = emptyHtml;
                     return;
                 }
 
@@ -667,11 +674,12 @@ export const uiReaderMethods = {
                 ` : '';
 
                 const nextHtml = rowsHtml + moreBtn;
-                if (listEl._pmLastHtml !== nextHtml) {
-                    const autoAnchor = (!this._suppressListAutoAnchor && listEl.scrollTop > 0)
+                if (listEl._pmLastHtml !== nextHtml || listEl._pmLastViewSig !== activeViewSig || !listEl.querySelector('.email-row')) {
+                    const autoAnchor = (!this._suppressListAutoAnchor && listEl.scrollTop > 0 && listEl._pmLastViewSig === activeViewSig)
                         ? this.captureThreadListAnchor()
                         : null;
                     listEl._pmLastHtml = nextHtml;
+                    listEl._pmLastViewSig = activeViewSig;
                     listEl.innerHTML = nextHtml;
                     if (autoAnchor) {
                         this.restoreThreadListAnchor(autoAnchor);
@@ -1092,7 +1100,7 @@ export const uiReaderMethods = {
                 }
                 requestAnimationFrame(() => {
                     document.getElementById('inlineReplyBox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    if (mode === 'forward') document.getElementById('inlineFwdTo')?.focus();
+                    if (mode === 'forward') this.activateRecipientField('inlineFwdTo');
                     else ed?.focus({ preventScroll: true });
                 });
             },
@@ -1656,7 +1664,7 @@ export const uiReaderMethods = {
                 row.classList.toggle('hidden', !willShow);
                 this.syncAddrToggleBtnStates();
                 if (willShow) {
-                    setTimeout(() => document.getElementById(isCc ? 'compCc' : 'compBcc')?.focus(), 20);
+                    setTimeout(() => this.activateRecipientField(isCc ? 'compCc' : 'compBcc'), 20);
                 }
             },
 
@@ -1668,7 +1676,7 @@ export const uiReaderMethods = {
                 row.classList.toggle('hidden', !willShow);
                 this.syncAddrToggleBtnStates();
                 if (willShow) {
-                    setTimeout(() => document.getElementById(isCc ? 'inlineFwdCc' : 'inlineFwdBcc')?.focus(), 20);
+                    setTimeout(() => this.activateRecipientField(isCc ? 'inlineFwdCc' : 'inlineFwdBcc'), 20);
                 }
             },
 
@@ -1794,8 +1802,11 @@ export const uiReaderMethods = {
                 const csa = document.getElementById('composeScrollArea');
                 if (csa) csa.scrollTop = 0;
                 setTimeout(() => {
-                    const targetFocus = focusBody ? ed : document.getElementById('compTo');
-                    targetFocus?.focus();
+                    if (focusBody) {
+                        ed?.focus();
+                    } else if ((this.recipChips.compTo?.length || 0) === 0) {
+                        this.activateRecipientField('compTo');
+                    }
                 }, 40);
             },
 

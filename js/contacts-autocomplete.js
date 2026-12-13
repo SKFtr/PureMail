@@ -267,19 +267,42 @@ export const contactsAutocompleteMethods = {
                 }
             },
 
+            setRecipientFieldEditable(fieldId, editable) {
+                const inp = document.getElementById(fieldId);
+                const box = document.getElementById(`${fieldId}Box`);
+                if (!inp || !inp.dataset.recipChip) return;
+                const hasChips = (this.recipChips[fieldId]?.length || 0) > 0;
+                box?.classList.toggle('pm-recip-has-chips', hasChips);
+                if (editable) {
+                    inp.readOnly = false;
+                    inp.removeAttribute('tabindex');
+                    box?.classList.remove('pm-recip-locked');
+                    box?.classList.add('pm-recip-editing');
+                } else {
+                    inp.readOnly = true;
+                    inp.setAttribute('tabindex', '-1');
+                    box?.classList.add('pm-recip-locked');
+                    box?.classList.remove('pm-recip-editing');
+                }
+            },
+
+            activateRecipientField(fieldId) {
+                const inp = document.getElementById(fieldId);
+                if (!inp) return;
+                if (inp.dataset.recipChip) {
+                    this.setRecipientFieldEditable(fieldId, true);
+                }
+                inp.focus();
+            },
+
             renderRecipientChips(fieldId) {
                 const chipsWrap = document.getElementById(`${fieldId}Chips`);
                 const inp = document.getElementById(fieldId);
+                const box = document.getElementById(`${fieldId}Box`);
                 if (!chipsWrap || !inp) return;
                 const list = this.recipChips[fieldId] || [];
-                chipsWrap.innerHTML = list.map((em, idx) => `
-                    <span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 max-w-full select-none">
-                        <span class="whitespace-normal break-all leading-snug">${esc(em)}</span>
-                        <button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="w-4 h-4 rounded-full hover:bg-rose-100 dark:hover:bg-rose-500/25 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}">
-                            <i class="ph-bold ph-x text-[9px]"></i>
-                        </button>
-                    </span>
-                `).join('');
+                box?.classList.toggle('pm-recip-has-chips', list.length > 0);
+                chipsWrap.innerHTML = list.map((em, idx) => `<span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="pm-recip-chip inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 max-w-full select-none m-0"><span class="whitespace-normal break-all leading-tight">${esc(em)}</span><button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="w-3.5 h-3.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/25 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}"><i class="ph-bold ph-x text-[8.5px]"></i></button></span>`).join('');
                 const defaultPh = (fieldId === 'asFrom' || fieldId === 'frFrom')
                     ? 'Add sender email(s)...'
                     : ((fieldId === 'asTo' || fieldId === 'frTo')
@@ -302,6 +325,9 @@ export const contactsAutocompleteMethods = {
                 this.recipChips[fieldId] = emails;
                 inp.value = '';
                 this.renderRecipientChips(fieldId);
+                if (document.activeElement !== inp) {
+                    this.setRecipientFieldEditable(fieldId, false);
+                }
             },
 
             getRecipientFieldValue(fieldId) {
@@ -379,6 +405,7 @@ export const contactsAutocompleteMethods = {
                 const [em] = arr.splice(idx, 1);
                 this.recipChips[fieldId] = arr;
                 this.renderRecipientChips(fieldId);
+                this.setRecipientFieldEditable(fieldId, true);
                 inp.value = em;
                 inp.focus();
                 inp.select();
@@ -414,7 +441,12 @@ export const contactsAutocompleteMethods = {
                     });
 
                     if (isChipBox) {
+                        this.setRecipientFieldEditable(id, false);
+                        inp.addEventListener('mousedown', () => {
+                            if (inp.readOnly) this.setRecipientFieldEditable(id, true);
+                        });
                         inp.addEventListener('paste', (e) => {
+                            if (inp.readOnly) this.setRecipientFieldEditable(id, true);
                             const pasted = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
                             const extracted = extractCleanEmailList(pasted);
                             if (extracted.length > 1 || (extracted.length === 1 && (pasted.includes('<') || pasted.includes(',') || pasted.includes(';')))) {
@@ -427,6 +459,7 @@ export const contactsAutocompleteMethods = {
                             setTimeout(() => {
                                 if (document.activeElement !== inp) {
                                     this.commitTypedRecipientToken(id);
+                                    this.setRecipientFieldEditable(id, false);
                                     if (id.startsWith('comp')) this.syncActiveComposeSessionFromDOM();
                                 }
                             }, 130);
@@ -434,6 +467,7 @@ export const contactsAutocompleteMethods = {
                     }
 
                     inp.addEventListener('focus', () => {
+                        if (isChipBox && inp.readOnly) return;
                         if (inp.value.trim()) this.updateAutocompleteForInput(inp);
                     });
                     inp.addEventListener('keydown', (e) => this.handleAutocompleteKeydown(e, inp));
@@ -584,8 +618,10 @@ export const contactsAutocompleteMethods = {
 
                 const anchorBox = inputEl.closest('.pm-recip-box') || inputEl;
                 const rect = anchorBox.getBoundingClientRect();
-                dd.style.width = `${Math.max(300, Math.min(480, rect.width))}px`;
-                dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 316))}px`;
+                const minDesiredW = Math.min(430, window.innerWidth - 16);
+                const ddWidth = Math.max(minDesiredW, Math.min(540, rect.width));
+                dd.style.width = `${ddWidth}px`;
+                dd.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - ddWidth - 8))}px`;
                 const spaceBelow = window.innerHeight - rect.bottom;
                 if (spaceBelow < 220 && rect.top > 240) {
                     dd.style.top = 'auto';
@@ -651,28 +687,32 @@ export const contactsAutocompleteMethods = {
                             </div>
                         `;
                     }
-                    const rightSide = it.isSearch
-                        ? `<div class="flex items-center gap-1 shrink-0">
+                    const groupPillsHtml = !it.isSearch
+                        ? (it.groups || []).map(gid => {
+                              const g = this.meta.contactGroups.find(x => x.id === gid);
+                              return g ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 leading-tight">${esc(g.name)}</span>` : '';
+                          }).filter(Boolean).join('')
+                        : '';
+                    const searchOpsHtml = it.isSearch
+                        ? `<div class="flex items-center gap-1 shrink-0 self-center">
                                <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.pickSearchOperatorEmail(${idx}, 'from:')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 dark:hover:bg-brand-600 text-[10px] font-semibold text-slate-500 dark:text-slate-300">from:</button>
                                <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.pickSearchOperatorEmail(${idx}, 'to:')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 dark:hover:bg-brand-600 text-[10px] font-semibold text-slate-500 dark:text-slate-300">to:</button>
                            </div>`
-                        : `<div class="flex items-center gap-1 shrink-0">${(it.groups || []).map(gid => {
-                               const g = this.meta.contactGroups.find(x => x.id === gid);
-                               return g ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${esc(g.name)}</span>` : '';
-                           }).join('')}</div>`;
+                        : '';
                     return `
-                        <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 ${activeCls}">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                ${renderAvatar('', it.name, it.email, PALETTE[it.email.charCodeAt(0) % PALETTE.length], 'w-7 h-7', 'rounded-full')}
-                                <div class="min-w-0">
-                                    <div class="font-semibold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
-                                        <span>${esc(it.name)}</span>
-                                        ${it.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[11px]" title="Saved Contact"></i>' : ''}
+                        <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-start justify-between gap-2.5 ${activeCls}" title="${esc(it.name)} <${esc(it.email)}>">
+                            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                                <div class="pt-0.5 shrink-0">${renderAvatar('', it.name, it.email, PALETTE[it.email.charCodeAt(0) % PALETTE.length], 'w-7 h-7', 'rounded-full')}</div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 leading-snug break-words">
+                                        <span class="break-words">${esc(it.name)}</span>
+                                        ${it.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[11px] shrink-0" title="Saved Contact"></i>' : ''}
                                     </div>
-                                    <div class="text-[11px] text-brand-600 dark:text-brand-400 font-medium truncate">${esc(it.email)}</div>
+                                    <div class="text-[11.5px] text-brand-600 dark:text-brand-400 font-medium whitespace-normal break-all leading-snug">${esc(it.email)}</div>
+                                    ${groupPillsHtml ? `<div class="flex flex-wrap items-center gap-1 mt-1">${groupPillsHtml}</div>` : ''}
                                 </div>
                             </div>
-                            ${rightSide}
+                            ${searchOpsHtml}
                         </div>
                     `;
                 }).join('');
@@ -904,7 +944,7 @@ export const contactsAutocompleteMethods = {
                         this._reopenAdvSearchAfterContactPick = false;
                     }
                     this.appendRecipientsToField(targetId, cleanEmails);
-                    document.getElementById(targetId)?.focus();
+                    this.setRecipientFieldEditable(targetId, false);
                 } else {
                     this.openCompose({ to: cleanEmails.join(', ') });
                 }
@@ -997,7 +1037,7 @@ export const contactsAutocompleteMethods = {
                         this._reopenAdvSearchAfterContactPick = false;
                     }
                     this.appendRecipientsToField(targetId, [cleanEmail]);
-                    document.getElementById(targetId)?.focus();
+                    this.setRecipientFieldEditable(targetId, false);
                     return;
                 }
                 this.openCompose({ to: cleanEmail });

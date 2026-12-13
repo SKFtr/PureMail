@@ -1,13 +1,13 @@
 // PureMail v45 — Main Application Entrypoint, Core State & Split-Pane Resizer
 import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=58';
 
-import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=58';
+import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=59';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=58';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=58';
-import { uiReaderMethods } from './ui-reader.js?v=58';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=59';
+import { uiReaderMethods } from './ui-reader.js?v=59';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=58';
-import { actionsNavigationMethods } from './actions-navigation.js?v=58';
+import { actionsNavigationMethods } from './actions-navigation.js?v=59';
 import { signaturesComposeMethods } from './signatures-compose.js?v=58';
 import { tasksSettingsMethods } from './tasks-settings.js?v=58';
 
@@ -845,18 +845,18 @@ export const app = {
                     listPane.style.width = '';
                     listPane.className = 'pane-smooth flex-1 w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0 overflow-hidden';
                     resizer.className = 'hidden';
-                    readingPane.className = 'pane-smooth hidden md:flex md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-slate-50/50 dark:bg-slate-950 h-full min-w-0 overflow-hidden';
+                    readingPane.className = 'pane-smooth hidden md:flex md:w-0 md:max-w-0 opacity-0 pointer-events-none flex-col bg-white dark:bg-slate-900 h-full min-w-0 overflow-hidden';
                 } else if (fullReaderOnly) {
                     listPane.style.width = '';
                     listPane.className = 'hidden';
                     resizer.className = 'hidden';
-                    readingPane.className = 'pane-smooth flex flex-1 w-full min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                    readingPane.className = 'pane-smooth flex flex-1 w-full min-w-0 opacity-100 pointer-events-auto flex-col bg-white dark:bg-slate-900 h-full overflow-hidden';
                 } else {
                     const clampedW = this.clampListPaneWidth(this.prefs.listPaneWidth || 390);
                     listPane.style.width = `${clampedW}px`;
                     listPane.className = 'pane-smooth shrink-0 bg-white dark:bg-slate-900 flex flex-col h-full min-w-0 overflow-hidden';
                     resizer.className = 'hidden md:flex w-1.5 hover:w-2 cursor-col-resize bg-slate-200/80 dark:bg-slate-800 hover:bg-brand-500 active:bg-brand-600 items-center justify-center shrink-0 select-none z-20 transition-colors group';
-                    readingPane.className = 'pane-smooth flex flex-1 min-w-0 opacity-100 pointer-events-auto flex-col bg-slate-50/50 dark:bg-slate-950 h-full overflow-hidden';
+                    readingPane.className = 'pane-smooth flex flex-1 min-w-0 opacity-100 pointer-events-auto flex-col bg-white dark:bg-slate-900 h-full overflow-hidden';
                 }
 
                 if (autoAnchor && !isMobile && !fullReaderOnly) {
