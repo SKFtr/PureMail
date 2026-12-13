@@ -201,13 +201,13 @@ export const uiReaderMethods = {
                     const sgHtml = this.getScopedContactGroups().map(g => {
                         const cnt = groupCountMap[g.id] || 0;
                         return `
-                            <li class="group flex items-center justify-between px-2.5 py-1 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-                                <button onclick="app.openContactsModal(null, null, '${esc(g.id)}')" class="flex items-center gap-2 flex-1 text-left truncate">
-                                    <i class="ph-bold ph-users-three text-emerald-500 text-xs"></i>
+                            <li class="pm-sidebar-row group relative flex items-center justify-between rounded-xl transition-colors text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                <button type="button" onclick="app.openContactsModal(null, null, '${esc(g.id)}')" class="pm-row-main-btn flex items-center gap-2 flex-1 min-w-0 pl-2.5 pr-1.5 py-1.5 text-left truncate">
+                                    <i class="ph-bold ph-users-three text-emerald-500 text-xs shrink-0"></i>
                                     <span class="truncate">${esc(g.name)}</span>
-                                    <span class="text-[10px] text-slate-400">(${cnt})</span>
+                                    <span class="text-[10px] text-slate-400 shrink-0">(${cnt})</span>
                                 </button>
-                                <button onclick="app.emailEntireGroup('${esc(g.id)}')" class="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 rounded bg-brand-600 text-white text-[10px] font-semibold" title="Compose to group">Mail</button>
+                                <button type="button" onclick="event.stopPropagation();app.emailEntireGroup('${esc(g.id)}')" class="opacity-0 group-hover:opacity-100 mr-1.5 px-1.5 py-0.5 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-[10px] font-semibold shrink-0 transition-opacity" title="Compose to group">Mail</button>
                             </li>
                         `;
                     }).join('');
