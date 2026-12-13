@@ -1,5 +1,5 @@
 // PureMail v45 — Workspace UI Rendering, Smooth/Instant Scroll Helpers & Conversation Reader
-import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms, normalizeInlineBodyAttachmentChips } from './shared.js?v=57';
+import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms, normalizeInlineBodyAttachmentChips } from './shared.js?v=58';
 
 export const uiReaderMethods = {
             // =====================================================================
@@ -1067,7 +1067,12 @@ export const uiReaderMethods = {
             startThreadReply(mode = 'reply', msgId = null, prefillText = '') {
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                const targetMsgId = msgId || t.messages[t.messages.length - 1]?.id || null;
+                const defaultMsg = [...(t.messages || [])].reverse().find(m => !m.isDraft) || t.messages[t.messages.length - 1] || null;
+                const targetMsgObj = msgId ? (t.messages.find(m => m.id === msgId) || defaultMsg) : defaultMsg;
+                const targetMsgId = targetMsgObj?.id || null;
+                if (mode === 'replyAll' && !this.canReplyAllToMessage(targetMsgObj)) {
+                    mode = 'reply';
+                }
                 if (msgId && this.collapsedMsgIds[t.compositeKey]?.has(msgId)) {
                     this.collapsedMsgIds[t.compositeKey].delete(msgId);
                 }
@@ -2479,9 +2484,11 @@ export const uiReaderMethods = {
                                             <button type="button" onclick="app.startThreadReply('reply', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
                                                 <i class="ph-bold ph-arrow-bend-up-left text-brand-600 dark:text-brand-400"></i><span>Reply</span>
                                             </button>
+                                            ${this.canReplyAllToMessage(m) ? `
                                             <button type="button" onclick="app.startThreadReply('replyAll', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
                                                 <i class="ph-bold ph-arrow-bend-double-up-left text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
                                             </button>
+                                            ` : ''}
                                             <button type="button" onclick="app.startThreadReply('forward', '${esc(m.id)}')" class="px-3.5 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-700 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-[0.98]">
                                                 <i class="ph-bold ph-arrow-bend-up-right text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
                                             </button>
@@ -2514,13 +2521,17 @@ export const uiReaderMethods = {
                         <button type="button" onclick="app.useSmartReply('${esc(txt)}')" class="px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 text-xs text-brand-600 dark:text-brand-400 font-medium shadow-2xs transition-colors">${esc(txt)}</button>
                     `).join('');
                     if (convBar) {
+                        const convTargetMsg = [...visibleMsgs].reverse().find(m => !m.isDraft) || visibleMsgs[visibleMsgs.length - 1] || t.messages[t.messages.length - 1];
+                        const showConvReplyAll = this.canReplyAllToMessage(convTargetMsg);
                         convBar.innerHTML = `
                             <button type="button" onclick="app.startThreadReply('reply', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-up-left text-sm text-brand-600 dark:text-brand-400"></i><span>Reply</span>
                             </button>
+                            ${showConvReplyAll ? `
                             <button type="button" onclick="app.startThreadReply('replyAll', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-double-up-left text-sm text-indigo-600 dark:text-brand-400"></i><span>Reply all</span>
                             </button>
+                            ` : ''}
                             <button type="button" onclick="app.startThreadReply('forward', null)" class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 hover:bg-brand-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-brand-700 border border-slate-300 dark:border-slate-700 hover:border-brand-400 text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition-all active:scale-[0.98]">
                                 <i class="ph-bold ph-arrow-bend-up-right text-sm text-emerald-600 dark:text-emerald-400"></i><span>Forward</span>
                             </button>
@@ -2529,6 +2540,11 @@ export const uiReaderMethods = {
                 }
 
                 if (this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && inlineReplyBox) {
+                    const activeInlineTarget = this.getInlineTargetMessage(t);
+                    const rmReplyAllBtn = document.getElementById('inlineRmReplyAllBtn');
+                    if (rmReplyAllBtn) {
+                        rmReplyAllBtn.classList.toggle('hidden', !this.canReplyAllToMessage(activeInlineTarget));
+                    }
                     const targetSlot = (this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId)
                         ? (document.getElementById(`msgReplySlot_${this.inlineReplyState.msgId}`) || document.getElementById('convReplySlot'))
                         : document.getElementById('convReplySlot');

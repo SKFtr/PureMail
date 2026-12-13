@@ -1,5 +1,5 @@
 // PureMail v45 — Inline Reply, Forward Chain Editor, Document Viewer & History Export
-import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly, b64EncodeUtf8, encodeMimeSubject, encodeStandardBase64Wrapped, serializeGmailMimePartToEml, normalizeInlineBodyAttachmentChips } from './shared.js?v=57';
+import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly, b64EncodeUtf8, encodeMimeSubject, encodeStandardBase64Wrapped, serializeGmailMimePartToEml, normalizeInlineBodyAttachmentChips } from './shared.js?v=58';
 
 export const replyForwardExportMethods = {
             // =====================================================================
@@ -11,7 +11,13 @@ export const replyForwardExportMethods = {
                     const found = t.messages.find(m => m.id === this.inlineReplyState.msgId);
                     if (found) return found;
                 }
-                return t.messages[t.messages.length - 1] || {};
+                return [...t.messages].reverse().find(m => !m.isDraft) || t.messages[t.messages.length - 1] || {};
+            },
+
+            canReplyAllToMessage(msg) {
+                if (!msg || msg.isDraft) return false;
+                const recipients = extractCleanEmailList([msg.to, msg.cc, msg.bcc].filter(Boolean).join(', '));
+                return recipients.length > 1;
             },
 
             extractOwnReplyBodyHtml(rawBodyHtml, stripTrailingThreadQuotes = false) {
@@ -389,17 +395,28 @@ export const replyForwardExportMethods = {
             },
 
             setReplyMode(mode) {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                const targetMsg = t ? this.getInlineTargetMessage(t) : null;
+                const allowReplyAll = this.canReplyAllToMessage(targetMsg);
+                if (mode === 'replyAll' && !allowReplyAll) {
+                    mode = 'reply';
+                }
                 this.replyMode = mode;
+
+                const rmReplyAllBtn = document.getElementById('inlineRmReplyAllBtn');
+                if (rmReplyAllBtn) {
+                    rmReplyAllBtn.classList.toggle('hidden', !allowReplyAll);
+                }
+
                 document.querySelectorAll('.rm-btn').forEach(b => {
+                    if (b.id === 'inlineRmReplyAllBtn' && !allowReplyAll) return;
                     const on = b.dataset.rm === mode;
                     b.className = on
                         ? 'rm-btn px-2.5 py-1 rounded-lg font-semibold bg-brand-600 text-white inline-flex items-center gap-1'
                         : 'rm-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 inline-flex items-center gap-1';
                 });
 
-                const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
-                const targetMsg = this.getInlineTargetMessage(t);
                 const isMsgScoped = this.inlineReplyState?.scope === 'msg' && Boolean(targetMsg?.id);
                 const fwdFields = document.getElementById('inlineFwdFields');
                 const ed = document.getElementById('inlineReplyEditor');
@@ -436,8 +453,17 @@ export const replyForwardExportMethods = {
                     this.inlineFwdChain = null;
                     this.renderForwardChainBar('inlineReplyEditor');
                     sendLbl.textContent = mode === 'replyAll' ? 'Send Reply All' : 'Send Reply';
-                    const recipPreview = targetMsg.senderEmail === t.accountEmail ? (targetMsg.to || targetMsg.senderEmail) : (targetMsg.senderName || targetMsg.senderEmail || '');
-                    if (targetHint) targetHint.textContent = recipPreview ? `To: ${recipPreview}` : '';
+                    const isOwnSent = (targetMsg.senderEmail || '').toLowerCase() === (t.accountEmail || '').toLowerCase();
+                    if (mode === 'replyAll') {
+                        const baseTo = isOwnSent ? (formatEmailsOnly(targetMsg.to) || t.accountEmail) : (formatEmailsOnly(targetMsg.replyTo || targetMsg.senderEmail) || targetMsg.senderEmail || '');
+                        const extraCc = extractCleanEmailList(`${targetMsg.to || ''}, ${targetMsg.cc || ''}`)
+                            .filter(em => em !== (t.accountEmail || '').toLowerCase() && !extractCleanEmailList(baseTo).includes(em));
+                        if (targetHint) targetHint.textContent = [baseTo ? `To: ${baseTo}` : '', extraCc.length ? `Cc: ${extraCc.join(', ')}` : ''].filter(Boolean).join(' • ');
+                    } else {
+                        const singleOwnTo = extractCleanEmailList(targetMsg.to || '')[0] || targetMsg.to || targetMsg.senderEmail || '';
+                        const recipPreview = isOwnSent ? singleOwnTo : (targetMsg.senderName || targetMsg.senderEmail || '');
+                        if (targetHint) targetHint.textContent = recipPreview ? `To: ${recipPreview}` : '';
+                    }
                     this.inlineFwdAtts = [];
                     this.renderInlineFwdAtts();
                     if (!ed.innerText.trim() || ed.querySelector('.pm-fwd-history')) {
@@ -2541,7 +2567,12 @@ export const replyForwardExportMethods = {
                     };
                 }
 
-                const rawTo = targetMsg.senderEmail === acc.email ? (targetMsg.to || targetMsg.senderEmail) : targetMsg.senderEmail;
+                const isOwnSent = (targetMsg.senderEmail || '').toLowerCase() === (acc.email || '').toLowerCase();
+                let rawTo = isOwnSent ? (targetMsg.to || targetMsg.senderEmail) : (targetMsg.replyTo || targetMsg.senderEmail);
+                if (isOwnSent && this.replyMode !== 'replyAll') {
+                    const firstOnly = extractCleanEmailList(rawTo)[0];
+                    if (firstOnly) rawTo = firstOnly;
+                }
                 const to = formatEmailsOnly(rawTo) || rawTo;
                 let cc = '';
                 if (this.replyMode === 'replyAll') {
@@ -2615,7 +2646,12 @@ export const replyForwardExportMethods = {
                 } : null;
                 this.closeInlineReplyBox(true);
 
-                const rawReplyTo = targetMsg.senderEmail === t.accountEmail ? (targetMsg.to || targetMsg.senderEmail) : targetMsg.senderEmail;
+                const isOwnSent = (targetMsg.senderEmail || '').toLowerCase() === (t.accountEmail || '').toLowerCase();
+                let rawReplyTo = isOwnSent ? (targetMsg.to || targetMsg.senderEmail) : (targetMsg.replyTo || targetMsg.senderEmail);
+                if (isOwnSent && mode !== 'replyAll') {
+                    const firstOnly = extractCleanEmailList(rawReplyTo)[0];
+                    if (firstOnly) rawReplyTo = firstOnly;
+                }
                 let replyAllCc = '';
                 if (mode === 'replyAll') {
                     replyAllCc = extractCleanEmailList(`${targetMsg.to || ''}, ${targetMsg.cc || ''}`)

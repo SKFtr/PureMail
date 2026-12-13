@@ -1,15 +1,15 @@
 // PureMail v45 — Main Application Entrypoint, Core State & Split-Pane Resizer
-import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=57';
+import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=58';
 
-import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=57';
-import { richEditorMethods } from './rich-editor.js?v=57';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=57';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=57';
-import { uiReaderMethods } from './ui-reader.js?v=57';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=57';
-import { actionsNavigationMethods } from './actions-navigation.js?v=57';
-import { signaturesComposeMethods } from './signatures-compose.js?v=57';
-import { tasksSettingsMethods } from './tasks-settings.js?v=57';
+import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=58';
+import { richEditorMethods } from './rich-editor.js?v=58';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=58';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=58';
+import { uiReaderMethods } from './ui-reader.js?v=58';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=58';
+import { actionsNavigationMethods } from './actions-navigation.js?v=58';
+import { signaturesComposeMethods } from './signatures-compose.js?v=58';
+import { tasksSettingsMethods } from './tasks-settings.js?v=58';
 
 export const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },

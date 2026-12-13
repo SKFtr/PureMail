@@ -1,5 +1,5 @@
 // PureMail v45 — Contacts Directory, Mail Groups & Real-Time Autocomplete
-import { FOLDER_COLORS, PALETTE, esc, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, renderAvatar } from './shared.js?v=57';
+import { FOLDER_COLORS, PALETTE, esc, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, renderAvatar } from './shared.js?v=58';
 
 export const contactsAutocompleteMethods = {
             // =====================================================================

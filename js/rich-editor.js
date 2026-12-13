@@ -1,5 +1,5 @@
 // PureMail v45 — Rich Editors, Universal Paste Listener, Image/Link Bubbles & Formatting
-import { esc, normalizeHref, compressImg, convertTabSeparatedTextToTableHtml, convertPlainTextToEmailHtml, sanitizeSignatureClipboardHtml, inlineClipboardAndLegacyStyles, sanitizeLiveEditorDom } from './shared.js?v=57';
+import { esc, normalizeHref, compressImg, convertTabSeparatedTextToTableHtml, convertPlainTextToEmailHtml, sanitizeSignatureClipboardHtml, inlineClipboardAndLegacyStyles, sanitizeLiveEditorDom } from './shared.js?v=58';
 
 export const richEditorMethods = {
             // =====================================================================
