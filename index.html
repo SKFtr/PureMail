@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v59)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v60)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=59">
+    <link rel="stylesheet" href="./css/styles.css?v=60">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -612,32 +612,32 @@
                                 </div>
                                 <div id="inlineFwdFields" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
                                     <div class="flex items-start gap-2">
-                                        <span class="w-8 pt-1 text-slate-400 shrink-0">To:</span>
-                                        <div id="inlineFwdToBox" onclick="app.activateRecipientField('inlineFwdTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                        <span class="w-8 pt-1.5 text-slate-400 shrink-0">To:</span>
+                                        <div id="inlineFwdToBox" onclick="app.activateRecipientField('inlineFwdTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-28 overflow-y-auto py-1 cursor-text">
                                             <div id="inlineFwdToChips" class="contents"></div>
                                             <input id="inlineFwdTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
                                         </div>
-                                        <div class="flex items-center gap-1.5 pt-0.5 shrink-0">
+                                        <div class="flex items-center gap-1 pt-0.5 ml-auto shrink-0">
                                             <button type="button" onclick="app.openContactsModal('inlineFwdTo')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                                             <button type="button" id="inlineFwdToggleCcBtn" onclick="app.toggleInlineFwdAddrRow('cc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Cc</button>
                                             <button type="button" id="inlineFwdToggleBccBtn" onclick="app.toggleInlineFwdAddrRow('bcc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Bcc</button>
                                         </div>
                                     </div>
                                     <div id="inlineFwdCcRow" class="hidden flex items-start gap-2">
-                                        <span class="w-8 pt-1 text-slate-400 shrink-0">Cc:</span>
-                                        <div id="inlineFwdCcBox" onclick="app.activateRecipientField('inlineFwdCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                        <span class="w-8 pt-1.5 text-slate-400 shrink-0">Cc:</span>
+                                        <div id="inlineFwdCcBox" onclick="app.activateRecipientField('inlineFwdCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-28 overflow-y-auto py-1 cursor-text">
                                             <div id="inlineFwdCcChips" class="contents"></div>
                                             <input id="inlineFwdCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
                                         </div>
-                                        <button type="button" onclick="app.openContactsModal('inlineFwdCc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                                        <button type="button" onclick="app.openContactsModal('inlineFwdCc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center ml-auto shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                                     </div>
                                     <div id="inlineFwdBccRow" class="hidden flex items-start gap-2">
-                                        <span class="w-8 pt-1 text-slate-400 shrink-0">Bcc:</span>
-                                        <div id="inlineFwdBccBox" onclick="app.activateRecipientField('inlineFwdBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                                        <span class="w-8 pt-1.5 text-slate-400 shrink-0">Bcc:</span>
+                                        <div id="inlineFwdBccBox" onclick="app.activateRecipientField('inlineFwdBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-28 overflow-y-auto py-1 cursor-text">
                                             <div id="inlineFwdBccChips" class="contents"></div>
                                             <input id="inlineFwdBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Bcc..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none py-0.5 text-xs select-text">
                                         </div>
-                                        <button type="button" onclick="app.openContactsModal('inlineFwdBcc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                                        <button type="button" onclick="app.openContactsModal('inlineFwdBcc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center ml-auto shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                                     </div>
                                     <div id="inlineFwdChainBar" class="hidden pt-1.5 border-t border-slate-100 dark:border-slate-800"></div>
                                 </div>
@@ -758,7 +758,7 @@
         <div id="minimizedDock" class="flex flex-wrap-reverse items-end justify-end gap-2 pointer-events-none min-w-0 max-w-full empty:hidden"></div>
 
         <!-- RICH COMPOSE MODAL -->
-        <div id="composeModal" class="hidden pm-compose-docked pointer-events-auto w-full sm:w-[560px] max-w-full max-h-[calc(100dvh-3.75rem)] shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200">
+        <div id="composeModal" class="hidden pm-compose-docked pointer-events-auto w-full sm:w-[590px] max-w-full max-h-[calc(100dvh-3.75rem)] shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200">
             <div class="shrink-0 px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 cursor-pointer" onclick="app.minimizeComposeToDock()">
                 <span id="composeHeaderTitle" class="text-xs font-semibold flex items-center gap-2 truncate"><i class="ph-bold ph-pencil-simple text-brand-400"></i> New Message</span>
                 <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -781,37 +781,37 @@
                         <button type="button" onclick="app.saveCurrentComposeSnippet()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">+ Save Snippet</button>
                     </div>
 
-                    <div class="shrink-0 px-4 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                        <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">From</span><select id="compFrom" onchange="app.onComposeFromAccountChange()" class="flex-1 min-w-0 bg-transparent font-semibold outline-none truncate"></select></div>
-                        <div class="py-1.5 flex items-start gap-2">
-                            <span class="w-10 pt-1 text-slate-400 shrink-0">To</span>
-                            <div id="compToBox" onclick="app.activateRecipientField('compTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-24 overflow-y-auto py-0.5 cursor-text">
+                    <div class="shrink-0 px-3.5 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                        <div class="py-1.5 flex items-center gap-1.5"><span class="w-9 text-slate-400 shrink-0">From</span><select id="compFrom" onchange="app.onComposeFromAccountChange()" class="flex-1 min-w-0 bg-transparent font-semibold outline-none truncate"></select></div>
+                        <div class="py-1.5 flex items-start gap-1.5">
+                            <span class="w-9 pt-1.5 text-slate-400 shrink-0">To</span>
+                            <div id="compToBox" onclick="app.activateRecipientField('compTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-28 overflow-y-auto py-1 cursor-text">
                                 <div id="compToChips" class="contents"></div>
                                 <input id="compTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add email or mail group..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
-                            <div class="flex items-center gap-1.5 pt-0.5 shrink-0">
+                            <div class="flex items-center gap-1 pt-0.5 ml-auto shrink-0">
                                 <button type="button" onclick="app.openContactsModal('compTo')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                                 <button type="button" id="compToggleCcBtn" onclick="app.toggleComposeAddrRow('cc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Cc</button>
                                 <button type="button" id="compToggleBccBtn" onclick="app.toggleComposeAddrRow('bcc')" class="px-1.5 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-300 hover:text-brand-600 font-medium">Bcc</button>
                             </div>
                         </div>
-                        <div id="compCcRow" class="hidden py-1.5 flex items-start gap-2">
-                            <span class="w-10 pt-1 text-slate-400 shrink-0">Cc</span>
-                            <div id="compCcBox" onclick="app.activateRecipientField('compCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                        <div id="compCcRow" class="hidden py-1.5 flex items-start gap-1.5">
+                            <span class="w-9 pt-1.5 text-slate-400 shrink-0">Cc</span>
+                            <div id="compCcBox" onclick="app.activateRecipientField('compCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-24 overflow-y-auto py-1 cursor-text">
                                 <div id="compCcChips" class="contents"></div>
                                 <input id="compCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Cc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
-                            <button type="button" onclick="app.openContactsModal('compCc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                            <button type="button" onclick="app.openContactsModal('compCc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center ml-auto shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                         </div>
-                        <div id="compBccRow" class="hidden py-1.5 flex items-start gap-2">
-                            <span class="w-10 pt-1 text-slate-400 shrink-0">Bcc</span>
-                            <div id="compBccBox" onclick="app.activateRecipientField('compBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center gap-0 max-h-20 overflow-y-auto py-0.5 cursor-text">
+                        <div id="compBccRow" class="hidden py-1.5 flex items-start gap-1.5">
+                            <span class="w-9 pt-1.5 text-slate-400 shrink-0">Bcc</span>
+                            <div id="compBccBox" onclick="app.activateRecipientField('compBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-24 overflow-y-auto py-1 cursor-text">
                                 <div id="compBccChips" class="contents"></div>
                                 <input id="compBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Add Bcc email..." class="pm-recip-input flex-1 min-w-[135px] max-w-full bg-transparent outline-none select-text py-0.5 text-xs">
                             </div>
-                            <button type="button" onclick="app.openContactsModal('compBcc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                            <button type="button" onclick="app.openContactsModal('compBcc')" class="p-1 rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 inline-flex items-center justify-center ml-auto shrink-0 transition-colors" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                         </div>
-                        <div class="py-1.5 flex items-center gap-2"><span class="w-10 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
+                        <div class="py-1.5 flex items-center gap-1.5"><span class="w-9 text-slate-400 shrink-0">Subject</span><input id="compSubject" type="text" oninput="app.updateComposeTitle()" placeholder="Subject" class="flex-1 min-w-0 bg-transparent font-semibold text-slate-900 dark:text-white outline-none select-text"></div>
                         <div id="compFwdChainBar" class="hidden py-1.5"></div>
                     </div>
 
@@ -1409,6 +1409,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=59"></script>
+    <script type="module" src="./js/main.js?v=60"></script>
 </body>
 </html>

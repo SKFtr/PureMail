@@ -1539,25 +1539,63 @@ html.dark #threadHeadEl > div {
 
 
 /* =========================================================================
-   v59: 1) Zero Distance Between Inserted Recipients & Click-Out Non-Editable Lock
-        2) Disabled Notification Bell Red Dot (#bellDot)
+   v60: 1) Aligned Multi-Column Recipient Layout with Zero Wasted Empty Space
+        2) Remove Second Tiny Inner Text Boxes Across All Options (Keep Main Box Only)
+        3) Disabled Notification Bell Red Dot (#bellDot)
    ========================================================================= */
 #bellDot {
     display: none !important;
 }
 
+/* --- 1. Clean Aligned Recipient Grid & Zero Empty Space Beside Recipients --- */
 .pm-recip-box {
-    gap: 0px !important;
+    gap: 3px !important;
+    align-items: center;
 }
 .pm-recip-box .pm-recip-chip {
     margin: 0 !important;
-    border-radius: 6px !important;
+    border-radius: 7px !important;
+    height: 24px;
+    box-sizing: border-box;
 }
+
+/* Single recipient + clicked out (locked): shrink box tightly to recipient so 0px empty space sits beside it */
+.pm-recip-box.pm-recip-locked.pm-recip-single {
+    display: inline-flex !important;
+    flex: 0 1 auto !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+}
+.pm-recip-box.pm-recip-single .pm-recip-chip {
+    width: auto;
+}
+
+/* 2+ recipients: crisp aligned multi-column grid (left & right edges 100% aligned, zero ragged staircase) */
+.pm-recip-box.pm-recip-multi {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 188px), 1fr)) !important;
+    gap: 3.5px !important;
+    align-items: stretch !important;
+}
+.pm-recip-box.pm-recip-multi .pm-recip-chip {
+    width: 100% !important;
+}
+/* In wide maximized Compose with only 2-3 recipients, cap locked box width to active columns so empty right tracks disappear */
+.pm-recip-box.pm-recip-locked.pm-recip-multi {
+    max-width: min(100%, calc(var(--pm-chip-cols, 2) * 238px)) !important;
+}
+
+/* While editing inside a multi-chip grid, give the live input a clean full-width row underneath */
 .pm-recip-box.pm-recip-editing .pm-recip-input {
     padding-left: 4px;
 }
+.pm-recip-box.pm-recip-editing.pm-recip-multi .pm-recip-input {
+    grid-column: 1 / -1;
+    width: 100% !important;
+    min-height: 22px;
+}
 
-/* When clicked out (locked / non-editable): collapse trailing text input whenever chips exist so it is compact & non-editable until clicked again */
+/* When clicked out (locked / non-editable): collapse trailing text input completely */
 .pm-recip-box.pm-recip-locked {
     cursor: pointer !important;
 }
@@ -1567,16 +1605,153 @@ html.dark #threadHeadEl > div {
     user-select: none !important;
 }
 .pm-recip-box.pm-recip-locked.pm-recip-has-chips .pm-recip-input {
-    flex: 0 0 0px !important;
-    width: 0px !important;
-    min-width: 0px !important;
-    max-width: 0px !important;
-    height: 0px !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    overflow: hidden !important;
+    display: none !important;
+}
+
+/* --- 2. Keep Outer Main Boxes Crisp While Removing Inner Second Tiny Text/Icon Boxes --- */
+
+/* Ensure outer Main Boxes (Mail Group cards, Contact rows, Segmented Control pills, Split Button groups, Saved Profile cards, Filter/Snippet cards) have clean radiant borders */
+#contactGroupsChipsEl > div:not([class*="ring-1"]),
+#contactsDirectoryListEl > div,
+#savedProfilesList > div,
+#activeFiltersListEl > div,
+#sigSnippetsList > div,
+#faAccountsList > div,
+#compAttList > span,
+#inlineFwdAtts > span {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#ffffff, #ffffff),
+        linear-gradient(125deg, rgba(15, 23, 42, 0.30) 0%, rgba(37, 99, 235, 0.42) 46%, rgba(147, 51, 234, 0.44) 100%);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+html.dark #contactGroupsChipsEl > div:not([class*="ring-1"]),
+html.dark #contactsDirectoryListEl > div,
+html.dark #savedProfilesList > div,
+html.dark #activeFiltersListEl > div,
+html.dark #sigSnippetsList > div,
+html.dark #faAccountsList > div,
+html.dark #compAttList > span,
+html.dark #inlineFwdAtts > span {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#0c0d14, #0c0d14),
+        linear-gradient(125deg, #090b12 0%, rgba(59, 130, 246, 0.52) 46%, rgba(168, 85, 247, 0.56) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+}
+
+/* Segmented control pill containers & split-button containers act as the single Main Box */
+div.p-0\.5[class*="rounded"],
+div.inline-flex.overflow-hidden[class*="rounded"] {
+    box-shadow:
+        inset 0 0 0 1px rgba(79, 70, 229, 0.24),
+        0 1px 2px rgba(15, 23, 42, 0.08);
+}
+html.dark div.p-0\.5[class*="rounded"],
+html.dark div.inline-flex.overflow-hidden[class*="rounded"] {
+    box-shadow:
+        inset 0 0 0 1px rgba(109, 93, 246, 0.38),
+        0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+/* Remove the unwanted second inner border box on all bare text/row buttons, non-button form labels, segmented-pill children, split-button halves, and nested chip/card action triggers */
+button:not([class*="rounded"]),
+button:not([class*="rounded"]):hover,
+html.dark button:not([class*="rounded"]),
+html.dark button:not([class*="rounded"]):hover,
+#composeModal label:not([class*="rounded"]),
+#composeModal label:not([class*="rounded"]):hover,
+html.dark #composeModal label:not([class*="rounded"]),
+html.dark #composeModal label:not([class*="rounded"]):hover,
+#inlineReplyBox label:not([class*="rounded"]),
+#inlineReplyBox label:not([class*="rounded"]):hover,
+html.dark #inlineReplyBox label:not([class*="rounded"]),
+html.dark #inlineReplyBox label:not([class*="rounded"]):hover,
+#sigModal label:not([class*="rounded"]),
+#sigModal label:not([class*="rounded"]):hover,
+html.dark #sigModal label:not([class*="rounded"]),
+html.dark #sigModal label:not([class*="rounded"]):hover,
+div.p-0\.5[class*="rounded"] > button,
+html.dark div.p-0\.5[class*="rounded"] > button,
+div.inline-flex.overflow-hidden[class*="rounded"] > button,
+div.inline-flex.overflow-hidden[class*="rounded"] > button:hover,
+html.dark div.inline-flex.overflow-hidden[class*="rounded"] > button,
+html.dark div.inline-flex.overflow-hidden[class*="rounded"] > button:hover,
+#contactGroupsChipsEl > div > button,
+#contactGroupsChipsEl > div > button:hover,
+html.dark #contactGroupsChipsEl > div > button,
+html.dark #contactGroupsChipsEl > div > button:hover,
+#contactGroupsChipsEl > div button:not([class*="bg-"]),
+html.dark #contactGroupsChipsEl > div button:not([class*="bg-"]),
+#contactsDirectoryListEl > div button:not([class*="bg-"]),
+html.dark #contactsDirectoryListEl > div button:not([class*="bg-"]),
+#savedProfilesList > div > button:first-child,
+#savedProfilesList > div > button:first-child:hover,
+html.dark #savedProfilesList > div > button:first-child,
+html.dark #savedProfilesList > div > button:first-child:hover,
+#minimizedDock > div button,
+html.dark #minimizedDock > div button,
+.pm-recip-chip button,
+html.dark .pm-recip-chip button,
+.pm-mini-att-chip button,
+html.dark .pm-mini-att-chip button,
+#compAttList > span button:not([class*="bg-"]),
+html.dark #compAttList > span button:not([class*="bg-"]),
+#inlineFwdAtts > span button:not([class*="bg-"]),
+html.dark #inlineFwdAtts > span button:not([class*="bg-"]),
+#compFwdChainBar span button,
+html.dark #compFwdChainBar span button,
+#inlineFwdChainBar span button,
+html.dark #inlineFwdChainBar span button,
+#threadListEl .quick-actions button,
+html.dark #threadListEl .quick-actions button,
+#threadListEl .email-row span button,
+html.dark #threadListEl .email-row span button,
+#threadHeadEl span button,
+html.dark #threadHeadEl span button,
+#tasksListEl > div button:not([class*="bg-"]),
+html.dark #tasksListEl > div button:not([class*="bg-"]),
+#activeFiltersListEl > div button:not([class*="bg-"]),
+html.dark #activeFiltersListEl > div button:not([class*="bg-"]),
+#sigSnippetsList > div button:not([class*="bg-"]),
+html.dark #sigSnippetsList > div button:not([class*="bg-"]),
+button[data-adv-clear],
+html.dark button[data-adv-clear],
+button.fcol-btn:not(.ring-2),
+html.dark button.fcol-btn:not(.ring-2) {
+    box-shadow: none !important;
+    background-image: none !important;
+}
+
+/* Prevent vertical jump on inner buttons nested inside cards, pills, split buttons, and text links */
+button:not([class*="rounded"]):hover,
+#composeModal label:not([class*="rounded"]):hover,
+#inlineReplyBox label:not([class*="rounded"]):hover,
+#sigModal label:not([class*="rounded"]):hover,
+div.p-0\.5[class*="rounded"] > button:hover,
+div.inline-flex.overflow-hidden[class*="rounded"] > button:hover,
+#contactGroupsChipsEl > div > button:hover,
+#savedProfilesList > div > button:first-child:hover,
+#minimizedDock > div button:hover,
+.pm-recip-chip button:hover,
+.pm-mini-att-chip button:hover,
+#threadListEl .quick-actions button:hover,
+#tasksListEl > div button:not([class*="bg-"]):hover {
+    transform: none !important;
+}
+
+/* Subtle clean hover highlight on segmented tabs & quick-action icons without adding an inner border box */
+div.p-0\.5[class*="rounded"] > button:hover,
+html.dark div.p-0\.5[class*="rounded"] > button:hover,
+#threadListEl .quick-actions button:hover,
+html.dark #threadListEl .quick-actions button:hover,
+.pm-recip-chip button:hover,
+html.dark .pm-recip-chip button:hover,
+.pm-mini-att-chip button:hover,
+html.dark .pm-mini-att-chip button:hover {
+    box-shadow: none !important;
 }
 
 @media print {

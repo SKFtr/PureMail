@@ -267,12 +267,21 @@ export const contactsAutocompleteMethods = {
                 }
             },
 
+            syncRecipientBoxCountClasses(fieldId) {
+                const box = document.getElementById(`${fieldId}Box`);
+                if (!box) return;
+                const cnt = this.recipChips[fieldId]?.length || 0;
+                box.classList.toggle('pm-recip-has-chips', cnt > 0);
+                box.classList.toggle('pm-recip-single', cnt === 1);
+                box.classList.toggle('pm-recip-multi', cnt >= 2);
+                box.style.setProperty('--pm-chip-cols', String(Math.max(1, Math.min(cnt, 6))));
+            },
+
             setRecipientFieldEditable(fieldId, editable) {
                 const inp = document.getElementById(fieldId);
                 const box = document.getElementById(`${fieldId}Box`);
                 if (!inp || !inp.dataset.recipChip) return;
-                const hasChips = (this.recipChips[fieldId]?.length || 0) > 0;
-                box?.classList.toggle('pm-recip-has-chips', hasChips);
+                this.syncRecipientBoxCountClasses(fieldId);
                 if (editable) {
                     inp.readOnly = false;
                     inp.removeAttribute('tabindex');
@@ -298,11 +307,10 @@ export const contactsAutocompleteMethods = {
             renderRecipientChips(fieldId) {
                 const chipsWrap = document.getElementById(`${fieldId}Chips`);
                 const inp = document.getElementById(fieldId);
-                const box = document.getElementById(`${fieldId}Box`);
                 if (!chipsWrap || !inp) return;
                 const list = this.recipChips[fieldId] || [];
-                box?.classList.toggle('pm-recip-has-chips', list.length > 0);
-                chipsWrap.innerHTML = list.map((em, idx) => `<span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="Double-click to edit ${esc(em)}" class="pm-recip-chip inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 max-w-full select-none m-0"><span class="whitespace-normal break-all leading-tight">${esc(em)}</span><button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="w-3.5 h-3.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/25 text-slate-400 hover:text-rose-600 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}"><i class="ph-bold ph-x text-[8.5px]"></i></button></span>`).join('');
+                this.syncRecipientBoxCountClasses(fieldId);
+                chipsWrap.innerHTML = list.map((em, idx) => `<span ondblclick="event.stopPropagation();app.editRecipientChip('${fieldId}', ${idx})" title="${esc(em)} (Double-click to edit)" class="pm-recip-chip inline-flex items-center justify-between gap-1 pl-2 pr-1 py-0.5 rounded-md bg-slate-100/95 dark:bg-slate-800/95 border border-slate-200/90 dark:border-slate-700/90 text-[11px] font-medium text-slate-800 dark:text-slate-100 min-w-0 max-w-full select-none"><span class="min-w-0 flex-1 truncate leading-snug">${esc(em)}</span><button type="button" onclick="event.stopPropagation();app.removeRecipientChip('${fieldId}', ${idx})" class="pm-chip-x w-4 h-4 rounded hover:bg-rose-500 hover:text-white text-slate-400 dark:text-slate-400 inline-flex items-center justify-center shrink-0 transition-colors" title="Remove ${esc(em)}"><i class="ph-bold ph-x text-[8.5px]"></i></button></span>`).join('');
                 const defaultPh = (fieldId === 'asFrom' || fieldId === 'frFrom')
                     ? 'Add sender email(s)...'
                     : ((fieldId === 'asTo' || fieldId === 'frTo')

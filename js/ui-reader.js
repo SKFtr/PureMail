@@ -1820,8 +1820,8 @@ export const uiReaderMethods = {
                     document.getElementById('composeBodyWrap').className = 'flex-1 min-h-0 flex flex-col overflow-hidden';
                 } else {
                     const widthCls = hasSidePills
-                        ? 'w-full sm:w-[min(540px,calc(100vw-16.5rem))]'
-                        : 'w-full sm:w-[560px]';
+                        ? 'w-full sm:w-[min(565px,calc(100vw-16.5rem))]'
+                        : 'w-full sm:w-[590px]';
                     modal.className = `${isHidden ? 'hidden ' : ''}pm-compose-docked pointer-events-auto ${widthCls} max-w-full max-h-[calc(100dvh-3.75rem)] shrink-0 bg-white dark:bg-slate-900 rounded-t-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col min-h-0 overflow-hidden transition-all duration-200`;
                     document.getElementById('composeBodyWrap').className = 'flex-1 min-h-0 flex flex-col overflow-hidden';
                 }
@@ -2002,15 +2002,14 @@ export const uiReaderMethods = {
                 if (!raw) return '';
                 const parsed = extractEmailsFromHeader(raw);
                 if (!parsed.length) {
-                    return `<div class="text-[11.5px] text-slate-500 dark:text-slate-400 break-words whitespace-normal leading-relaxed"><span class="font-semibold text-slate-400 dark:text-slate-500 mr-1">${esc(label)}:</span>${esc(raw)}</div>`;
+                    return `<div class="flex items-start gap-2 text-[11.5px] leading-snug"><span class="w-8 pt-0.5 font-semibold uppercase text-[10px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><span class="text-slate-600 dark:text-slate-300 break-words">${esc(raw)}</span></div>`;
                 }
-                const chips = parsed.map((rec, idx) => {
+                const chips = parsed.map((rec) => {
                     const info = this.resolveContactDetails(rec.email, rec.name);
                     const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
-                    const comma = idx < parsed.length - 1 ? '<span class="text-slate-400">,</span>' : '';
-                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1 px-1.5 py-0.5 rounded-md bg-slate-100/80 hover:bg-brand-50 dark:bg-slate-800/80 dark:hover:bg-brand-500/20 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer">${hasDistinctName ? `<span class="font-medium break-words">${esc(info.name)}</span>` : ''}<span class="text-slate-500 dark:text-slate-400 break-all">&lt;${esc(info.email)}&gt;</span></span>${comma}`;
-                }).join(' ');
-                return `<div class="flex flex-wrap items-baseline gap-x-1 gap-y-1 text-[11.5px] leading-relaxed whitespace-normal"><span class="font-semibold text-slate-400 dark:text-slate-500 mr-0.5 shrink-0">${esc(label)}:</span>${chips}</div>`;
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/90 dark:hover:bg-brand-500/20 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-full">${hasDistinctName ? `<span class="font-semibold whitespace-nowrap">${esc(info.name)}</span>` : ''}<span class="text-slate-500 dark:text-slate-400 text-[11px] truncate">&lt;${esc(info.email)}&gt;</span></span>`;
+                }).join('');
+                return `<div class="flex items-start gap-2 text-[11.5px] leading-snug"><span class="w-8 pt-1 font-semibold uppercase text-[10px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">${chips}</div></div>`;
             },
 
             showContactHoverCard(anchorEl, email, fallbackName = '') {
