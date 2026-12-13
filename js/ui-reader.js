@@ -311,13 +311,15 @@ export const uiReaderMethods = {
                 if (!bar) return;
                 if (this.currentFolder !== 'inbox' || this.searchQuery) {
                     bar.classList.add('hidden');
+                    bar.classList.remove('inline-flex');
                     return;
                 }
                 bar.classList.remove('hidden');
+                bar.classList.add('inline-flex');
                 bar.innerHTML = CATEGORIES.map(cat => {
                     const active = this.currentCategory === cat.id;
                     return `
-                        <button onclick="app.selectCategory('${cat.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition-all ${active ? 'bg-brand-600 text-white shadow-2xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+                        <button type="button" onclick="app.selectCategory('${cat.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition-colors ${active ? 'bg-brand-600 text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}">
                             <i class="ph-bold ${cat.icon}"></i><span>${cat.name}</span>
                         </button>
                     `;
@@ -609,6 +611,16 @@ export const uiReaderMethods = {
                         </div>
                     ` : '';
 
+                    const openTaskForRow = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
+                    const rowTaskChipHtml = openTaskForRow ? (() => {
+                        const dueBadge = this.formatTaskDueShort(openTaskForRow.due, openTaskForRow.dueTime);
+                        return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTaskForRow.title)}">${openTaskForRow.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}${dueBadge ? `<span>${esc(dueBadge)}</span>` : ''}</span>`;
+                    })() : '';
+                    const hasBottomMetaRow = Boolean(
+                        showAccBadge || locChip || folderChips || attMatchChip || catChip ||
+                        (!isSearching && t.snoozedUntil) || rowTaskChipHtml || draftInlineBtns
+                    );
+
                     return `
                         <div data-ck="${esc(t.compositeKey)}" data-unread="${t.unread ? '1' : '0'}" aria-selected="${active ? 'true' : 'false'}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'pm-active-row' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
@@ -618,9 +630,12 @@ export const uiReaderMethods = {
                                         <i data-row-star="1" class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
                                     </button>
                                 </div>
-                                <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0 mt-0.5">
-                                    ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-full')}
-                                </span>
+                                <div class="flex flex-col items-center shrink-0 mt-0.5 ${hasBottomMetaRow && t.hasAttachment ? 'self-stretch justify-between' : 'gap-1.5'}">
+                                    <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0">
+                                        ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-full')}
+                                    </span>
+                                    ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 dark:text-slate-400 ${hasBottomMetaRow ? 'mb-0.5' : ''}" title="Has attachment"></i>` : ''}
+                                </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
@@ -634,6 +649,7 @@ export const uiReaderMethods = {
                                     </div>
                                     <div data-row-subject="1" title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
                                     <div class="text-[11.5px] text-slate-500 dark:text-slate-400 ${isSearching ? 'line-clamp-2 break-words' : 'truncate'} mt-0.5">${snippetDisplayHtml}</div>
+                                    ${hasBottomMetaRow ? `
                                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                         ${showAccBadge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded text-white ${PALETTE[accIdx % PALETTE.length]}">${esc(t.accountEmail.split('@')[0])}</span>` : ''}
                                         ${locChip}
@@ -641,15 +657,10 @@ export const uiReaderMethods = {
                                         ${attMatchChip}
                                         ${catChip}
                                         ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
-                                        ${(() => {
-                                            const openTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
-                                            if (!openTask) return '';
-                                            const dueBadge = this.formatTaskDueShort(openTask.due, openTask.dueTime);
-                                            return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTask.title)}">${openTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}<span>${esc(dueBadge || 'Task')}</span></span>`;
-                                        })()}
-                                        ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 ${rowHasDraft ? '' : 'ml-auto'}" title="Has attachment"></i>` : ''}
+                                        ${rowTaskChipHtml}
                                         ${draftInlineBtns}
                                     </div>
+                                    ` : ''}
                                 </div>
                             </div>
                             <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
@@ -2007,7 +2018,8 @@ export const uiReaderMethods = {
                 const chips = parsed.map((rec) => {
                     const info = this.resolveContactDetails(rec.email, rec.name);
                     const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
-                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/90 dark:hover:bg-brand-500/20 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-full">${hasDistinctName ? `<span class="font-semibold whitespace-nowrap">${esc(info.name)}</span>` : ''}<span class="text-slate-500 dark:text-slate-400 text-[11px] truncate">&lt;${esc(info.email)}&gt;</span></span>`;
+                    const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10.5px] shrink-0" title="Saved Contact"></i>' : '';
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/90 dark:hover:bg-brand-500/20 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-full">${hasDistinctName ? `<span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span>${esc(info.name)}</span>${tickHtml}</span>` : ''}<span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] truncate"><span>&lt;${esc(info.email)}&gt;</span>${!hasDistinctName ? tickHtml : ''}</span></span>`;
                 }).join('');
                 return `<div class="flex items-start gap-2 text-[11.5px] leading-snug"><span class="w-8 pt-1 font-semibold uppercase text-[10px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">${chips}</div></div>`;
             },
@@ -2029,9 +2041,9 @@ export const uiReaderMethods = {
                     <div class="flex items-start gap-2.5">
                         ${renderAvatar(info.photoURL, info.name, info.email, PALETTE[info.email.charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
                         <div class="min-w-0 flex-1 space-y-1">
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1">
                                 <span class="font-bold text-sm text-slate-900 dark:text-white break-words">${esc(info.name)}</span>
-                                ${info.saved ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Saved</span>' : ''}
+                                ${info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0" title="Saved Contact"></i>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1">
                                 <span class="font-mono text-[11px] font-semibold text-brand-600 dark:text-brand-400 break-all select-all flex-1">${esc(info.email)}</span>
@@ -2048,7 +2060,7 @@ export const uiReaderMethods = {
                             <i class="ph-bold ph-paper-plane-tilt"></i><span>Send mail</span>
                         </button>
                         <button type="button" onclick="app.quickSaveSenderContact('${esc(info.name)}','${esc(info.email)}');app.showContactHoverCard(app._chAnchorEl,'${esc(info.email)}','${esc(info.name)}')" class="py-1.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">
-                            ${info.saved ? 'Edit Contact' : '+ Add Contact'}
+                            ${info.saved ? 'Edit Contact' : '+ Contact'}
                         </button>
                         <button type="button" onclick="app.searchContactMail('${esc(info.email)}')" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="Search emails with ${esc(info.email)}">
                             <i class="ph-bold ph-magnifying-glass text-sm"></i>
@@ -2232,13 +2244,13 @@ export const uiReaderMethods = {
                 const readerPinBtn = document.getElementById('readerPinBtn');
                 if (readerPinBtn) {
                     if (anyPinnedTaskForThread) {
-                        readerPinBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200/80 dark:bg-amber-500/25 dark:hover:bg-amber-500/35 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/60 text-xs font-semibold flex items-center gap-1 transition-colors';
+                        readerPinBtn.className = 'p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200/80 dark:bg-amber-500/25 dark:hover:bg-amber-500/35 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/60 flex items-center justify-center transition-colors';
                         readerPinBtn.title = `Pinned: ${anyPinnedTaskForThread.title} — click to pin another task`;
-                        readerPinBtn.innerHTML = `<i class="ph-fill ph-push-pin text-sm"></i><span>Pinned</span>`;
+                        readerPinBtn.innerHTML = `<i class="ph-fill ph-push-pin text-sm"></i>`;
                     } else {
-                        readerPinBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1 transition-colors';
+                        readerPinBtn.className = 'p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center transition-colors';
                         readerPinBtn.title = 'Pin Conversation to Tasks (Select Date & Time)';
-                        readerPinBtn.innerHTML = `<i class="ph-bold ph-push-pin text-sm"></i><span class="hidden sm:inline">Pin</span>`;
+                        readerPinBtn.innerHTML = `<i class="ph-bold ph-push-pin text-sm"></i>`;
                     }
                 }
 
@@ -2285,10 +2297,10 @@ export const uiReaderMethods = {
                     : esc(t.subject || '(No Subject)');
 
                 this.setHtmlIfChanged(document.getElementById('threadHeadEl'), `
-                    <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
+                    <div class="pm-subject-head-card relative mt-1.5 pt-4 px-3.5 pb-3.5 sm:pt-4 sm:px-4 sm:pb-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
+                        <span class="pm-subject-float-tag">Subject</span>
                         <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 block mb-0.5">Subject</span>
+                            <div class="min-w-0 flex-1">
                                 <h1 class="text-base sm:text-xl font-bold text-slate-950 dark:text-white leading-snug break-words">${readerSubjectHtml}</h1>
                             </div>
                             <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0" title="Star conversation">
@@ -2301,7 +2313,7 @@ export const uiReaderMethods = {
                                 ${t.category && t.category !== 'ALL' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
                                 ${convLevelPinnedTask ? (() => {
                                     const dueShort = this.formatTaskDueShort(convLevelPinnedTask.due, convLevelPinnedTask.dueTime);
-                                    return `<span onclick="app.toggleTasksDrawer(true)" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/50 cursor-pointer hover:underline" title="Pinned Task: ${esc(convLevelPinnedTask.title)} — click to view in Tasks">${convLevelPinnedTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[11px]"></i>' : '<i class="ph-fill ph-push-pin text-[11px]"></i>'}<span>Pinned${dueShort ? ` • ${esc(dueShort)}` : ''}</span></span>`;
+                                    return `<span onclick="app.toggleTasksDrawer(true)" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/50 cursor-pointer hover:underline" title="Pinned Task: ${esc(convLevelPinnedTask.title)} — click to view in Tasks">${convLevelPinnedTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[11px]"></i>' : '<i class="ph-fill ph-push-pin text-[11px]"></i>'}${dueShort ? `<span>${esc(dueShort)}</span>` : ''}</span>`;
                                 })() : ''}
                                 ${assignedChips}
                             </div>
@@ -2429,12 +2441,17 @@ export const uiReaderMethods = {
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             ${isDraftMsg ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">Draft</span>' : ''}
                                             <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1.5 hover:underline">
-                                                <span class="text-sm font-bold text-slate-900 dark:text-white break-words">${esc(m.senderName)}</span>
+                                                <span class="inline-flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white break-words">
+                                                    <span>${esc(m.senderName)}</span>
+                                                    ${savedContact ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0" title="Saved Contact"></i>' : ''}
+                                                </span>
                                                 <span class="text-xs text-slate-400 dark:text-slate-400 break-all">&lt;${esc(m.senderEmail)}&gt;</span>
                                             </span>
-                                            <button type="button" onclick="event.stopPropagation();app.quickSaveSenderContact('${esc(m.senderName)}','${esc(m.senderEmail)}')" class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${savedContact ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 hover:bg-brand-50 dark:bg-slate-800 text-brand-600 dark:text-brand-400'}">
-                                                ${savedContact ? '✓ Saved Contact' : '+ Save Contact'}
-                                            </button>
+                                            ${!savedContact ? `
+                                                <button type="button" onclick="event.stopPropagation();app.quickSaveSenderContact('${esc(m.senderName)}','${esc(m.senderEmail)}')" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-slate-100 hover:bg-brand-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-brand-600 dark:text-emerald-400 transition-colors">
+                                                    + Contact
+                                                </button>
+                                            ` : ''}
                                         </div>
                                         ${isCollapsed ? (() => {
                                             const rawPreview = (m.snippet || m.plainBodyText || extractPlainVisibleTextFromHtml(m.bodyHtml) || '').replace(/\s+/g, ' ').trim();
@@ -2464,8 +2481,8 @@ export const uiReaderMethods = {
                                         ` : ''}
                                         <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
                                         ${!isDraftMsg ? `
-                                            <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="px-2 py-1 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
-                                                <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i><span class="hidden sm:inline">${msgPinnedTask ? 'Pinned' : 'Pin'}</span>
+                                            <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1.5 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} inline-flex items-center justify-center transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
+                                                <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i>
                                             </button>
                                         ` : ''}
                                         <button type="button" onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title="${isCollapsed ? 'Expand message' : 'Minimize message'}">

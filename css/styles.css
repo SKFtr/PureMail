@@ -1867,6 +1867,65 @@ html.dark #newFolderModal button.fcol-btn:not(.ring-2):not(:disabled):hover {
     transform: none !important;
 }
 
+
+/* =========================================================================
+   v62: 1) Hanging Subject Indicator Above Top-Left Corner of Subject Box
+        2) Slick Middle Category Box (#categoryTabsBar.pm-cat-slick-box)
+   ========================================================================= */
+#threadHeadEl > div.pm-subject-head-card {
+    position: relative;
+    overflow: visible !important;
+}
+.pm-subject-float-tag {
+    position: absolute;
+    top: -10px;
+    left: 14px;
+    padding: 2px 9px;
+    border-radius: 9999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    line-height: 1.25;
+    color: #4f46e5;
+    background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+    border: 1px solid rgba(99, 102, 241, 0.42);
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.14);
+    pointer-events: none;
+    z-index: 3;
+}
+html.dark .pm-subject-float-tag {
+    color: #34d399;
+    background: linear-gradient(135deg, #0b0e18 0%, #15192d 100%);
+    border: 1px solid rgba(129, 140, 248, 0.55);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.78);
+}
+
+/* Slick Centered Category Box on Same Line as Inbox */
+#categoryTabsBar.pm-cat-slick-box {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#f1f5f9, #f1f5f9),
+        linear-gradient(120deg, rgba(15, 23, 42, 0.24) 0%, rgba(37, 99, 235, 0.44) 45%, rgba(147, 51, 234, 0.46) 100%);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+}
+#categoryTabsBar.pm-cat-slick-box::-webkit-scrollbar {
+    display: none;
+}
+html.dark #categoryTabsBar.pm-cat-slick-box {
+    border: 1px solid transparent !important;
+    background-image:
+        linear-gradient(#0b0d14, #0b0d14),
+        linear-gradient(120deg, #111827 0%, rgba(59, 130, 246, 0.56) 42%, rgba(168, 85, 247, 0.62) 100%) !important;
+    background-origin: border-box !important;
+    background-clip: padding-box, border-box !important;
+    box-shadow: 0 2px 12px -2px rgba(0, 0, 0, 0.8);
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

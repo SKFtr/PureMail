@@ -563,14 +563,9 @@ export const contactsAutocompleteMethods = {
                     });
                 }
 
-                // 1b. In Main Search Box: prepend direct Exact-Word Full-Mail Search & Operator suggestions so Enter never hijacks words into random contacts!
+                // 1b. In Main Search Box: match Custom Folders belonging to the active Mail ID (activeIdx defaults to -1 so Enter searches typed words directly)
                 const fullInputVal = inp.value.trim();
                 if (isSearch && fullInputVal && !hasExplicitOp) {
-                    items.push({
-                        kind: 'search_exact',
-                        query: fullInputVal
-                    });
-                    // Match Custom Folders belonging to the active Mail ID
                     this.getScopedCustomFolders().forEach(cf => {
                         if (cf.name.toLowerCase().includes(q)) {
                             items.push({
@@ -641,26 +636,6 @@ export const contactsAutocompleteMethods = {
 
                 dd.innerHTML = items.map((it, idx) => {
                     const activeCls = idx === activeIdx ? 'bg-brand-50 dark:bg-brand-500/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800';
-                    if (it.kind === 'search_exact') {
-                        const cleanWord = it.query.replace(/"/g, '').trim();
-                        const attModeTxt = this.searchIncludeAttachments ? 'Mail + Attachments' : 'Mail Text Only (no attachments)';
-                        return `
-                            <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2.5 cursor-pointer border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 ${activeCls}">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center shrink-0"><i class="ph-bold ph-magnifying-glass text-sm"></i></span>
-                                    <div class="min-w-0">
-                                        <div class="font-bold text-slate-900 dark:text-white truncate">Search ${this.accountScope === 'ALL' ? 'Unified Mail' : esc(this.accountScope)} for &ldquo;${esc(it.query)}&rdquo;</div>
-                                        <div class="text-[10.5px] text-slate-400 truncate">Mode: <strong class="text-emerald-600 dark:text-emerald-400">${attModeTxt}</strong> &bull; Ranked across Inbox, Sent, Archive, Folders &amp; Trash</div>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runSearchWithAttachmentChoice(${!this.searchIncludeAttachments})" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" title="${this.searchIncludeAttachments ? 'Search mail text only (exclude attachments)' : 'Search along with attachments too'}">${this.searchIncludeAttachments ? 'Mail Only' : '+ Attach'}</button>
-                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('subject:(${esc(cleanWord).replace(/'/g, '')})')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search only in Subject">subject:</button>
-                                    <button type="button" onmousedown="event.preventDefault();event.stopPropagation();app.runQuickOperatorSearch('filename:${esc(cleanWord).replace(/'/g, '')}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-brand-600 hover:text-white dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300" title="Search attachment filenames">file:</button>
-                                </div>
-                            </div>
-                        `;
-                    }
                     if (it.kind === 'search_folder') {
                         return `
                             <div onmousedown="event.preventDefault();app.pickAutocompleteItem(${idx})" class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 ${activeCls}">
@@ -762,7 +737,7 @@ export const contactsAutocompleteMethods = {
                     this.renderAutocompleteDropdown();
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
-                    this.acState.activeIdx = (this.acState.activeIdx - 1 + len) % len;
+                    this.acState.activeIdx = this.acState.activeIdx <= 0 ? (len - 1) : (this.acState.activeIdx - 1);
                     this.renderAutocompleteDropdown();
                 } else if (e.key === 'Enter' && this.acState.activeIdx >= 0) {
                     e.preventDefault();
@@ -982,17 +957,48 @@ export const contactsAutocompleteMethods = {
                 }).join('') || '<span class="text-slate-400">Create a group above first</span>';
             },
 
+            quickSaveDirectoryContact(name, email) {
+                const em = String(email || '').toLowerCase().trim();
+                if (!em) return;
+                const ownerAcc = (this.accountScope && this.accountScope !== 'ALL')
+                    ? this.accountScope.toLowerCase()
+                    : (this.accounts[0]?.email || '').toLowerCase();
+                const existing = (this.meta.contacts || []).find(c => c.email.toLowerCase().trim() === em);
+                if (existing) {
+                    if (ownerAcc) existing.accounts = this.mergeContactAccountsList(existing.accounts, ownerAcc);
+                } else {
+                    this.meta.contacts.unshift({
+                        id: 'ct_' + Date.now(),
+                        name: (name || '').trim() || em.split('@')[0],
+                        email: em,
+                        company: '',
+                        phone: '',
+                        groups: [],
+                        accounts: ownerAcc ? [ownerAcc] : []
+                    });
+                }
+                this._contactsDirty = true;
+                this.saveMeta();
+                this.renderContactsModal();
+                this.renderSidebar();
+                if (this.activeKey) this.renderReader();
+                this.toast(`Saved ${name || em} to Contacts`);
+            },
+
             editContact(contactIdOrEmail) {
                 const all = this.getUnifiedContacts();
                 const c = all.find(x => x.id === contactIdOrEmail || x.email === contactIdOrEmail);
                 if (!c) return;
+                const nameInput = document.getElementById('ctNameIn');
                 document.getElementById('ctEditId').value = c.id || '';
-                document.getElementById('ctNameIn').value = c.name || '';
+                if (nameInput) nameInput.value = c.name || '';
                 document.getElementById('ctEmailIn').value = c.email || '';
                 document.getElementById('ctCompanyIn').value = c.company || '';
                 document.getElementById('ctPhoneIn').value = c.phone || '';
-                document.getElementById('contactFormHeading').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-600"></i> ${c.saved ? 'Edit Saved Contact' : 'Save Mail Contact'}`;
+                document.getElementById('contactFormHeading').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-600"></i> ${c.saved ? 'Edit Contact &amp; Groups' : 'Save Contact &amp; Groups'}`;
                 this.renderContactFormGroups(c.groups || []);
+                nameInput?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+                nameInput?.focus?.({ preventScroll: true });
             },
 
             saveContactForm(e) {
@@ -1107,17 +1113,20 @@ export const contactsAutocompleteMethods = {
                                 ${renderAvatar('', c.name, c.email, PALETTE[c.email.charCodeAt(0) % PALETTE.length], 'w-8 h-8', 'rounded-full')}
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="font-semibold text-slate-900 dark:text-white truncate">${esc(c.name)}</span>
-                                        ${c.saved ? '<span class="text-[9px] px-1.5 rounded bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-300 font-semibold">Saved</span>' : '<span class="text-[9px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400">From Mail</span>'}
+                                        <span class="inline-flex items-start font-semibold text-slate-900 dark:text-white max-w-full">
+                                            <span class="truncate">${esc(c.name)}</span>
+                                            ${c.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[11px] -mt-0.5 ml-0.5 shrink-0" title="Saved Contact"></i>' : ''}
+                                        </span>
                                         ${grpBadges}
                                     </div>
                                     <div class="text-[11px] text-slate-500 truncate">${esc(c.email)}${c.company ? ` • ${esc(c.company)}` : ''}</div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button type="button" onclick="app.useContactInComposer('${esc(c.email)}','${esc(c.name)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px]">Compose</button>
-                                <button type="button" onclick="app.editContact('${esc(c.id || c.email)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-[11px]">${c.saved ? 'Edit / Group' : '+ Save'}</button>
-                                ${c.saved ? `<button type="button" onclick="app.deleteSavedContact('${esc(c.id)}')" class="p-1 text-slate-400 hover:text-rose-500"><i class="ph-bold ph-trash"></i></button>` : ''}
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${!c.saved ? `<button type="button" onclick="app.quickSaveDirectoryContact('${esc(c.name)}','${esc(c.email)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition-colors" title="Save ${esc(c.email)} to Contacts">Save</button>` : ''}
+                                <button type="button" onclick="app.useContactInComposer('${esc(c.email)}','${esc(c.name)}')" class="w-7 h-7 rounded-lg bg-brand-600 hover:bg-brand-700 text-white inline-flex items-center justify-center transition-colors" title="${this.contactsPickerTargetInputId ? `Add ${esc(c.email)}` : `Compose to ${esc(c.email)}`}"><i class="ph-bold ph-pencil-simple text-xs"></i></button>
+                                <button type="button" onclick="app.editContact('${esc(c.id || c.email)}')" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 inline-flex items-center justify-center transition-colors" title="${c.saved ? 'Edit contact &amp; groups' : 'Save &amp; assign groups'}"><i class="ph-bold ph-plus text-xs"></i></button>
+                                ${c.saved ? `<button type="button" onclick="app.deleteSavedContact('${esc(c.id)}')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 inline-flex items-center justify-center transition-colors" title="Delete contact"><i class="ph-bold ph-trash text-xs"></i></button>` : ''}
                             </div>
                         </div>
                     `;

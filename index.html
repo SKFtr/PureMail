@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v61)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v62)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=61">
+    <link rel="stylesheet" href="./css/styles.css?v=62">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -435,14 +435,19 @@
             <div id="splitContainer" class="flex-1 flex min-w-0 h-full overflow-hidden relative">
                 <!-- Overview List Pane -->
                 <section id="listPane" class="pane-smooth flex-1 w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 flex flex-col h-full min-w-0 overflow-hidden">
-                    <div class="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 min-w-0">
+                    <div class="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
+                        <div class="flex items-center justify-between gap-2 min-w-0">
+                            <div class="flex items-center gap-2 min-w-0 shrink-0 max-w-[40%]">
                                 <input id="selectAllBox" type="checkbox" onchange="app.toggleSelectAll(this.checked)" class="w-4 h-4 rounded border-slate-300 text-brand-600 cursor-pointer shrink-0">
                                 <h2 id="listTitle" class="font-bold text-sm text-slate-900 dark:text-white truncate">Inbox</h2>
                                 <span id="listCount" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">0</span>
                                 <span id="streamStatusChip" class="hidden text-[10px] font-medium text-brand-600 dark:text-brand-400 animate-pulse truncate"></span>
                             </div>
+
+                            <div class="flex-1 min-w-0 flex items-center justify-center px-1">
+                                <div id="categoryTabsBar" class="pm-cat-slick-box inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100/95 dark:bg-slate-900/95 max-w-full overflow-x-auto"></div>
+                            </div>
+
                             <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] shrink-0">
                                 <button onclick="app.setQuickTab('all')" data-qtab="all" class="qtab-btn px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-slate-700 shadow-2xs">All</button>
                                 <button onclick="app.setQuickTab('unread')" data-qtab="unread" class="qtab-btn px-2 py-0.5 rounded-md font-medium text-slate-500">Unread</button>
@@ -450,7 +455,6 @@
                             </div>
                         </div>
 
-                        <div id="categoryTabsBar" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
                         <div id="searchControlsBar" class="hidden items-center justify-between gap-1.5 flex-wrap pt-0.5 text-[11px]"></div>
 
                         <div id="bulkBar" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 text-xs">
@@ -514,9 +518,8 @@
                                         <i class="ph-bold ph-minus text-sm"></i>
                                     </button>
 
-                                    <button id="readerPinBtn" onclick="app.pinActiveToTasks()" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-1 transition-colors" title="Pin Conversation to Tasks (Select Date &amp; Time)">
+                                    <button id="readerPinBtn" onclick="app.pinActiveToTasks()" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center transition-colors" title="Pin Conversation to Tasks (Select Date &amp; Time)">
                                         <i class="ph-bold ph-push-pin text-sm"></i>
-                                        <span class="hidden sm:inline">Pin</span>
                                     </button>
 
                                     <div class="relative dropdown-root">
@@ -551,6 +554,14 @@
                                     <i class="ph-bold ph-trash"></i><span>Discard Draft</span>
                                 </button>
                                 <button id="readerArchiveBtn" onclick="app.archiveActiveThread()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Archive (E)"><i class="ph ph-archive text-lg"></i></button>
+                                <div class="relative dropdown-root">
+                                    <button onclick="app.togglePopover('snoozeMenu')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Snooze"><i class="ph ph-clock text-lg"></i></button>
+                                    <div id="snoozeMenu" class="popover-panel hidden absolute right-0 sm:left-0 mt-1.5 w-44 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs">
+                                        <button onclick="app.snoozeActive('Later Today 5 PM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Later Today (5 PM)</button>
+                                        <button onclick="app.snoozeActive('Tomorrow 9 AM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Tomorrow (9 AM)</button>
+                                        <button onclick="app.snoozeActive('Next Monday 9 AM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Next Week</button>
+                                    </div>
+                                </div>
                                 <button onclick="app.spamActiveThread()" class="p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:text-amber-600" title="Report Spam"><i class="ph ph-warning-octagon text-lg"></i></button>
                                 <button id="readerDeleteBtn" onclick="app.deleteActiveThread()" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-600" title="Trash / Delete Forever"><i class="ph ph-trash text-lg"></i></button>
                                 <button onclick="app.markActiveUnread()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Mark Unread"><i class="ph ph-envelope-simple text-lg"></i></button>
@@ -558,26 +569,17 @@
 
                                 <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
 
-                                <div class="relative dropdown-root">
-                                    <button onclick="app.togglePopover('readerFolderMenu')" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1" title="Move to Folder or Assign Category">
-                                        <i class="ph-bold ph-folder-simple-plus text-brand-600 dark:text-brand-400 text-sm"></i>
-                                        <span class="hidden xl:inline">Folder</span>
-                                    </button>
-                                    <div id="readerFolderMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-0 mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto rounded-xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs"></div>
-                                </div>
-
                                 <button onclick="app.openFilterFromActiveThread()" class="px-2 py-1 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-medium flex items-center gap-1" title="Filter messages like this">
                                     <i class="ph ph-funnel text-base"></i>
                                     <span class="hidden 2xl:inline">Filter</span>
                                 </button>
 
                                 <div class="relative dropdown-root">
-                                    <button onclick="app.togglePopover('snoozeMenu')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Snooze"><i class="ph ph-clock text-lg"></i></button>
-                                    <div id="snoozeMenu" class="popover-panel hidden absolute right-0 mt-1.5 w-44 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs">
-                                        <button onclick="app.snoozeActive('Later Today 5 PM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Later Today (5 PM)</button>
-                                        <button onclick="app.snoozeActive('Tomorrow 9 AM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Tomorrow (9 AM)</button>
-                                        <button onclick="app.snoozeActive('Next Monday 9 AM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Next Week</button>
-                                    </div>
+                                    <button onclick="app.togglePopover('readerFolderMenu')" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1" title="Move to Folder or Assign Category">
+                                        <i class="ph-bold ph-folder-simple-plus text-brand-600 dark:text-brand-400 text-sm"></i>
+                                        <span class="hidden xl:inline">Folder</span>
+                                    </button>
+                                    <div id="readerFolderMenu" onclick="event.stopPropagation()" class="popover-panel hidden absolute right-0 mt-1.5 w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto rounded-xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs"></div>
                                 </div>
                             </div>
                         </div>
@@ -1409,6 +1411,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=61"></script>
+    <script type="module" src="./js/main.js?v=62"></script>
 </body>
 </html>
