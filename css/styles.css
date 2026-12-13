@@ -463,7 +463,7 @@ html.dark .rich-editor .pm-fwd-ctrl:hover {
     color: var(--pm-fg) !important;
 }
 .pane-smooth { will-change: auto; }
-.email-row { contain: layout style; }
+.email-row { contain: style; }
 /* Subtle, Clear Active Open Conversation Highlight in Left List Panel */
 #threadListEl .email-row.pm-active-row {
     background-color: #eef2ff !important;
@@ -650,12 +650,30 @@ html.dark #mainSearchForm.pm-radiant-search:focus-within {
         3) Compact Side Attachments on Minimized Replies
    ========================================================================= */
 
-/* 1. List View Partition Line Between Emails (Visible Purple-Blue Radiant Line + Modern Row Hover) */
+/* 1. List View Partition Line (Resting Purple-Blue -> Distinct Radiant Emerald-Cyan-Amber-Rose Color Vibe & 3D Floating Lift on Hover) */
 #threadListEl > .email-row {
     border-top: 0 !important;
     border-bottom: 0 !important;
     position: relative;
-    transition: background-color 0.18s ease, box-shadow 0.2s ease !important;
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.2s ease,
+        background-color 0.16s ease !important;
+}
+#threadListEl > .email-row::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 0;
+    height: 2px;
+    border-radius: 9999px;
+    opacity: 0;
+    background: linear-gradient(90deg, #10b981 0%, #06b6d4 35%, #f59e0b 68%, #ec4899 100%);
+    pointer-events: none;
+    z-index: 2;
+    transition: opacity 0.2s ease, box-shadow 0.22s ease;
 }
 #threadListEl > .email-row::after {
     content: "";
@@ -672,8 +690,8 @@ html.dark #mainSearchForm.pm-radiant-search:focus-within {
         rgba(59, 130, 246, 0.28) 100%
     );
     pointer-events: none;
-    z-index: 1;
-    transition: height 0.18s ease, background 0.22s ease, box-shadow 0.22s ease;
+    z-index: 2;
+    transition: height 0.2s ease, left 0.2s ease, right 0.2s ease, opacity 0.18s ease, background 0.22s ease, box-shadow 0.22s ease;
 }
 html.dark #threadListEl > .email-row::after {
     height: 1.5px;
@@ -686,34 +704,60 @@ html.dark #threadListEl > .email-row::after {
     );
     box-shadow: 0 0 6px rgba(139, 92, 246, 0.24);
 }
-#threadListEl > .email-row {
-    transition: transform 0.17s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.15s ease !important;
+/* Fade the static divider directly above the hovered lifted card so the hovered card's top radiant vibe shines cleanly */
+#threadListEl > .email-row:has(+ .email-row:hover)::after {
+    opacity: 0;
 }
 #threadListEl > .email-row:hover:not(.pm-active-row) {
     background-color: #ffffff !important;
     background-image: none !important;
-    transform: translateY(-2px);
-    z-index: 4;
-    box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.14) !important;
+    transform: translateY(-4px) scale(1.005);
+    border-radius: 12px;
+    z-index: 6;
+    box-shadow:
+        inset 3.5px 0 0 #10b981,
+        0 12px 24px -6px rgba(15, 23, 42, 0.20),
+        0 4px 12px -2px rgba(6, 182, 212, 0.18) !important;
 }
 html.dark #threadListEl > .email-row:hover:not(.pm-active-row) {
-    background-color: #080808 !important;
+    background-color: #09090b !important;
     background-image: none !important;
-    transform: translateY(-2px);
-    z-index: 4;
-    box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.85) !important;
+    transform: translateY(-4px) scale(1.005);
+    border-radius: 12px;
+    z-index: 6;
+    box-shadow:
+        inset 3.5px 0 0 #10b981,
+        0 14px 28px -6px rgba(0, 0, 0, 0.92),
+        0 0 16px -3px rgba(16, 185, 129, 0.28) !important;
 }
 #threadListEl > .email-row.pm-active-row:hover {
-    transform: translateY(-2px);
-    z-index: 4;
+    transform: translateY(-4px) scale(1.005);
+    border-radius: 12px;
+    z-index: 6;
+}
+#threadListEl > .email-row:hover::before {
+    opacity: 1;
+    box-shadow: 0 1px 10px rgba(16, 185, 129, 0.40);
 }
 #threadListEl > .email-row:hover::after {
-    background: linear-gradient(90deg, #1e293b 0%, #2563eb 28%, #7c3aed 72%, #a855f7 100%);
-    box-shadow: 0 1px 8px rgba(99, 102, 241, 0.35);
+    left: 6px;
+    right: 6px;
+    height: 2.5px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #10b981 0%, #06b6d4 34%, #f59e0b 68%, #ec4899 100%);
+    box-shadow: 0 2px 12px rgba(6, 182, 212, 0.42), 0 1px 10px rgba(236, 72, 153, 0.34);
+}
+html.dark #threadListEl > .email-row:hover::before {
+    opacity: 1;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.55), 0 0 14px rgba(6, 182, 212, 0.40);
 }
 html.dark #threadListEl > .email-row:hover::after {
-    background: linear-gradient(90deg, #3b82f6 0%, #818cf8 45%, #c084fc 100%);
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.48);
+    left: 6px;
+    right: 6px;
+    height: 2.5px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #34d399 0%, #22d3ee 34%, #fbbf24 68%, #f472b6 100%);
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.58), 0 0 16px rgba(244, 114, 182, 0.46);
 }
 #threadListEl > .email-row .quick-actions {
     z-index: 10;

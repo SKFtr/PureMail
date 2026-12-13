@@ -1,5 +1,5 @@
 // PureMail v45 — Workspace UI Rendering, Smooth/Instant Scroll Helpers & Conversation Reader
-import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms } from './shared.js?v=55';
+import { SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, renderAvatar, extractPlainVisibleTextFromHtml, parseSearchQueryAST, highlightTextWithTerms, normalizeInlineBodyAttachmentChips } from './shared.js?v=56';
 
 export const uiReaderMethods = {
             // =====================================================================
@@ -2566,8 +2566,9 @@ export const uiReaderMethods = {
                     const availW = bodyEl.clientWidth;
                     if (availW <= 0) return;
 
-                    // Ensure cached messages from earlier versions also have rigid widths/nowrap normalized
+                    // Ensure cached messages from earlier versions also have inline body attachment chips & rigid widths/nowrap normalized
                     if (bodyEl.dataset.pmWrapCleaned !== '1') {
+                        normalizeInlineBodyAttachmentChips(bodyEl, { applyLightPaperInline: false });
                         bodyEl.querySelectorAll('style').forEach(st => {
                             if (st.textContent) {
                                 st.textContent = st.textContent

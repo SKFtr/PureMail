@@ -1,5 +1,5 @@
 // PureMail v45 — Universal Copy-Paste, Table Border Engine, HTML Sanitizer & MIME Builder
-import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=55';
+import { DEFAULT_FIREBASE_CONFIG, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, FastDB, esc, decodeHtmlEntities, MONTHS_SHORT, formatInboxDateTime, sleep, batchRun, b64DecodeUtf8, b64EncodeUtf8, encodeMimeSubject, normalizeHref, extractEmailsFromHeader, extractCleanEmailList, formatEmailsOnly, loadedAvatarUrls, failedAvatarUrls, renderAvatar, md5Hex, normalizePhotoUrl, unlockAudioContext, playChime, inferImageMime, compressImg } from './config-utils.js?v=56';
 
 export function sanitizeHtml(raw) {
     const docP = new DOMParser().parseFromString(raw || '', 'text/html');
@@ -44,51 +44,7 @@ export function sanitizeHtml(raw) {
             if (parseFloat(el.style.marginRight) < 0) el.style.marginRight = '0px';
         }
 
-        const clsLow = (typeof el.className === 'string' ? el.className : '').toLowerCase();
-        const isGmailInlineChip = /\bgmail_chip\b|\bgmail_drive_chip\b/.test(clsLow) || (
-            (el.tagName === 'DIV' || el.tagName === 'SPAN') &&
-            el.querySelector?.('a[href] img[src*="doclist/images/icon_"], a[href] img[src*="drive-thirdparty.googleusercontent"], a[href*="drive.google.com"] img, a[href*="docs.google.com"] img') &&
-            (el.textContent || '').trim().length < 220
-        );
-        if (isGmailInlineChip) {
-            el.classList.add('pm-inline-body-chip');
-            el.setAttribute('data-pm-divider', '1');
-            el.removeAttribute('width');
-            el.removeAttribute('height');
-            if (el.style) {
-                el.style.width = 'auto';
-                el.style.maxWidth = '100%';
-                el.style.height = 'auto';
-                el.style.maxHeight = 'none';
-                el.style.minHeight = '34px';
-                el.style.overflow = 'visible';
-                el.style.lineHeight = '1.4';
-            }
-            el.querySelectorAll('a, span, div').forEach(ch => {
-                if (ch.style) {
-                    ch.style.height = 'auto';
-                    ch.style.maxHeight = 'none';
-                    ch.style.lineHeight = '1.4';
-                    ch.style.overflow = 'visible';
-                    ch.style.whiteSpace = 'normal';
-                }
-            });
-        } else if (!['IMG', 'HR', 'BR', 'TD', 'TH', 'TR'].includes(el.tagName) && !el.hasAttribute('data-pm-divider') && el.style) {
-            const parseSmallH = (v) => {
-                if (!v) return 0;
-                const s = String(v).trim().toLowerCase();
-                if (!s.endsWith('px') && !s.endsWith('pt')) return 0;
-                const n = parseFloat(s);
-                return isNaN(n) ? 0 : (s.endsWith('pt') ? n * (4 / 3) : n);
-            };
-            const hPx = parseSmallH(el.style.height);
-            const mhPx = parseSmallH(el.style.maxHeight);
-            if (((hPx > 0 && hPx <= 42) || (mhPx > 0 && mhPx <= 42)) && (el.textContent || '').trim().length > 0) {
-                if (hPx > 0 && hPx <= 42) el.style.height = 'auto';
-                if (mhPx > 0 && mhPx <= 42) el.style.maxHeight = 'none';
-                if (el.style.overflow === 'hidden') el.style.overflow = 'visible';
-            }
-        }
+        // Inline chip & small fixed-height box normalization runs via normalizeInlineBodyAttachmentChips below
 
         if (fluidLayoutTags.has(el.tagName) && !el.hasAttribute('data-pm-divider') && !el.classList.contains('pm-inline-body-chip')) {
             const wAttrRaw = (el.getAttribute('width') || '').trim();
@@ -171,7 +127,144 @@ export function sanitizeHtml(raw) {
             }
         }
     });
+    normalizeInlineBodyAttachmentChips(docP.body, { applyLightPaperInline: false });
     return docP.body.innerHTML;
+}
+
+export function normalizeInlineBodyAttachmentChips(rootEl, { applyLightPaperInline = false } = {}) {
+    if (!rootEl || !rootEl.querySelectorAll) return;
+
+    const parseCssPx = (val) => {
+        if (!val) return 0;
+        const s = String(val).trim().toLowerCase();
+        if (!s || s.endsWith('%') || s === 'auto' || s === 'none') return 0;
+        const n = parseFloat(s);
+        if (isNaN(n)) return 0;
+        return s.endsWith('pt') ? n * (4 / 3) : n;
+    };
+
+    const fileExtRx = /\.(pdf|docx?|xlsx?|csv|tsv|pptx?|zip|rar|7z|eml|txt|rtf|odt|ods|odp|png|jpe?g|gif|webp)(\b|\)|\]|\s|$)/i;
+    const cloudHrefRx = /(drive\.google\.com|docs\.google\.com|sheets\.google\.com|slides\.google\.com|onedrive\.live\.com|1drv\.ms|sharepoint\.com|dropbox\.com)/i;
+    const iconSrcRx = /(doclist\/images\/icon_|drive-thirdparty\.googleusercontent|gstatic\.com\/docs|ssl\.gstatic\.com\/ui\/v1\/icons)/i;
+
+    rootEl.querySelectorAll('div, span, td, p').forEach(el => {
+        if (el.closest('.pm-inline-body-chip')) return;
+        const clsLow = (typeof el.className === 'string' ? el.className : '').toLowerCase();
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return;
+
+        const anchors = el.querySelectorAll('a[href]');
+        const firstA = anchors[0] || null;
+        const href = firstA ? (firstA.getAttribute('href') || '') : '';
+        const imgs = el.querySelectorAll('img');
+        const hasCloudIcon = [...imgs].some(im => {
+            const src = im.getAttribute('src') || im.getAttribute('data-pm-orig-src') || '';
+            const w = parseCssPx(im.getAttribute('width') || im.style?.width);
+            const h = parseCssPx(im.getAttribute('height') || im.style?.height);
+            return iconSrcRx.test(src) || ((w > 0 && w <= 28) || (h > 0 && h <= 28));
+        });
+
+        const st = el.style || {};
+        const hPx = Math.max(parseCssPx(el.getAttribute('height')), parseCssPx(st.height));
+        const mhPx = parseCssPx(st.maxHeight);
+        const hasBoxFrame = Boolean(
+            st.border || st.borderTop || st.borderBottom ||
+            st.backgroundColor || el.getAttribute('bgcolor') ||
+            (hPx > 0 && hPx <= 48) || (mhPx > 0 && mhPx <= 48)
+        );
+
+        const isChipByClass = /\bgmail_chip\b|\bgmail_drive_chip\b|\bpm-inline-body-chip\b/.test(clsLow);
+        const isChipByStructure = !isChipByClass &&
+            ['DIV', 'SPAN'].includes(el.tagName) &&
+            anchors.length >= 1 &&
+            anchors.length <= 2 &&
+            txt.length <= 240 &&
+            !el.querySelector('table, p, ul, ol, blockquote') &&
+            (
+                (cloudHrefRx.test(href) && (hasCloudIcon || hasBoxFrame || fileExtRx.test(txt))) ||
+                (hasCloudIcon && hasBoxFrame && fileExtRx.test(txt)) ||
+                (hasBoxFrame && (hPx > 0 && hPx <= 36) && fileExtRx.test(txt))
+            );
+
+        if (isChipByClass || isChipByStructure) {
+            el.classList.add('pm-inline-body-chip');
+            el.setAttribute('data-pm-divider', '1');
+            el.removeAttribute('width');
+            el.removeAttribute('height');
+            if (el.style) {
+                el.style.display = 'inline-flex';
+                el.style.alignItems = 'center';
+                el.style.gap = '8px';
+                el.style.width = 'auto';
+                el.style.maxWidth = '100%';
+                el.style.height = 'auto';
+                el.style.minHeight = '36px';
+                el.style.maxHeight = 'none';
+                el.style.padding = '7px 13px';
+                el.style.margin = '5px 6px 6px 0';
+                el.style.borderRadius = '10px';
+                el.style.lineHeight = '1.4';
+                el.style.overflow = 'visible';
+                el.style.verticalAlign = 'middle';
+                el.style.boxSizing = 'border-box';
+                if (applyLightPaperInline) {
+                    el.style.backgroundColor = '#f1f5f9';
+                    el.style.border = '1px solid #cbd5e1';
+                    el.style.color = '#0f172a';
+                }
+            }
+            el.querySelectorAll('a, span, div, font').forEach(ch => {
+                ch.removeAttribute('width');
+                ch.removeAttribute('height');
+                if (ch.style) {
+                    if (ch.tagName === 'A') {
+                        ch.style.display = 'inline-flex';
+                        ch.style.alignItems = 'center';
+                        ch.style.gap = '8px';
+                        ch.style.textDecoration = 'none';
+                        ch.style.fontWeight = '600';
+                        ch.style.fontSize = '12.5px';
+                    }
+                    ch.style.width = 'auto';
+                    ch.style.maxWidth = '100%';
+                    ch.style.height = 'auto';
+                    ch.style.maxHeight = 'none';
+                    ch.style.lineHeight = '1.4';
+                    ch.style.overflow = 'visible';
+                    ch.style.whiteSpace = 'normal';
+                    if (applyLightPaperInline) {
+                        ch.style.color = '#1e293b';
+                    }
+                }
+            });
+            el.querySelectorAll('img').forEach(im => {
+                if (im.style) {
+                    im.style.width = '16px';
+                    im.style.height = '16px';
+                    im.style.minWidth = '16px';
+                    im.style.maxHeight = '16px';
+                    im.style.margin = '0';
+                    im.style.border = '0';
+                    im.style.flexShrink = '0';
+                    im.style.verticalAlign = 'middle';
+                }
+            });
+            return;
+        }
+
+        // Prevent any fixed small content-box height (e.g. height:18px) from slicing borders through text under border-box
+        if (!['TD', 'TH'].includes(el.tagName) && ((hPx > 0 && hPx <= 48) || (mhPx > 0 && mhPx <= 48))) {
+            el.removeAttribute('height');
+            if (el.style) {
+                if (hPx > 0 && hPx <= 48) el.style.height = 'auto';
+                if (mhPx > 0 && mhPx <= 48) el.style.maxHeight = 'none';
+                if (el.style.overflow === 'hidden') el.style.overflow = 'visible';
+                if (parseFloat(el.style.lineHeight) > 0 && parseFloat(el.style.lineHeight) <= 1.15 && !String(el.style.lineHeight).endsWith('px')) {
+                    el.style.lineHeight = '1.4';
+                }
+            }
+        }
+    });
 }
 
 export function isInlineSignatureOrEmbeddedImagePart(part, inRelated = false) {
@@ -203,10 +296,12 @@ export function isInlineSignatureOrEmbeddedImagePart(part, inRelated = false) {
 
 export function serializeGmailMimePartToEml(part) {
     if (!part) return '';
-    const hdrs = (part.headers || [])
-        .filter(h => h?.name && !/^content-transfer-encoding$/i.test(h.name) && !/^content-type$/i.test(h.name))
+    const skipEnvelopeHdrRx = /^(content-transfer-encoding|content-type|content-disposition)$/i;
+    const msgHdrRx = /^(from|to|cc|bcc|subject|date|message-id|in-reply-to|references|reply-to)$/i;
+
+    const collectEnvelopeHdrs = (p) => (p?.headers || [])
+        .filter(h => h?.name && !skipEnvelopeHdrRx.test(h.name))
         .map(h => `${h.name}: ${h.value || ''}`);
-    if (!hdrs.some(h => /^mime-version:/i.test(h))) hdrs.push('MIME-Version: 1.0');
 
     function buildNode(p) {
         const mime = (p.mimeType || 'text/plain').toLowerCase();
@@ -220,7 +315,8 @@ export function serializeGmailMimePartToEml(part) {
         const cid = (p.headers || []).find(h => h.name.toLowerCase() === 'content-id')?.value || '';
         const rawB64 = (p.body?.data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
         const wrapped = rawB64.match(/.{1,76}/g)?.join('\r\n') || '';
-        const lines = [`Content-Type: ${p.mimeType || 'application/octet-stream'}${p.filename ? `; name="${p.filename}"` : ''}`];
+        const ctCharset = (mime === 'text/html' || mime === 'text/plain') ? '; charset="UTF-8"' : '';
+        const lines = [`Content-Type: ${p.mimeType || 'application/octet-stream'}${ctCharset}${p.filename ? `; name="${p.filename}"` : ''}`];
         if (disp) lines.push(`Content-Disposition: ${disp}`);
         else if (p.filename) lines.push(`Content-Disposition: attachment; filename="${p.filename}"`);
         if (cid) lines.push(`Content-ID: ${cid}`);
@@ -231,11 +327,19 @@ export function serializeGmailMimePartToEml(part) {
     const innerPart = (part.mimeType || '').toLowerCase() === 'message/rfc822' && part.parts?.length === 1
         ? part.parts[0]
         : part;
-    const innerHdrs = innerPart !== part && innerPart.headers?.length
-        ? innerPart.headers.filter(h => h?.name && !/^content-transfer-encoding$/i.test(h.name) && !/^content-type$/i.test(h.name)).map(h => `${h.name}: ${h.value || ''}`)
-        : hdrs;
-    if (!innerHdrs.some(h => /^mime-version:/i.test(h))) innerHdrs.push('MIME-Version: 1.0');
-    return `${innerHdrs.join('\r\n')}\r\n${buildNode(innerPart)}`;
+    let envHdrs = collectEnvelopeHdrs(innerPart);
+    if (!envHdrs.some(h => msgHdrRx.test(h.split(':')[0].trim()))) {
+        const fallbackHdrs = collectEnvelopeHdrs(part);
+        if (fallbackHdrs.some(h => msgHdrRx.test(h.split(':')[0].trim()))) envHdrs = fallbackHdrs;
+        else if (part.parts?.[0]?.headers?.length) {
+            const firstChildMsgHdrs = part.parts[0].headers
+                .filter(h => h?.name && msgHdrRx.test(h.name))
+                .map(h => `${h.name}: ${h.value || ''}`);
+            envHdrs.push(...firstChildMsgHdrs);
+        }
+    }
+    if (!envHdrs.some(h => /^mime-version:/i.test(h))) envHdrs.push('MIME-Version: 1.0');
+    return `${envHdrs.join('\r\n')}\r\n${buildNode(innerPart)}`;
 }
 
 export function parseGmailBody(payload, msgId, attOut) {
@@ -245,18 +349,32 @@ export function parseGmailBody(payload, msgId, attOut) {
 
     const getHdr = (p, name) => (p.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 
+    function partHasUnhydratedSubAttachment(node) {
+        if (!node) return false;
+        if (node.body?.attachmentId && !node.body?.data) return true;
+        return Boolean(node.parts?.some(partHasUnhydratedSubAttachment));
+    }
+
     function collectMedia(p, inRelated = false, isRoot = false) {
         if (!p) return;
         const mime = (p.mimeType || '').toLowerCase();
-        // Standalone attached .eml (message/rfc822): record as one clean .eml attachment and do NOT flatten its inner parts into the outer email!
+        // Standalone attached .eml (message/rfc822): record as one clean .eml attachment and keep rfc822Part whenever subparts need hydration!
         if (!isRoot && mime === 'message/rfc822') {
             const subPart = p.parts?.[0] || p;
-            const subSubj = ((subPart.headers || []).find(h => h.name?.toLowerCase() === 'subject')?.value || p.filename || 'Attached_Email').trim();
+            const subSubj = (
+                (subPart.headers || []).find(h => h.name?.toLowerCase() === 'subject')?.value ||
+                (p.headers || []).find(h => h.name?.toLowerCase() === 'subject')?.value ||
+                p.filename ||
+                'Attached_Email'
+            ).trim();
             let emlName = (p.filename || subSubj || 'Attached_Email').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Attached_Email.eml';
             if (!/\.eml$/i.test(emlName)) emlName += '.eml';
-            const synthesizedEml = (!p.body?.attachmentId && !p.body?.data && p.parts?.length) ? serializeGmailMimePartToEml(p) : '';
+            const needsSubHydration = !p.body?.attachmentId && !p.body?.data && partHasUnhydratedSubAttachment(p);
+            const synthesizedEml = (!p.body?.attachmentId && !p.body?.data && p.parts?.length && !needsSubHydration)
+                ? serializeGmailMimePartToEml(p)
+                : '';
             const inlineB64 = p.body?.data || (synthesizedEml ? b64EncodeUtf8(synthesizedEml) : null);
-            const rawSize = Number(p.body?.size || synthesizedEml.length || 2048);
+            const rawSize = Number(p.body?.size || synthesizedEml.length || 4096);
             const kb = Math.max(1, Math.round(rawSize / 1024));
             attOut.push({
                 messageId: msgId,
@@ -1994,9 +2112,14 @@ export function buildMimeRaw({ fromName, fromEmail, to, cc, bcc, subject, htmlBo
         attachments.forEach(a => {
             const cleanB64 = (a.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
             const wrapped = cleanB64.match(/.{1,76}/g)?.join('\r\n') || '';
+            const rawMime = String(a.mimeType || 'application/octet-stream').trim();
+            // RFC 2046 §5.2.1 forbids base64 transfer-encoding on message/rfc822; send .eml bytes as application/octet-stream so Gmail preserves 100% of bytes & filename.eml!
+            const safeSendMime = (/^message\/rfc822$/i.test(rawMime) || /\.eml$/i.test(String(a.name || '')))
+                ? 'application/octet-stream'
+                : rawMime;
             raw +=
                 `--${mixBnd}\r\n` +
-                `Content-Type: ${a.mimeType || 'application/octet-stream'}; name="${a.name}"\r\n` +
+                `Content-Type: ${safeSendMime}; name="${a.name}"\r\n` +
                 `Content-Disposition: attachment; filename="${a.name}"\r\n` +
                 `Content-Transfer-Encoding: base64\r\n\r\n` +
                 `${wrapped}\r\n`;

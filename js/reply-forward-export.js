@@ -1,5 +1,5 @@
 // PureMail v45 — Inline Reply, Forward Chain Editor, Document Viewer & History Export
-import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly, b64EncodeUtf8, encodeMimeSubject, encodeStandardBase64Wrapped, serializeGmailMimePartToEml } from './shared.js?v=55';
+import { doc, esc, formatInboxDateTime, sleep, extractCleanEmailList, formatEmailsOnly, b64EncodeUtf8, encodeMimeSubject, encodeStandardBase64Wrapped, serializeGmailMimePartToEml, normalizeInlineBodyAttachmentChips } from './shared.js?v=56';
 
 export const replyForwardExportMethods = {
             // =====================================================================
@@ -483,9 +483,36 @@ export const replyForwardExportMethods = {
                 `).join('');
             },
 
+            decodeBase64SafeToBytes(rawB64) {
+                const clean = String(rawB64 || '').replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, '');
+                if (!clean) return new Uint8Array(0);
+                const stripped = clean.replace(/=+$/, '');
+                const padLen = (4 - (stripped.length % 4)) % 4;
+                const padded = stripped + '='.repeat(padLen);
+                const bin = atob(padded);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return bytes;
+            },
+
+            bytesToDataUri(bytes, mimeType = 'application/octet-stream') {
+                let bin = '';
+                const chunk = 0x8000;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+                }
+                return `data:${mimeType};base64,${btoa(bin)}`;
+            },
+
             async hydrateAttachmentBase64(email, att) {
                 if (!att) return null;
-                const normalizeB64 = (s) => String(s || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+                const normalizeB64 = (s) => {
+                    const clean = String(s || '').replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, '');
+                    if (!clean) return '';
+                    const stripped = clean.replace(/=+$/, '');
+                    const padLen = (4 - (stripped.length % 4)) % 4;
+                    return stripped + '='.repeat(padLen);
+                };
                 if (att.base64Data) return { ...att, base64Data: normalizeB64(att.base64Data) };
                 if (att.inlineData) return { ...att, base64Data: normalizeB64(att.inlineData) };
                 const ownerEmail = att.sourceAccountEmail || email;
@@ -494,8 +521,27 @@ export const replyForwardExportMethods = {
                     return { ...att, sourceAccountEmail: ownerEmail, base64Data: normalizeB64(d?.data || '') };
                 }
                 if (att.rfc822Part) {
+                    // Hydrate any nested sub-parts inside message/rfc822 that store their payload behind an attachmentId
+                    if (att.messageId && ownerEmail) {
+                        const subRequests = [];
+                        const collectMissing = (node) => {
+                            if (!node) return;
+                            if (node.body?.attachmentId && !node.body?.data) subRequests.push(node);
+                            if (node.parts?.length) node.parts.forEach(collectMissing);
+                        };
+                        collectMissing(att.rfc822Part);
+                        if (subRequests.length) {
+                            await Promise.all(subRequests.map(async (node) => {
+                                try {
+                                    const d = await this.gmailReq(ownerEmail, `/messages/${att.messageId}/attachments/${node.body.attachmentId}`);
+                                    if (d?.data) node.body.data = d.data;
+                                } catch (_) {}
+                            }));
+                        }
+                    }
                     const rawEml = serializeGmailMimePartToEml(att.rfc822Part);
-                    return { ...att, base64Data: normalizeB64(b64EncodeUtf8(rawEml)) };
+                    const b64 = normalizeB64(b64EncodeUtf8(rawEml));
+                    return { ...att, sourceAccountEmail: ownerEmail, base64Data: b64 };
                 }
                 return att;
             },
@@ -584,8 +630,245 @@ export const replyForwardExportMethods = {
                 await this.openDocumentViewerForAtt(t.accountEmail, att);
             },
 
+            getInlineBodyChipExportCss() {
+                return `
+        .pm-inline-body-chip, .gmail_chip, .gmail_drive_chip {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            width: auto !important;
+            max-width: 100% !important;
+            height: auto !important;
+            min-height: 36px !important;
+            max-height: none !important;
+            padding: 7px 13px !important;
+            margin: 5px 6px 6px 0 !important;
+            border-radius: 10px !important;
+            background-color: #f1f5f9 !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            line-height: 1.4 !important;
+            vertical-align: middle !important;
+            overflow: visible !important;
+            box-sizing: border-box !important;
+        }
+        .pm-inline-body-chip a, .gmail_chip a, .gmail_drive_chip a {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            width: auto !important;
+            max-width: 100% !important;
+            height: auto !important;
+            max-height: none !important;
+            line-height: 1.4 !important;
+            text-decoration: none !important;
+            font-weight: 600 !important;
+            font-size: 12.5px !important;
+            color: #1e293b !important;
+            white-space: normal !important;
+            word-break: break-word !important;
+            overflow: visible !important;
+        }
+        .pm-inline-body-chip a:hover, .gmail_chip a:hover, .gmail_drive_chip a:hover {
+            text-decoration: underline !important;
+            color: #2563eb !important;
+        }
+        .pm-inline-body-chip span, .gmail_chip span, .gmail_drive_chip span {
+            color: #1e293b !important;
+            height: auto !important;
+            max-height: none !important;
+            line-height: 1.4 !important;
+            white-space: normal !important;
+            overflow: visible !important;
+        }
+        .pm-inline-body-chip img, .gmail_chip img, .gmail_drive_chip img {
+            width: 16px !important;
+            height: 16px !important;
+            min-width: 16px !important;
+            max-height: 16px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            flex-shrink: 0 !important;
+            vertical-align: middle !important;
+        }`;
+            },
+
+            prepareHtmlAttachmentForViewer(rawHtml) {
+                if (!rawHtml) return '<!DOCTYPE html><html><body><p>(Empty HTML document)</p></body></html>';
+                try {
+                    const docP = new DOMParser().parseFromString(rawHtml, 'text/html');
+                    docP.querySelectorAll('script, object, embed, base').forEach(e => e.remove());
+                    normalizeInlineBodyAttachmentChips(docP.body, { applyLightPaperInline: true });
+                    const extraStyle = docP.createElement('style');
+                    extraStyle.textContent = `
+                        html, body { background: #ffffff; color: #0f172a; margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+                        ${this.getInlineBodyChipExportCss()}
+                    `;
+                    (docP.head || docP.documentElement).appendChild(extraStyle);
+                    return '<!DOCTYPE html>\n' + docP.documentElement.outerHTML;
+                } catch (_) {
+                    return rawHtml;
+                }
+            },
+
+            decodeRfc2047MimeWords(str) {
+                return String(str || '').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, enc, txt) => {
+                    try {
+                        if (enc.toUpperCase() === 'B') {
+                            const bytes = this.decodeBase64SafeToBytes(txt);
+                            return new TextDecoder(cs || 'utf-8').decode(bytes);
+                        }
+                        const q = txt.replace(/_/g, ' ');
+                        const out = [];
+                        for (let i = 0; i < q.length; i++) {
+                            if (q[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(q.slice(i + 1, i + 3))) {
+                                out.push(parseInt(q.slice(i + 1, i + 3), 16));
+                                i += 2;
+                            } else {
+                                out.push(q.charCodeAt(i) & 0xff);
+                            }
+                        }
+                        return new TextDecoder(cs || 'utf-8').decode(new Uint8Array(out));
+                    } catch (_) {
+                        return txt;
+                    }
+                });
+            },
+
+            parseRawEmlForViewer(rawEml, fallbackName = 'Attached_Email.eml') {
+                const cidDataUris = {};
+                const files = [];
+                const htmlParts = [];
+                const plainParts = [];
+
+                const decodePartBody = (rawBody, cte, charset) => {
+                    const mode = String(cte || '').trim().toLowerCase();
+                    try {
+                        if (mode === 'base64') {
+                            const bytes = this.decodeBase64SafeToBytes(rawBody);
+                            return { bytes, text: new TextDecoder(charset || 'utf-8').decode(bytes) };
+                        }
+                        if (mode === 'quoted-printable') {
+                            const soft = rawBody.replace(/=\r?\n/g, '');
+                            const out = [];
+                            for (let i = 0; i < soft.length; i++) {
+                                if (soft[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(soft.slice(i + 1, i + 3))) {
+                                    out.push(parseInt(soft.slice(i + 1, i + 3), 16));
+                                    i += 2;
+                                } else {
+                                    out.push(soft.charCodeAt(i) & 0xff);
+                                }
+                            }
+                            const bytes = new Uint8Array(out);
+                            return { bytes, text: new TextDecoder(charset || 'utf-8').decode(bytes) };
+                        }
+                    } catch (_) {}
+                    const bytes = new TextEncoder().encode(rawBody);
+                    return { bytes, text: rawBody };
+                };
+
+                const splitHdrBody = (raw) => {
+                    const m = raw.match(/\r?\n\r?\n/);
+                    if (!m) return { hdrStr: raw, bodyStr: '' };
+                    return { hdrStr: raw.slice(0, m.index), bodyStr: raw.slice(m.index + m[0].length) };
+                };
+
+                const parseHeaders = (hdrStr) => {
+                    const unfolded = hdrStr.replace(/\r?\n[ \t]+/g, ' ');
+                    const map = {};
+                    unfolded.split(/\r?\n/).forEach(line => {
+                        const idx = line.indexOf(':');
+                        if (idx > 0) {
+                            const k = line.slice(0, idx).trim().toLowerCase();
+                            const v = line.slice(idx + 1).trim();
+                            map[k] = map[k] ? `${map[k]}, ${v}` : v;
+                        }
+                    });
+                    return map;
+                };
+
+                const walkEntity = (rawEntity, isTop) => {
+                    const { hdrStr, bodyStr } = splitHdrBody(rawEntity);
+                    const h = parseHeaders(hdrStr);
+                    const ct = h['content-type'] || (isTop ? 'text/plain; charset=utf-8' : 'text/plain');
+                    const ctMime = ct.split(';')[0].trim().toLowerCase();
+                    const cte = h['content-transfer-encoding'] || '';
+                    const disp = (h['content-disposition'] || '').toLowerCase();
+                    const cid = (h['content-id'] || '').replace(/^<|>$/g, '').trim();
+                    const csMatch = ct.match(/charset=["']?([^"';\s]+)/i);
+                    const charset = csMatch ? csMatch[1] : 'utf-8';
+                    const fnMatch = (h['content-disposition'] || '').match(/filename\*?=(?:"([^"]+)"|([^;\r\n]+))/i)
+                        || ct.match(/name=(?:"([^"]+)"|([^;\r\n]+))/i);
+                    const rawFn = fnMatch ? (fnMatch[1] || fnMatch[2] || '').trim().replace(/^"+|"+$/g, '') : '';
+                    const fname = rawFn ? this.decodeRfc2047MimeWords(decodeURIComponent(rawFn.replace(/^UTF-8''/i, ''))) : '';
+
+                    if (ctMime.startsWith('multipart/')) {
+                        const bMatch = ct.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+                        const bnd = bMatch ? (bMatch[1] || bMatch[2]) : '';
+                        if (bnd) {
+                            const parts = bodyStr.split(`--${bnd}`);
+                            for (let i = 1; i < parts.length; i++) {
+                                const seg = parts[i];
+                                if (seg.startsWith('--')) break;
+                                const trimmed = seg.replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+                                if (trimmed) walkEntity(trimmed, false);
+                            }
+                        }
+                        return h;
+                    }
+
+                    const decoded = decodePartBody(bodyStr, cte, charset);
+                    if (cid && ctMime.startsWith('image/')) {
+                        const uri = this.bytesToDataUri(decoded.bytes, ctMime);
+                        cidDataUris[cid] = uri;
+                        cidDataUris[cid.toLowerCase()] = uri;
+                        cidDataUris[cid.split('@')[0]] = uri;
+                    }
+                    if (disp.startsWith('attachment') || (fname && !cid && !ctMime.startsWith('text/'))) {
+                        files.push({
+                            name: fname || 'attachment',
+                            mime: ctMime || 'application/octet-stream',
+                            sizeKb: Math.max(1, Math.round(decoded.bytes.length / 1024)),
+                            bytes: decoded.bytes
+                        });
+                    } else if (ctMime === 'text/html') {
+                        htmlParts.push(decoded.text);
+                    } else if (ctMime === 'text/plain') {
+                        plainParts.push(decoded.text);
+                    }
+                    return h;
+                };
+
+                const topHeaders = walkEntity(String(rawEml || ''), true) || {};
+                let bodyHtml = htmlParts.length
+                    ? htmlParts.join('<hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0;">')
+                    : `<div style="white-space:pre-wrap;font-family:inherit;">${esc(plainParts.join('\n\n') || '(No content)')}</div>`;
+
+                bodyHtml = bodyHtml.replace(/cid:([^"'\s)>]+)/gi, (full, key) => {
+                    const k = key.replace(/^<|>$/g, '').trim();
+                    return cidDataUris[k] || cidDataUris[k.toLowerCase()] || cidDataUris[k.split('@')[0]] || full;
+                });
+
+                try {
+                    const cleanDoc = new DOMParser().parseFromString(bodyHtml, 'text/html');
+                    cleanDoc.querySelectorAll('script, iframe, object, embed, base').forEach(e => e.remove());
+                    normalizeInlineBodyAttachmentChips(cleanDoc.body, { applyLightPaperInline: true });
+                    bodyHtml = cleanDoc.body.innerHTML;
+                } catch (_) {}
+
+                return {
+                    subject: this.decodeRfc2047MimeWords(topHeaders['subject'] || String(fallbackName || '').replace(/\.eml$/i, '') || '(No Subject)'),
+                    from: this.decodeRfc2047MimeWords(topHeaders['from'] || ''),
+                    to: this.decodeRfc2047MimeWords(topHeaders['to'] || ''),
+                    cc: this.decodeRfc2047MimeWords(topHeaders['cc'] || ''),
+                    date: this.decodeRfc2047MimeWords(topHeaders['date'] || ''),
+                    cleanBodyHtml: bodyHtml,
+                    files
+                };
+            },
+
             async openDocumentViewerForAtt(accountEmail, att) {
-                // Open separate popup window synchronously on click so popup blockers never block it
                 const viewerWin = window.open('', '_blank', 'width=1080,height=780,menubar=yes,toolbar=yes,location=no,resizable=yes,scrollbars=yes');
                 if (!viewerWin) {
                     this.toast('Please allow popups for PureMail to view documents in a separate window');
@@ -598,15 +881,10 @@ export const replyForwardExportMethods = {
 
                 try {
                     const fullAtt = await this.hydrateAttachmentBase64(accountEmail, att);
-                    const cleanB64 = (fullAtt.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
-                    const bin = atob(cleanB64);
-                    const bytes = new Uint8Array(bin.length);
-                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const bytes = this.decodeBase64SafeToBytes(fullAtt?.base64Data || '');
 
                     const mime = this.inferViewableMime(att);
                     const ext = (String(att.name || '').split('.').pop() || '').toLowerCase();
-                    const fileBlob = new Blob([bytes], { type: mime });
-                    const blobUrl = URL.createObjectURL(fileBlob);
 
                     const isPdf = ext === 'pdf' || mime === 'application/pdf';
                     const isDocx = ext === 'docx' || mime.includes('officedocument.wordprocessingml');
@@ -628,19 +906,35 @@ export const replyForwardExportMethods = {
                         } catch (_) {}
                     }
 
-                    // Pass binary payload safely into the separate viewer window for live DOCX / XLSX rendering & Default PC App handoff
-                    viewerWin.__pmAttData = {
-                        name: att.name || 'document',
-                        size: att.size || '',
+                    const emlModel = isEml ? this.parseRawEmlForViewer(textDecoded, att.name) : null;
+                    const preparedHtmlDoc = isHtmlDoc ? this.prepareHtmlAttachmentForViewer(textDecoded) : '';
+
+                    let downloadName = att.name || 'document';
+                    if (isEml && !/\.eml$/i.test(downloadName)) downloadName += '.eml';
+
+                    const attPayload = {
+                        name: downloadName,
+                        size: att.size || `${Math.max(1, Math.round(bytes.length / 1024))} KB`,
                         mime,
                         ext,
                         bytes,
-                        blobUrl,
-                        textDecoded
+                        isPdf,
+                        isDocx,
+                        isSheet,
+                        isImage,
+                        isAudio,
+                        isVideo,
+                        isEml,
+                        isHtmlDoc,
+                        isTextLike,
+                        textDecoded,
+                        emlModel,
+                        preparedHtmlDoc
                     };
 
-                    const safeTitle = esc(att.name || 'Document');
-                    const safeMeta = esc([att.size, ext ? ext.toUpperCase() : mime].filter(Boolean).join(' • '));
+                    const safeTitle = esc(downloadName);
+                    const safeMeta = esc([attPayload.size, ext ? ext.toUpperCase() : mime].filter(Boolean).join(' • '));
+                    const chipCss = this.getInlineBodyChipExportCss();
 
                     viewerWin.document.open();
                     viewerWin.document.write(`<!DOCTYPE html>
@@ -666,11 +960,12 @@ export const replyForwardExportMethods = {
         .btn-indigo:hover { background: #4338ca; }
         .stage { flex: 1; overflow: auto; position: relative; display: flex; flex-direction: column; }
         .paper-wrap { flex: 1; overflow: auto; padding: 28px 20px; background: #000000; }
-        .paper { max-width: 900px; margin: 0 auto; background: #ffffff; color: #0f172a; border-radius: 12px; padding: 36px 44px; box-shadow: 0 20px 50px rgba(0,0,0,0.65); line-height: 1.65; font-size: 14px; overflow-x: auto; }
-        .paper table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+        .paper { max-width: 900px; margin: 0 auto; background: #ffffff; color: #0f172a; border-radius: 12px; padding: 34px 42px; box-shadow: 0 20px 50px rgba(0,0,0,0.65); line-height: 1.65; font-size: 14px; overflow-x: auto; word-break: break-word; }
+        .paper table { border-collapse: collapse; max-width: 100%; margin: 12px 0; font-size: 13px; }
         .paper th, .paper td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
         .paper th { background: #f1f5f9; font-weight: 700; }
         .paper img { max-width: 100%; height: auto; }
+        .paper a { color: #2563eb; }
         .sheet-tabs { display: flex; gap: 6px; padding: 8px 16px; background: #0d0d0d; border-bottom: 1px solid #262626; overflow-x: auto; flex-shrink: 0; }
         .sheet-tab { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid #262626; background: #000000; color: #d4d4d4; white-space: nowrap; }
         .sheet-tab.active { background: #059669; border-color: #059669; color: #fff; }
@@ -682,6 +977,7 @@ export const replyForwardExportMethods = {
         .img-stage { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px; background: #000000; }
         .img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s ease; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.7); }
         .fallback-box { margin: auto; max-width: 480px; background: #111111; border: 1px solid #262626; border-radius: 18px; padding: 30px; text-align: center; }
+        ${chipCss}
         @media print {
             .topbar, .sheet-tabs { display: none !important; }
             body, .stage, .paper-wrap { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
@@ -697,27 +993,29 @@ export const replyForwardExportMethods = {
         </div>
         <div class="actions">
             ${isImage ? `
-                <button class="btn" onclick="zoomImg(-0.25)">−</button>
-                <button class="btn" onclick="resetImg()">100%</button>
-                <button class="btn" onclick="zoomImg(0.25)">+</button>
-                <button class="btn" onclick="rotateImg()">↻ Rotate</button>
+                <button class="btn" type="button" onclick="zoomImg(-0.25)">−</button>
+                <button class="btn" type="button" onclick="resetImg()">100%</button>
+                <button class="btn" type="button" onclick="zoomImg(0.25)">+</button>
+                <button class="btn" type="button" onclick="rotateImg()">↻ Rotate</button>
             ` : ''}
-            ${(isHtmlDoc || isEml) ? `<button class="btn" id="toggleHtmlBtn" onclick="toggleHtmlRender()">View Raw Source</button>` : ''}
-            <button class="btn" onclick="window.print()">Print</button>
-            <button class="btn btn-emerald" onclick="openInDefaultPcViewer()" title="Save & open with your PC's default desktop app (Word, Excel, Acrobat, Photos, etc.)">Open in Default PC Viewer</button>
-            <a class="btn btn-indigo" href="${blobUrl}" download="${safeTitle}">Download</a>
+            ${(isHtmlDoc || isEml) ? `<button class="btn" type="button" id="toggleHtmlBtn" onclick="toggleHtmlRender()">View Raw Source</button>` : ''}
+            <button class="btn" type="button" onclick="printDoc()">Print</button>
+            <button class="btn btn-emerald" type="button" onclick="openInDefaultPcViewer()" title="Save &amp; open with your PC's default desktop app">Open in Default PC Viewer</button>
+            <a class="btn btn-indigo" id="topDownloadLink" href="#" download="${safeTitle}">Download</a>
         </div>
     </div>
     <div id="stage" class="stage"></div>
 
     <script>
-        const data = window.__pmAttData;
-        const stage = document.getElementById('stage');
-        let zoom = 1, rot = 0, showingRenderedHtml = true;
+        let activeData = null;
+        let localBlobUrl = '';
+        let zoom = 1;
+        let rot = 0;
+        let showingRendered = true;
 
         function escHtml(s) {
             const d = document.createElement('div');
-            d.textContent = s ?? '';
+            d.textContent = s == null ? '' : String(s);
             return d.innerHTML;
         }
 
@@ -736,187 +1034,61 @@ export const replyForwardExportMethods = {
             }
         }
 
+        function printDoc() {
+            const frame = document.getElementById('htmlDocFrame');
+            if (frame && frame.contentWindow && showingRendered) {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+                return;
+            }
+            window.print();
+        }
+
         async function openInDefaultPcViewer() {
-            // If File System Access API is supported (Chrome / Edge on Windows & macOS), let user pick/confirm native file location
+            if (!activeData) return;
             if (window.showSaveFilePicker) {
                 try {
-                    const extClean = data.ext ? '.' + data.ext : '';
-                    const opts = { suggestedName: data.name };
-                    if (extClean && /^\.[a-z0-9]{1,8}$/i.test(extClean)) {
+                    const extClean = activeData.ext ? '.' + activeData.ext : '';
+                    const opts = { suggestedName: activeData.name };
+                    if (extClean && extClean.length <= 9) {
+                        const baseMime = (activeData.mime || 'application/octet-stream').split(';')[0];
                         opts.types = [{
-                            description: (data.ext.toUpperCase() + ' File'),
-                            accept: { [data.mime.split(';')[0] || 'application/octet-stream']: [extClean] }
+                            description: (activeData.ext.toUpperCase() + ' File'),
+                            accept: { [baseMime]: [extClean] }
                         }];
                     }
                     const handle = await window.showSaveFilePicker(opts);
                     const writable = await handle.createWritable();
-                    await writable.write(new Blob([data.bytes], { type: data.mime }));
+                    await writable.write(new Blob([activeData.bytes], { type: activeData.mime }));
                     await writable.close();
-                    alert('Saved "' + handle.name + '". Double-click the saved file or open it from your taskbar/folder to view in your default PC app.');
+                    alert('Saved "' + handle.name + '". Open the saved file to launch it in your default PC app.');
                     return;
                 } catch (err) {
                     if (err && err.name === 'AbortError') return;
                 }
             }
-            // Fallback: trigger clean named file download which browsers allow clicking once to open in system viewer
             const a = document.createElement('a');
-            a.href = data.blobUrl;
-            a.download = data.name;
+            a.href = localBlobUrl;
+            a.download = activeData.name;
             document.body.appendChild(a);
             a.click();
             a.remove();
         }
 
-        function decodeMimeWord(str) {
-            return String(str || '').replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (_, cs, enc, txt) => {
-                try {
-                    if (enc.toUpperCase() === 'B') {
-                        const bin = atob(txt.replace(/\s+/g, ''));
-                        const arr = new Uint8Array(bin.length);
-                        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                        return new TextDecoder(cs || 'utf-8').decode(arr);
-                    } else {
-                        const q = txt.replace(/_/g, ' ');
-                        const bytes = [];
-                        for (let i = 0; i < q.length; i++) {
-                            if (q[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(q.slice(i + 1, i + 3))) {
-                                bytes.push(parseInt(q.slice(i + 1, i + 3), 16));
-                                i += 2;
-                            } else {
-                                bytes.push(q.charCodeAt(i));
-                            }
-                        }
-                        return new TextDecoder(cs || 'utf-8').decode(new Uint8Array(bytes));
-                    }
-                } catch (_) { return txt; }
-            });
-        }
-
-        function decodePartBody(rawBody, cte, charset) {
-            const mode = String(cte || '').trim().toLowerCase();
-            try {
-                if (mode === 'base64') {
-                    const clean = rawBody.replace(/[^A-Za-z0-9+/=]/g, '');
-                    const bin = atob(clean);
-                    const arr = new Uint8Array(bin.length);
-                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                    return { bytes: arr, text: new TextDecoder(charset || 'utf-8').decode(arr) };
-                }
-                if (mode === 'quoted-printable') {
-                    const soft = rawBody.replace(/=\r?\n/g, '');
-                    const bytes = [];
-                    for (let i = 0; i < soft.length; i++) {
-                        if (soft[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(soft.slice(i + 1, i + 3))) {
-                            bytes.push(parseInt(soft.slice(i + 1, i + 3), 16));
-                            i += 2;
-                        } else {
-                            bytes.push(soft.charCodeAt(i) & 0xff);
-                        }
-                    }
-                    const arr = new Uint8Array(bytes);
-                    return { bytes: arr, text: new TextDecoder(charset || 'utf-8').decode(arr) };
-                }
-            } catch (_) {}
-            return { bytes: new TextEncoder().encode(rawBody), text: rawBody };
-        }
-
-        function parseRawEmlDocument(rawEml) {
-            const cidUrls = {};
-            const files = [];
-            let htmlParts = [];
-            let plainParts = [];
-
-            function splitHdrBody(raw) {
-                const m = raw.match(/\r?\n\r?\n/);
-                if (!m) return { hdrStr: raw, bodyStr: '' };
-                return { hdrStr: raw.slice(0, m.index), bodyStr: raw.slice(m.index + m[0].length) };
-            }
-            function parseHeaders(hdrStr) {
-                const unfolded = hdrStr.replace(/\r?\n[ \t]+/g, ' ');
-                const map = {};
-                unfolded.split(/\r?\n/).forEach(line => {
-                    const idx = line.indexOf(':');
-                    if (idx > 0) {
-                        const k = line.slice(0, idx).trim().toLowerCase();
-                        const v = line.slice(idx + 1).trim();
-                        map[k] = map[k] ? (map[k] + ', ' + v) : v;
-                    }
-                });
-                return map;
-            }
-            function walkEntity(rawEntity, isTop) {
-                const { hdrStr, bodyStr } = splitHdrBody(rawEntity);
-                const h = parseHeaders(hdrStr);
-                const ct = h['content-type'] || (isTop ? 'text/plain; charset=utf-8' : 'text/plain');
-                const ctMime = ct.split(';')[0].trim().toLowerCase();
-                const cte = h['content-transfer-encoding'] || '';
-                const disp = (h['content-disposition'] || '').toLowerCase();
-                const cid = (h['content-id'] || '').replace(/^<|>$/g, '').trim();
-                const csMatch = ct.match(/charset=["']?([^"';\s]+)/i);
-                const charset = csMatch ? csMatch[1] : 'utf-8';
-                const fnMatch = (h['content-disposition'] || '').match(/filename\*?=["']?([^"';\r\n]+)/i) || ct.match(/name=["']?([^"';\r\n]+)/i);
-                const fname = fnMatch ? decodeMimeWord(fnMatch[1].replace(/^UTF-8''/i, '')) : '';
-
-                if (ctMime.startsWith('multipart/')) {
-                    const bMatch = ct.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
-                    const bnd = bMatch ? (bMatch[1] || bMatch[2]) : '';
-                    if (bnd) {
-                        const parts = bodyStr.split('--' + bnd);
-                        for (let i = 1; i < parts.length; i++) {
-                            const seg = parts[i];
-                            if (seg.startsWith('--')) break;
-                            const trimmed = seg.replace(/^\r?\n/, '').replace(/\r?\n$/, '');
-                            if (trimmed) walkEntity(trimmed, false);
-                        }
-                    }
-                    return h;
-                }
-
-                const decoded = decodePartBody(bodyStr, cte, charset);
-                if (cid && ctMime.startsWith('image/')) {
-                    const blob = new Blob([decoded.bytes], { type: ctMime });
-                    const u = URL.createObjectURL(blob);
-                    cidUrls[cid] = u;
-                    cidUrls[cid.split('@')[0]] = u;
-                }
-                if (disp.startsWith('attachment') || (fname && !cid && !ctMime.startsWith('text/'))) {
-                    const blob = new Blob([decoded.bytes], { type: ctMime || 'application/octet-stream' });
-                    files.push({ name: fname || 'attachment', mime: ctMime, sizeKb: Math.max(1, Math.round(decoded.bytes.length / 1024)), url: URL.createObjectURL(blob) });
-                } else if (ctMime === 'text/html') {
-                    htmlParts.push(decoded.text);
-                } else if (ctMime === 'text/plain') {
-                    plainParts.push(decoded.text);
-                }
-                return h;
-            }
-
-            const topHeaders = walkEntity(rawEml, true) || {};
-            let bodyHtml = htmlParts.length
-                ? htmlParts.join('<hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0;">')
-                : '<div style="white-space:pre-wrap;font-family:inherit;">' + escHtml(plainParts.join('\n\n') || '(No content)') + '</div>';
-            bodyHtml = bodyHtml.replace(/cid:([^"'\s)>]+)/gi, (full, key) => {
-                const k = key.replace(/^<|>$/g, '').trim();
-                return cidUrls[k] || cidUrls[k.split('@')[0]] || full;
-            });
-            return {
-                subject: decodeMimeWord(topHeaders['subject'] || data.name.replace(/\.eml$/i, '') || '(No Subject)'),
-                from: decodeMimeWord(topHeaders['from'] || ''),
-                to: decodeMimeWord(topHeaders['to'] || ''),
-                cc: decodeMimeWord(topHeaders['cc'] || ''),
-                date: decodeMimeWord(topHeaders['date'] || ''),
-                bodyHtml,
-                files
-            };
-        }
-
         function renderVisualHtmlOrEml() {
-            if (${isEml ? 'true' : 'false'}) {
-                const parsed = parseRawEmlDocument(data.textDecoded);
-                const attChips = parsed.files.length
-                    ? '<div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:8px;">' +
-                      parsed.files.map(f => '<a href="' + f.url + '" download="' + escHtml(f.name) + '" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;font-size:12px;font-weight:600;">📎 ' + escHtml(f.name) + ' <span style="color:#64748b;font-weight:400;">(' + f.sizeKb + ' KB)</span></a>').join('') +
-                      '</div>'
-                    : '';
+            const stage = document.getElementById('stage');
+            if (!stage || !activeData) return;
+
+            if (activeData.isEml && activeData.emlModel) {
+                const parsed = activeData.emlModel;
+                let attChips = '';
+                if (parsed.files && parsed.files.length) {
+                    const linksHtml = parsed.files.map(function(f) {
+                        const fUrl = URL.createObjectURL(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }));
+                        return '<a href="' + fUrl + '" download="' + escHtml(f.name) + '" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;font-size:12px;font-weight:600;">📎 ' + escHtml(f.name) + ' <span style="color:#64748b;font-weight:400;">(' + f.sizeKb + ' KB)</span></a>';
+                    }).join('');
+                    attChips = '<div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:8px;">' + linksHtml + '</div>';
+                }
                 stage.innerHTML = '<div class="paper-wrap"><div class="paper">' +
                     '<div style="border-bottom:2px solid #e2e8f0;padding-bottom:14px;margin-bottom:18px;">' +
                         '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#4f46e5;margin-bottom:4px;">Attached Email (.EML)</div>' +
@@ -930,115 +1102,153 @@ export const replyForwardExportMethods = {
                     attChips +
                 '</div></div>';
                 const host = document.getElementById('emlBodyHost');
-                if (host) {
-                    const cleanDoc = new DOMParser().parseFromString(parsed.bodyHtml, 'text/html');
-                    cleanDoc.querySelectorAll('script,iframe,object,embed,base').forEach(e => e.remove());
-                    host.innerHTML = cleanDoc.body.innerHTML;
-                }
+                if (host) host.innerHTML = parsed.cleanBodyHtml || '';
                 return;
             }
+
             const frame = document.createElement('iframe');
-            frame.setAttribute('sandbox', 'allow-same-origin');
-            frame.style.cssText = 'border:0;width:100%;height:100%;background:#ffffff;';
+            frame.id = 'htmlDocFrame';
+            frame.style.cssText = 'border:0;width:100%;height:100%;background:#ffffff;flex:1;';
             stage.innerHTML = '';
             stage.appendChild(frame);
-            const fDoc = frame.contentDocument || frame.contentWindow?.document;
-            if (fDoc) {
-                fDoc.open();
-                fDoc.write(data.textDecoded);
-                fDoc.close();
-            } else {
-                frame.srcdoc = data.textDecoded;
-            }
+            frame.srcdoc = activeData.preparedHtmlDoc || activeData.textDecoded || '';
         }
 
         function toggleHtmlRender() {
-            showingRenderedHtml = !showingRenderedHtml;
+            if (!activeData) return;
+            showingRendered = !showingRendered;
             const btn = document.getElementById('toggleHtmlBtn');
-            if (btn) btn.textContent = showingRenderedHtml ? 'View Raw Source' : (${isEml ? 'true' : 'false'} ? 'Formatted Mail' : 'Render Document');
-            if (showingRenderedHtml) {
+            if (btn) {
+                btn.textContent = showingRendered ? 'View Raw Source' : (activeData.isEml ? 'Formatted Mail' : 'Render Document');
+            }
+            const stage = document.getElementById('stage');
+            if (showingRendered) {
                 renderVisualHtmlOrEml();
-            } else {
-                stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
+            } else if (stage) {
+                stage.innerHTML = '<pre class="code-box">' + escHtml(activeData.textDecoded) + '</pre>';
             }
         }
 
-        async function renderContent() {
-            if (${isPdf ? 'true' : 'false'}) {
-                stage.innerHTML = '<embed src="' + data.blobUrl + '" type="application/pdf" style="width:100%;height:100%;border:0;" />';
-                return;
-            }
-            if (${isImage ? 'true' : 'false'}) {
-                stage.innerHTML = '<div class="img-stage"><img id="previewImgEl" src="' + data.blobUrl + '" alt="' + escHtml(data.name) + '"></div>';
-                return;
-            }
-            if (${isVideo ? 'true' : 'false'}) {
-                stage.innerHTML = '<div class="img-stage"><video controls autoplay style="max-width:100%;max-height:100%;border-radius:12px;"><source src="' + data.blobUrl + '" type="' + data.mime + '"></video></div>';
-                return;
-            }
-            if (${isAudio ? 'true' : 'false'}) {
-                stage.innerHTML = '<div class="img-stage"><audio controls autoplay src="' + data.blobUrl + '" style="width:420px;max-width:90vw;"></audio></div>';
-                return;
-            }
-            if (${isDocx ? 'true' : 'false'} && window.mammoth) {
-                stage.innerHTML = '<div class="paper-wrap"><div class="paper" id="docxPaper">Rendering Word document…</div></div>';
-                try {
-                    const res = await window.mammoth.convertToHtml({ arrayBuffer: data.bytes.buffer });
-                    document.getElementById('docxPaper').innerHTML = res.value || '<p><em>(Empty Word document)</em></p>';
-                    return;
-                } catch (e) {}
-            }
-            if (${isSheet ? 'true' : 'false'} && window.XLSX) {
-                try {
-                    const wb = window.XLSX.read(data.bytes, { type: 'array' });
-                    const tabsBar = document.createElement('div');
-                    tabsBar.className = 'sheet-tabs';
-                    const gridWrap = document.createElement('div');
-                    gridWrap.className = 'sheet-grid-wrap';
-                    stage.innerHTML = '';
-                    stage.appendChild(tabsBar);
-                    stage.appendChild(gridWrap);
+        async function renderAttachmentStage(data) {
+            activeData = data;
+            const stage = document.getElementById('stage');
+            if (!stage || !data) return;
 
-                    function showSheet(idx) {
-                        [...tabsBar.children].forEach((b, i) => b.classList.toggle('active', i === idx));
-                        const ws = wb.Sheets[wb.SheetNames[idx]];
-                        gridWrap.innerHTML = window.XLSX.utils.sheet_to_html(ws, { editable: false });
-                    }
-                    wb.SheetNames.forEach((sName, idx) => {
-                        const b = document.createElement('button');
-                        b.className = 'sheet-tab' + (idx === 0 ? ' active' : '');
-                        b.textContent = sName;
-                        b.onclick = () => showSheet(idx);
-                        tabsBar.appendChild(b);
-                    });
-                    showSheet(0);
-                    return;
-                } catch (e) {}
+            if (!localBlobUrl) {
+                const localBlob = new Blob([data.bytes], { type: data.mime || 'application/octet-stream' });
+                localBlobUrl = URL.createObjectURL(localBlob);
             }
-            if (${(isEml || isHtmlDoc) ? 'true' : 'false'}) {
+            const dlLink = document.getElementById('topDownloadLink');
+            if (dlLink) {
+                dlLink.href = localBlobUrl;
+                dlLink.download = data.name || 'attachment';
+            }
+
+            if (data.isPdf) {
+                stage.innerHTML = '<iframe src="' + localBlobUrl + '" style="width:100%;height:100%;border:0;background:#ffffff;flex:1;"></iframe>';
+                window.__pmRendered = true;
+                return;
+            }
+            if (data.isImage) {
+                stage.innerHTML = '<div class="img-stage"><img id="previewImgEl" src="' + localBlobUrl + '" alt="' + escHtml(data.name) + '"></div>';
+                window.__pmRendered = true;
+                return;
+            }
+            if (data.isVideo) {
+                stage.innerHTML = '<div class="img-stage"><video controls autoplay style="max-width:100%;max-height:100%;border-radius:12px;"><source src="' + localBlobUrl + '" type="' + data.mime + '"></video></div>';
+                window.__pmRendered = true;
+                return;
+            }
+            if (data.isAudio) {
+                stage.innerHTML = '<div class="img-stage"><audio controls autoplay src="' + localBlobUrl + '" style="width:420px;max-width:90vw;"></audio></div>';
+                window.__pmRendered = true;
+                return;
+            }
+            if (data.isEml || data.isHtmlDoc) {
                 renderVisualHtmlOrEml();
+                window.__pmRendered = true;
                 return;
             }
-            if (${isTextLike ? 'true' : 'false'}) {
+            if (data.isDocx) {
+                stage.innerHTML = '<div class="paper-wrap"><div class="paper" id="docxPaper">Rendering Word document…</div></div>';
+                if (window.mammoth) {
+                    try {
+                        const ab = data.bytes.buffer.slice(data.bytes.byteOffset, data.bytes.byteOffset + data.bytes.byteLength);
+                        const res = await window.mammoth.convertToHtml({ arrayBuffer: ab });
+                        const paper = document.getElementById('docxPaper');
+                        if (paper) paper.innerHTML = res.value || '<p><em>(Empty Word document)</em></p>';
+                        window.__pmRendered = true;
+                        return;
+                    } catch (e) {}
+                } else {
+                    return;
+                }
+            }
+            if (data.isSheet) {
+                if (window.XLSX) {
+                    try {
+                        const wb = window.XLSX.read(data.bytes, { type: 'array' });
+                        const tabsBar = document.createElement('div');
+                        tabsBar.className = 'sheet-tabs';
+                        const gridWrap = document.createElement('div');
+                        gridWrap.className = 'sheet-grid-wrap';
+                        stage.innerHTML = '';
+                        stage.appendChild(tabsBar);
+                        stage.appendChild(gridWrap);
+
+                        function showSheet(idx) {
+                            Array.from(tabsBar.children).forEach(function(b, i) { b.classList.toggle('active', i === idx); });
+                            const ws = wb.Sheets[wb.SheetNames[idx]];
+                            gridWrap.innerHTML = window.XLSX.utils.sheet_to_html(ws, { editable: false });
+                        }
+                        wb.SheetNames.forEach(function(sName, idx) {
+                            const b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'sheet-tab' + (idx === 0 ? ' active' : '');
+                            b.textContent = sName;
+                            b.onclick = function() { showSheet(idx); };
+                            tabsBar.appendChild(b);
+                        });
+                        showSheet(0);
+                        window.__pmRendered = true;
+                        return;
+                    } catch (e) {}
+                } else {
+                    stage.innerHTML = '<div class="paper-wrap"><div class="paper">Loading spreadsheet viewer…</div></div>';
+                    return;
+                }
+            }
+            if (data.isTextLike) {
                 stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
+                window.__pmRendered = true;
                 return;
             }
 
-            // Fallback for binary/system formats (.pptx, .doc, .zip, CAD, etc.)
             stage.innerHTML = '<div class="fallback-box">' +
                 '<h2 style="margin:0 0 10px;font-size:18px;">Open in Default PC Viewer</h2>' +
                 '<p style="margin:0 0 20px;font-size:13px;color:#94a3b8;line-height:1.55;"><strong>' + escHtml(data.name) + '</strong> (' + escHtml(data.size) + ') uses a desktop binary format. Click below to open it with your default PC application or download a copy.</p>' +
                 '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' +
-                    '<button class="btn btn-emerald" onclick="openInDefaultPcViewer()">Open in Default PC Viewer</button>' +
-                    '<a class="btn btn-indigo" href="' + data.blobUrl + '" download="' + escHtml(data.name) + '">Download File</a>' +
+                    '<button class="btn btn-emerald" type="button" onclick="openInDefaultPcViewer()">Open in Default PC Viewer</button>' +
+                    '<a class="btn btn-indigo" href="' + localBlobUrl + '" download="' + escHtml(data.name) + '">Download File</a>' +
                 '</div>' +
             '</div>';
+            window.__pmRendered = true;
         }
-        renderContent();
+
+        window.__pmRenderViewer = renderAttachmentStage;
+        window.addEventListener('load', function() {
+            if (!window.__pmRendered && window.__pmAttData) {
+                renderAttachmentStage(window.__pmAttData);
+            }
+        });
     <\/script>
 </body>
 </html>`);
                     viewerWin.document.close();
+                    viewerWin.__pmAttData = attPayload;
+                    if (typeof viewerWin.__pmRenderViewer === 'function') {
+                        viewerWin.__pmRenderViewer(attPayload);
+                    }
                 } catch (err) {
                     try { viewerWin.close(); } catch (_) {}
                     this.toast(`Preview failed: ${err.message}`);
@@ -1054,10 +1264,7 @@ export const replyForwardExportMethods = {
                 this.toast(`Downloading ${att.name}...`);
                 try {
                     const fullAtt = await this.hydrateAttachmentBase64(t.accountEmail, att);
-                    const b64 = (fullAtt.base64Data || '').replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
-                    const bin = atob(b64);
-                    const bytes = new Uint8Array(bin.length);
-                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    const bytes = this.decodeBase64SafeToBytes(fullAtt?.base64Data || '');
                     const resolvedMime = this.inferViewableMime(att);
                     const blob = new Blob([bytes], { type: resolvedMime });
                     const url = URL.createObjectURL(blob);
@@ -1248,6 +1455,7 @@ export const replyForwardExportMethods = {
                     const root = doc.querySelector('.gmail-html-body') || doc.body;
                     const clone = root.cloneNode(true);
                     clone.querySelectorAll('script, iframe, object, embed').forEach(el => el.remove());
+                    normalizeInlineBodyAttachmentChips(clone, { applyLightPaperInline: true });
 
                     const isNearWhiteColor = (val) => {
                         const v = String(val || '').trim().toLowerCase();
@@ -1268,6 +1476,7 @@ export const replyForwardExportMethods = {
                     };
 
                     clone.querySelectorAll('*').forEach(el => {
+                        if (el.classList?.contains('pm-inline-body-chip') || el.closest?.('.pm-inline-body-chip')) return;
                         // Remove scroll/clipping/filter properties that cause browser PDF engines to rasterize/crack vector glyphs
                         const st = el.style;
                         if (st) {
@@ -1391,6 +1600,7 @@ export const replyForwardExportMethods = {
         .pm-export-body pre, .pm-export-body code { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
         .pm-export-body blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #cbd5e1; color: #334155; }
         .pm-exp-atts { margin-top: 12px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #334155; break-inside: avoid; page-break-inside: avoid; }
+        ${this.getInlineBodyChipExportCss()}
         @media print {
             .pm-exp-wrap { max-width: 100%; padding: 0; }
         }
