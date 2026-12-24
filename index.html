@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v63)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v65)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=63">
+    <link rel="stylesheet" href="./css/styles.css?v=65">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -545,7 +545,13 @@
                                     <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
                                 </button>
                                 <button id="readerUnsnoozeBtn" onclick="app.unsnoozeActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold items-center gap-1">
-                                    <i class="ph-bold ph-sun"></i><span>Unsnooze</span>
+                                    <i class="ph-bold ph-bell-slash"></i><span>Unsnooze</span>
+                                </button>
+                                <button id="readerUndoSchedBtn" onclick="app.undoActiveScheduledFromReader()" class="hidden px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold items-center gap-1.5 shadow-2xs" title="Cancel scheduled send &amp; restore to Compose">
+                                    <i class="ph-bold ph-arrow-u-up-left"></i><span>Undo Send</span>
+                                </button>
+                                <button id="readerDeleteSchedBtn" onclick="app.deleteActiveScheduledFromReader()" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-xs font-semibold items-center gap-1 transition-colors" title="Delete scheduled message permanently">
+                                    <i class="ph-bold ph-trash"></i><span>Delete Scheduled</span>
                                 </button>
                                 <button id="readerResumeDraftBtn" onclick="app.resumeDraftFromReader()" class="hidden px-3 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold items-center gap-1.5 shadow-2xs" title="Edit this draft in Compose">
                                     <i class="ph-bold ph-pencil-simple"></i><span>Edit Draft</span>
@@ -555,7 +561,7 @@
                                 </button>
                                 <button id="readerArchiveBtn" onclick="app.archiveActiveThread()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Archive (E)"><i class="ph ph-archive text-lg"></i></button>
                                 <div class="relative dropdown-root">
-                                    <button onclick="app.togglePopover('snoozeMenu')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Snooze"><i class="ph ph-clock text-lg"></i></button>
+                                    <button id="readerSnoozeBtn" onclick="app.togglePopover('snoozeMenu')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" title="Snooze"><i class="ph ph-bell-slash text-lg"></i></button>
                                     <div id="snoozeMenu" class="popover-panel hidden absolute right-0 sm:left-0 mt-1.5 w-44 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-40 text-xs">
                                         <button onclick="app.snoozeActive('Later Today 5 PM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Later Today (5 PM)</button>
                                         <button onclick="app.snoozeActive('Tomorrow 9 AM')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700">Tomorrow (9 AM)</button>
@@ -1312,14 +1318,55 @@
         </div>
     </div>
 
-    <!-- SCHEDULE SEND MODAL -->
-    <div id="scheduleModal" class="hidden fixed inset-0 z-[82] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('scheduleModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-3 text-xs" onclick="event.stopPropagation()">
-            <h3 class="font-bold text-sm flex items-center gap-2"><i class="ph-bold ph-clock text-brand-600"></i> Schedule Send</h3>
-            <button onclick="app.scheduleInHours(4)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-brand-50 text-left font-medium">In 4 hours</button>
-            <button onclick="app.scheduleTomorrowMorning()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-brand-50 text-left font-medium">Tomorrow morning (9:00 AM)</button>
-            <input id="schedDateTime" type="datetime-local" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            <button onclick="app.scheduleCustom()" class="w-full py-2 rounded-xl bg-brand-600 text-white font-semibold">Schedule Message</button>
+    <!-- SCHEDULE SEND MODAL (Manual Date & Time Picker on Upper Portion + Blank-Default Quick Options Dropdown) -->
+    <div id="scheduleModal" class="hidden fixed inset-0 z-[92] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('scheduleModal')">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3.5 text-xs select-text animate-slide-up" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="schedModalHeading" class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-emerald-400 inline-flex items-center justify-center">
+                        <i class="ph-bold ph-clock text-sm"></i>
+                    </span>
+                    <span id="schedModalTitleText">Schedule Send</span>
+                </h3>
+                <button type="button" onclick="app.closeModal('scheduleModal')" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"><i class="ph-bold ph-x"></i></button>
+            </div>
+
+            <!-- Upper Portion: Manual Date & Time Picker (Blank by Default) -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pick Date &amp; Time</span>
+                    <button type="button" onclick="app.clearScheduleModalInputs()" class="text-[10.5px] text-slate-400 hover:text-rose-500 font-medium">Clear</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Date</label>
+                        <input id="schedDateIn" type="date" oninput="app.onScheduleManualInput('date')" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Time</label>
+                        <input id="schedTimeIn" type="time" oninput="app.onScheduleManualInput('time')" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none font-semibold">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lower Portion: Blank-Default Quick Schedule Options Dropdown -->
+            <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Quick Schedule Options</label>
+                <select id="schedPresetSelect" onchange="app.applySchedulePresetDropdown(this.value)" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none font-medium text-slate-800 dark:text-slate-100">
+                    <option value=""></option>
+                </select>
+            </div>
+
+            <div id="schedPreviewHint" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                Select a date &amp; time above or choose a quick option from the dropdown.
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="app.closeModal('scheduleModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Cancel</button>
+                <button type="button" onclick="app.scheduleCustom()" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="ph-bold ph-clock"></i><span id="schedSubmitBtnLabel">Schedule Message</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1411,6 +1458,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=62"></script>
+    <script type="module" src="./js/main.js?v=65"></script>
 </body>
 </html>

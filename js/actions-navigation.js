@@ -54,6 +54,12 @@ export const actionsNavigationMethods = {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
 
+                if (t._isScheduled || this.currentFolder === 'scheduled') {
+                    const sid = t._scheduledId || (ck.includes('::sched_') ? ck.split('::sched_')[1] : '');
+                    if (sid) await this.deleteScheduledSend(sid, false);
+                    return;
+                }
+
                 if (this.currentFolder === 'trash' || t.inTrash) {
                     this.confirm('Delete Forever?', `Permanently delete "${t.subject}" from Gmail? This cannot be undone.`, () => {
                         const accEmail = t.accountEmail;
@@ -497,6 +503,17 @@ export const actionsNavigationMethods = {
             async bulkDeleteAction() {
                 const keys = [...this.selectedKeys];
                 if (!keys.length) return;
+                if (this.currentFolder === 'scheduled') {
+                    this.confirm('Delete Selected Scheduled Messages?', `Cancel and permanently delete ${keys.length} scheduled message(s)?`, async () => {
+                        await this.ensureScheduledPayloadsHydrated();
+                        const sids = keys.map(ck => ck.includes('::sched_') ? ck.split('::sched_')[1] : '').filter(Boolean);
+                        this.selectedKeys.clear();
+                        sids.forEach(sid => this.removeScheduledRecordPermanently(sid));
+                        this.syncBulkBarUI();
+                        this.toast(`Deleted ${sids.length} scheduled message(s)`);
+                    });
+                    return;
+                }
                 if (this.currentFolder === 'trash') {
                     this.confirm('Delete Selected Forever?', `Permanently delete ${keys.length} conversation(s)?`, () => {
                         const targets = keys.map(ck => this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck)).filter(Boolean);
@@ -555,9 +572,16 @@ export const actionsNavigationMethods = {
             // NAVIGATION & ADVANCED GMAIL SEARCH
             // =====================================================================
             async selectAccountScope(scope) {
+                this.stopPagination();
                 this.accountScope = scope;
+                this.searchQuery = '';
+                this.searchFallbackUsed = false;
                 this.activeSearchAccounts = [];
+                const sInp = document.getElementById('searchInput');
+                if (sInp) sInp.value = '';
+                document.getElementById('clearSearchBtn')?.classList.add('hidden');
                 this.searchSelectedAccounts = this.getDefaultAdvSearchAccounts();
+                this.resetAdvSearch();
                 this._contactsDirty = true;
                 if (scope && scope !== 'ALL') {
                     this.prefs.lastSingleAccount = scope;
@@ -745,7 +769,7 @@ export const actionsNavigationMethods = {
                 const inp = document.getElementById('searchInput');
                 this.searchQuery = (inp?.value || '').trim();
                 if (!this.searchQuery) return;
-                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
+                this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.remove('hidden');
                 this.resetListScroll();
@@ -771,7 +795,7 @@ export const actionsNavigationMethods = {
                 const inp = document.getElementById('searchInput');
                 if (inp) inp.value = qStr;
                 this.searchQuery = qStr.trim();
-                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
+                this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
                 this.resetListScroll();
@@ -790,7 +814,7 @@ export const actionsNavigationMethods = {
                             : this.accounts[0].email);
                     this.activeSearchAccounts = [fallbackSingle];
                 } else {
-                    this.activeSearchAccounts = [];
+                    this.activeSearchAccounts = ['ALL'];
                 }
                 this.resetListScroll();
                 await this.loadCurrentMailbox(true);
@@ -833,7 +857,7 @@ export const actionsNavigationMethods = {
                     return;
                 }
                 if (!this.searchScopeMode) this.searchScopeMode = 'anywhere';
-                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
+                this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 await this.loadCurrentMailbox(true);
             },
 
@@ -971,7 +995,9 @@ export const actionsNavigationMethods = {
                 this.advSelectedChips = this.advSelectedChips || new Set();
                 const parts = [];
                 const scope = document.getElementById('asScope')?.value || 'in:anywhere';
-                const chosenAccs = Array.isArray(this.searchSelectedAccounts) ? [...this.searchSelectedAccounts] : this.getDefaultAdvSearchAccounts();
+                const chosenAccs = (Array.isArray(this.searchSelectedAccounts) && this.searchSelectedAccounts.length > 0)
+                    ? [...this.searchSelectedAccounts]
+                    : ['ALL'];
 
                 const exactWordChecked = Boolean(document.getElementById('asExactWord')?.checked);
                 this.searchExactMatch = exactWordChecked;

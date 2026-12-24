@@ -11,10 +11,25 @@ export const mailboxSyncMethods = {
 
             getViewCacheKey(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory, q = this.searchQuery) {
                 if (q) {
-                    const effSearchAccs = Array.isArray(this.activeSearchAccounts) ? this.activeSearchAccounts : [];
-                    const multiAccKey = effSearchAccs.length
-                        ? [...effSearchAccs].sort().join(',')
-                        : 'ALL';
+                    let targetEmails = [];
+                    if (Array.isArray(this.activeSearchAccounts) && this.activeSearchAccounts.length > 0) {
+                        if (this.activeSearchAccounts.includes('ALL')) {
+                            targetEmails = this.accounts.map(a => (a.email || '').toLowerCase());
+                        } else {
+                            const allowed = new Set(this.activeSearchAccounts.map(e => String(e || '').toLowerCase()));
+                            targetEmails = this.accounts
+                                .filter(a => allowed.has((a.email || '').toLowerCase()))
+                                .map(a => (a.email || '').toLowerCase());
+                        }
+                    }
+                    if (!targetEmails.length) {
+                        const scStr = String(scope || '').toLowerCase();
+                        const fallbackAccs = (!scope || scope === 'ALL')
+                            ? this.accounts
+                            : this.accounts.filter(a => (a.email || '').toLowerCase() === scStr);
+                        targetEmails = fallbackAccs.map(a => (a.email || '').toLowerCase());
+                    }
+                    const multiAccKey = targetEmails.filter(Boolean).sort().join(',') || String(scope || 'ALL').toLowerCase();
                     const effPlace = this.searchScopeMode === 'folder' ? folder : this.searchScopeMode;
                     const attKey = this.searchIncludeAttachments ? 'WITH_ATT' : 'MAIL_ONLY';
                     return `SEARCH::${multiAccKey}::${effPlace}::${this.searchExactMatch ? 'EXACT' : 'BROAD'}::${attKey}::${q}`;
@@ -683,10 +698,14 @@ export const mailboxSyncMethods = {
             getSearchTargetAccounts() {
                 if (this.searchQuery) {
                     if (Array.isArray(this.activeSearchAccounts) && this.activeSearchAccounts.length > 0) {
-                        const picked = this.accounts.filter(a => this.activeSearchAccounts.includes(a.email));
+                        if (this.activeSearchAccounts.includes('ALL')) {
+                            return this.accounts;
+                        }
+                        const allowed = new Set(this.activeSearchAccounts.map(e => String(e || '').toLowerCase()));
+                        const picked = this.accounts.filter(a => allowed.has((a.email || '').toLowerCase()));
                         if (picked.length > 0) return picked;
                     }
-                    return this.accounts;
+                    return this.getTargetAccounts();
                 }
                 return this.getTargetAccounts();
             },
@@ -758,8 +777,9 @@ export const mailboxSyncMethods = {
                     ];
 
                     const fullNeedle = boostTerms.join(' ').toLowerCase();
+                    const selfLow = String(email || '').toLowerCase();
                     const matchedContactEmails = this.getUnifiedContacts(email)
-                        .filter(c => (c.name || '').toLowerCase().includes(fullNeedle) || boostTerms.every(bt => (c.name || '').toLowerCase().includes(bt.toLowerCase())))
+                        .filter(c => (c.email || '').toLowerCase() !== selfLow && ((c.name || '').toLowerCase().includes(fullNeedle) || boostTerms.every(bt => (c.name || '').toLowerCase().includes(bt.toLowerCase()))))
                         .slice(0, 4)
                         .map(c => c.email);
                     matchedContactEmails.forEach(em => {
@@ -1090,14 +1110,15 @@ export const mailboxSyncMethods = {
 
                 const runPass = async (useExactMode) => {
                     const candidateMap = new Map();
-                    const allowedEmails = new Set(targetAccs.map(a => a.email));
+                    const allowedEmails = new Set(targetAccs.map(a => (a.email || '').toLowerCase()));
                     const localPool = [
                         ...this.threadCache.values(),
-                        ...Object.values(this.meta.snoozed || {})
+                        ...Object.values(this.meta.snoozed || {}),
+                        ...(this.buildScheduledVirtualThreads ? this.buildScheduledVirtualThreads('ALL') : [])
                     ];
 
                     localPool.forEach(th => {
-                        if (!th || !allowedEmails.has(th.accountEmail)) return;
+                        if (!th || !allowedEmails.has((th.accountEmail || '').toLowerCase())) return;
                         th._fromGmailSearch = false;
                         th._fromPrimaryGmailSearch = false;
                         if (this.searchScopeMode === 'folder') {
@@ -1207,7 +1228,10 @@ export const mailboxSyncMethods = {
                     if (this.loadReqId !== reqId) return;
                 }
 
-                const finalRanked = this.sortSearchResults([...verifiedMap.values()]);
+                const strictAllowed = new Set(targetAccs.map(a => (a.email || '').toLowerCase()));
+                const finalRanked = this.sortSearchResults(
+                    [...verifiedMap.values()].filter(th => th && strictAllowed.has((th.accountEmail || '').toLowerCase()))
+                );
                 this.threads = finalRanked;
                 this.viewMap.set(viewKey, finalRanked);
                 this.completedViews.add(viewKey);
@@ -1236,6 +1260,14 @@ export const mailboxSyncMethods = {
                     this.threads = Object.values(this.meta.snoozed || {}).filter(t =>
                         this.accountScope === 'ALL' || t.accountEmail === this.accountScope
                     );
+                    this.renderAll();
+                    return;
+                }
+
+                if (this.currentFolder === 'scheduled' && !this.searchQuery) {
+                    this.stopPagination();
+                    await this.ensureScheduledPayloadsHydrated();
+                    this.threads = this.buildScheduledVirtualThreads(this.accountScope);
                     this.renderAll();
                     return;
                 }
@@ -1513,10 +1545,16 @@ export const mailboxSyncMethods = {
 
             startSyncLoop() {
                 if (this.syncTimer) clearInterval(this.syncTimer);
+                if (this._schedHeartbeatTimer) clearInterval(this._schedHeartbeatTimer);
                 if (this.syncWorker) {
                     try { this.syncWorker.terminate(); } catch (_) {}
                     this.syncWorker = null;
                 }
+                // Independent 5s heartbeat so Scheduled Sends fire on time even if background mail check is paused or set to 5m
+                this._schedHeartbeatTimer = setInterval(() => {
+                    if (this.accounts.length) this.dispatchDueScheduled();
+                }, 5000);
+                this.armScheduledSendTimer?.();
 
                 const intervalMs = Math.max(15, Number(this.prefs.intervalSec) || 20) * 1000;
                 const runTick = () => {
@@ -1559,8 +1597,11 @@ export const mailboxSyncMethods = {
                                 ? this.silentRenewToken(acc).catch(() => false)
                                 : Promise.resolve(true)
                         ));
+                        this.armScheduledSendTimer?.();
+                        await this.dispatchDueScheduled();
                         this.backgroundDeltaCheck(true);
                     };
+                    window.addEventListener('online', () => { wakeAndSync(); });
                     document.addEventListener('visibilitychange', () => {
                         if (document.visibilityState === 'visible') {
                             this.stopTitleFlash();
@@ -1584,7 +1625,7 @@ export const mailboxSyncMethods = {
 
             async verifyAndRefreshOpenThreadIfChanged(ck) {
                 const curT = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
-                if (!curT || this.currentFolder === 'snoozed') return;
+                if (!curT || this.currentFolder === 'snoozed' || this.currentFolder === 'scheduled' || curT._isScheduled) return;
                 try {
                     const minRes = await this.gmailReq(curT.accountEmail, `/threads/${curT.id}?format=minimal`);
                     const remoteMsgs = minRes?.messages || [];

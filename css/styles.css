@@ -921,7 +921,8 @@ html.dark #imgUrlModal button[class*="rounded"]:not(:disabled) {
 #sigModal input:not([type="file"]),
 #setupModal input,
 #setupModal textarea,
-#scheduleModal input {
+#scheduleModal input,
+#scheduleModal select {
     border: 1px solid transparent !important;
     background-image:
         linear-gradient(#ffffff, #ffffff),
@@ -952,7 +953,8 @@ html.dark #sigModal select,
 html.dark #sigModal input:not([type="file"]),
 html.dark #setupModal input,
 html.dark #setupModal textarea,
-html.dark #scheduleModal input {
+html.dark #scheduleModal input,
+html.dark #scheduleModal select {
     border: 1px solid transparent !important;
     background-image:
         linear-gradient(#0c0d14, #0c0d14),
@@ -1911,6 +1913,64 @@ html.dark #categoryTabsBar.pm-cat-slick-box {
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     box-shadow: 0 2px 12px -2px rgba(0, 0, 0, 0.8);
+}
+
+
+/* =========================================================================
+   v65: Compact Multi-Recipient & Attached Mail / Attachment Strip on 100% Laptop Zoom
+   ========================================================================= */
+.pm-recip-collapse-wrap.pm-recip-expanded .pm-recip-pills-container {
+    max-height: 6.25rem;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .pm-fwd-history,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) #divRplyFwdMsg,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) #divRplyFwdMsg ~ * {
+    display: none !important;
+}
+.pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .gmail_quote_container,
+.pm-fold-gmail-quote .gmail-html-body.pm-show-quotes div.gmail_quote,
+.pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .pm-fwd-history {
+    max-height: 24rem;
+    overflow-y: auto;
+    padding: 8px 10px;
+    margin-top: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+}
+html.dark .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .gmail_quote_container,
+html.dark .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes div.gmail_quote,
+html.dark .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .pm-fwd-history {
+    border-color: rgba(129, 140, 248, 0.28);
+    background-color: rgba(15, 18, 28, 0.55);
+}
+
+/* Sleek Compact Height for Inline Body Attachment Chips on 100% Laptop Zoom */
+.gmail-html-body .pm-inline-body-chip,
+.gmail-html-body .gmail_chip,
+.gmail-html-body .gmail_drive_chip {
+    min-height: 26px !important;
+    padding: 3px 9px !important;
+    margin: 2px 4px 3px 0 !important;
+    border-radius: 7px !important;
+    gap: 6px !important;
+}
+.gmail-html-body .pm-inline-body-chip a,
+.gmail-html-body .gmail_chip a,
+.gmail-html-body .gmail_drive_chip a {
+    font-size: 11.5px !important;
+    gap: 6px !important;
+    line-height: 1.3 !important;
+}
+.gmail-html-body .pm-inline-body-chip img,
+.gmail-html-body .gmail_chip img,
+.gmail-html-body .gmail_drive_chip img {
+    width: 14px !important;
+    height: 14px !important;
+    min-width: 14px !important;
+    max-height: 14px !important;
 }
 
 @media print {

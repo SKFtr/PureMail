@@ -671,6 +671,12 @@ export const tasksSettingsMethods = {
                         ])].slice(-300);
                         const delFolderSet = new Set(mergedDeletedFolderIds);
 
+                        const mergedDeletedScheduledIds = [...new Set([
+                            ...(this.meta.deletedScheduledIds || []),
+                            ...(data.deletedScheduledIds || [])
+                        ])].slice(-400);
+                        const delSchedSet = new Set(mergedDeletedScheduledIds);
+
                         const prevTaskCount = (this.meta.tasks || []).length;
                         const mergedTasks = localNewer
                             ? this.mergeTaskArraysNonDestructive(this.meta.tasks, data.tasks, mergedDeletedTaskIds)
@@ -721,10 +727,14 @@ export const tasksSettingsMethods = {
                             threadFolders: localNewer ? { ...(data.threadFolders || {}), ...(this.meta.threadFolders || {}) } : { ...(this.meta.threadFolders || {}), ...(data.threadFolders || {}) },
                             threadCategories: { ...(data.threadCategories || {}), ...(this.meta.threadCategories || {}) },
                             snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
-                            scheduled: mergeById(this.meta.scheduled, data.scheduled),
+                            scheduled: (localNewer
+                                ? mergeById(this.meta.scheduled, data.scheduled)
+                                : mergeById(data.scheduled, this.meta.scheduled)
+                            ).filter(s => s && !delSchedSet.has(s.id)),
                             tasks: mergedTasks,
                             deletedTaskIds: mergedDeletedTaskIds,
                             deletedFolderIds: mergedDeletedFolderIds,
+                            deletedScheduledIds: mergedDeletedScheduledIds,
                             signatures: localNewer ? { ...cloudSigs, ...(this.meta.signatures || {}) } : { ...(this.meta.signatures || {}), ...cloudSigs },
                             signatureCatalog: localNewer ? { ...cloudSigCat, ...(this.meta.signatureCatalog || {}) } : { ...(this.meta.signatureCatalog || {}), ...cloudSigCat },
                             signatureDefaults: localNewer ? { ...(data.signatureDefaults || {}), ...(this.meta.signatureDefaults || {}) } : { ...(this.meta.signatureDefaults || {}), ...(data.signatureDefaults || {}) },
@@ -778,6 +788,7 @@ export const tasksSettingsMethods = {
                             tasks: this.meta.tasks || [],
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),
                             deletedFolderIds: (this.meta.deletedFolderIds || []).slice(-300),
+                            deletedScheduledIds: (this.meta.deletedScheduledIds || []).slice(-400),
                             signatureDefaults: this.meta.signatureDefaults || {},
                             sigPrefs: this.meta.sigPrefs || { autoNew: true, autoReply: true },
                             snippets: this.meta.snippets || [],

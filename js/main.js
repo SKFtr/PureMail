@@ -1,15 +1,27 @@
 // PureMail v45 — Main Application Entrypoint, Core State & Split-Pane Resizer
 import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistence, getFirestore, DEFAULT_FIREBASE_CONFIG, KEYS, SYSTEM_FOLDERS, PALETTE, FastDB, esc, sleep, renderAvatar, normalizePhotoUrl, safeSetLocalStorage, setCookieBackup, getCookieBackup } from './shared.js?v=58';
 
-import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=62';
+import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=58';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=59';
-import { uiReaderMethods } from './ui-reader.js?v=62';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=65';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=65';
+import { uiReaderMethods } from './ui-reader.js?v=65';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=58';
-import { actionsNavigationMethods } from './actions-navigation.js?v=59';
-import { signaturesComposeMethods } from './signatures-compose.js?v=58';
-import { tasksSettingsMethods } from './tasks-settings.js?v=58';
+import { actionsNavigationMethods } from './actions-navigation.js?v=65';
+import { signaturesComposeMethods } from './signatures-compose.js?v=65';
+import { tasksSettingsMethods } from './tasks-settings.js?v=65';
+
+// Guarantee live SYSTEM_FOLDERS carries bell-slash on Snoozed and Scheduled (clock) before Spam even before config-utils cache revalidates
+(() => {
+    const snz = SYSTEM_FOLDERS.find(f => f.id === 'snoozed');
+    if (snz) snz.icon = 'ph-bell-slash';
+    if (!SYSTEM_FOLDERS.some(f => f.id === 'scheduled')) {
+        const schedEntry = { id: 'scheduled', name: 'Scheduled', icon: 'ph-clock', q: '', labelMatch: null };
+        const spamIdx = SYSTEM_FOLDERS.findIndex(f => f.id === 'spam');
+        if (spamIdx >= 0) SYSTEM_FOLDERS.splice(spamIdx, 0, schedEntry);
+        else SYSTEM_FOLDERS.push(schedEntry);
+    }
+})();
 
 export const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
@@ -126,6 +138,7 @@ export const app = {
                 tasks: [],
                 deletedTaskIds: [],
                 deletedFolderIds: [],
+                deletedScheduledIds: [],
                 signatures: {},
                 signatureCatalog: {},
                 signatureDefaults: {},
@@ -140,6 +153,7 @@ export const app = {
                 this.initTheme();
                 this.loadStorage();
                 await this.hydrateVaultFromIndexedDB();
+                await this.ensureScheduledPayloadsHydrated();
                 this.bindKeysAndOutsideClicks();
                 this.bindRichEditors();
                 ['compTo', 'compCc', 'compBcc', 'compSubject', 'compFrom'].forEach(fid => {
@@ -210,10 +224,14 @@ export const app = {
                             ? this.silentRenewToken(acc).catch(() => false)
                             : Promise.resolve(true)
                     ));
+                    this.armScheduledSendTimer();
+                    this.dispatchDueScheduled();
                     this.loadCurrentMailbox();
                     this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
+                        this.armScheduledSendTimer();
+                        this.dispatchDueScheduled();
                         this.renderSidebar();
                     });
                     setTimeout(async () => {
@@ -295,6 +313,7 @@ export const app = {
                             tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
                             deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],
+                            deletedScheduledIds: Array.isArray(parsedM.deletedScheduledIds) ? parsedM.deletedScheduledIds : [],
                             contacts: Array.isArray(parsedM.contacts) ? parsedM.contacts : [],
                             contactGroups: Array.isArray(parsedM.contactGroups) ? parsedM.contactGroups : this.meta.contactGroups
                         };
@@ -398,6 +417,8 @@ export const app = {
                     if (vault.meta && typeof vault.meta === 'object') {
                         const mergedDel = [...new Set([...(this.meta.deletedTaskIds || []), ...(vault.meta.deletedTaskIds || [])])].slice(-300);
                         const mergedDelFolders = [...new Set([...(this.meta.deletedFolderIds || []), ...(vault.meta.deletedFolderIds || [])])].slice(-300);
+                        const mergedDelSched = [...new Set([...(this.meta.deletedScheduledIds || []), ...(vault.meta.deletedScheduledIds || [])])].slice(-400);
+                        const delSchedSet = new Set(mergedDelSched);
                         const delFolderSet = new Set(mergedDelFolders);
                         const vaultNewer = Number(vault.meta.metaUpdatedAt || 0) > Number(this.meta.metaUpdatedAt || 0);
                         const mergedTasks = vaultNewer
@@ -405,13 +426,20 @@ export const app = {
                             : this.mergeTaskArraysNonDestructive(this.meta.tasks, vault.meta.tasks, mergedDel);
                         const baseMeta = vaultNewer ? { ...this.meta, ...vault.meta } : { ...vault.meta, ...this.meta };
                         const filteredFolders = (baseMeta.customFolders || []).filter(cf => cf && !delFolderSet.has(cf.id));
-                        if (vaultNewer || mergedTasks.length !== (this.meta.tasks || []).length || filteredFolders.length !== (this.meta.customFolders || []).length) {
+                        const schedMap = new Map();
+                        [...(this.meta.scheduled || []), ...(vault.meta.scheduled || [])].forEach(s => {
+                            if (s && s.id && !delSchedSet.has(s.id)) schedMap.set(s.id, s);
+                        });
+                        const filteredScheduled = [...schedMap.values()];
+                        if (vaultNewer || mergedTasks.length !== (this.meta.tasks || []).length || filteredFolders.length !== (this.meta.customFolders || []).length || filteredScheduled.length !== (this.meta.scheduled || []).length) {
                             this.meta = {
                                 ...baseMeta,
                                 customFolders: filteredFolders,
+                                scheduled: filteredScheduled,
                                 tasks: mergedTasks,
                                 deletedTaskIds: mergedDel,
                                 deletedFolderIds: mergedDelFolders,
+                                deletedScheduledIds: mergedDelSched,
                                 metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(vault.meta.metaUpdatedAt || 0))
                             };
                             safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);

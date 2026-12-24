@@ -31,10 +31,11 @@ export const SYSTEM_FOLDERS = [
     { id: 'inbox', name: 'Inbox', icon: 'ph-tray', q: 'in:inbox', labelMatch: 'INBOX' },
     { id: 'starred', name: 'Starred', icon: 'ph-star', q: 'is:starred', labelMatch: 'STARRED' },
     { id: 'important', name: 'Important', icon: 'ph-bookmark-simple', q: 'is:important', labelMatch: 'IMPORTANT' },
-    { id: 'snoozed', name: 'Snoozed', icon: 'ph-clock', q: '', labelMatch: null },
+    { id: 'snoozed', name: 'Snoozed', icon: 'ph-bell-slash', q: '', labelMatch: null },
     { id: 'sent', name: 'Sent', icon: 'ph-paper-plane-tilt', q: 'in:sent', labelMatch: 'SENT' },
     { id: 'drafts', name: 'Drafts', icon: 'ph-file-dashed', q: 'in:drafts', labelMatch: 'DRAFT' },
     { id: 'allmail', name: 'All Mail', icon: 'ph-folders', q: '-in:trash -in:spam', labelMatch: 'ALLMAIL' },
+    { id: 'scheduled', name: 'Scheduled', icon: 'ph-clock', q: '', labelMatch: null },
     { id: 'spam', name: 'Spam', icon: 'ph-warning-octagon', q: 'in:spam', labelMatch: 'SPAM' },
     { id: 'trash', name: 'Trash', icon: 'ph-trash', q: 'in:trash', labelMatch: 'TRASH' }
 ];

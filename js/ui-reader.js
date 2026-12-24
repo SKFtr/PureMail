@@ -103,6 +103,7 @@ export const uiReaderMethods = {
 
             renderSidebar() {
                 const totalUnread = this.getTargetAccounts().reduce((s, a) => s + (Number(a.unread) || 0), 0);
+                const activeScheduledCount = this.getActiveScheduledItems ? this.getActiveScheduledItems(this.accountScope).length : 0;
                 const orderedFolders = this.getOrderedSystemFolders();
                 const sysFoldersHtml = orderedFolders.map((f, idx) => {
                     const active = this.currentFolder === f.id;
@@ -111,9 +112,14 @@ export const uiReaderMethods = {
                     const snoozedCount = f.id === 'snoozed'
                         ? Object.values(this.meta.snoozed || {}).filter(t => this.accountScope === 'ALL' || t.accountEmail === this.accountScope).length
                         : 0;
+                    const scheduledCount = f.id === 'scheduled' ? activeScheduledCount : 0;
                     const badge = f.id === 'inbox' && totalUnread > 0
                         ? `<span class="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">${totalUnread}</span>`
-                        : (snoozedCount > 0 ? `<span class="ml-auto text-[10px] font-semibold px-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">${snoozedCount}</span>` : '');
+                        : (snoozedCount > 0
+                            ? `<span class="ml-auto text-[10px] font-semibold px-1.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">${snoozedCount}</span>`
+                            : (scheduledCount > 0
+                                ? `<span class="ml-auto text-[10px] font-semibold px-1.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">${scheduledCount}</span>`
+                                : ''));
                     return `
                         <li class="group flex items-center gap-0.5 rounded-xl transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/15' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
                             <button onclick="app.selectFolder('${f.id}')" class="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium ${active ? 'text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400'}">
@@ -224,9 +230,12 @@ export const uiReaderMethods = {
                         const active = this.currentFolder === f.id;
                         const badge = f.id === 'inbox' && totalUnread > 0
                             ? `<span class="absolute -top-1 -right-1 px-1 min-w-[15px] h-3.5 rounded-full bg-brand-600 text-white text-[9px] font-bold flex items-center justify-center">${totalUnread > 99 ? '99+' : totalUnread}</span>`
-                            : '';
+                            : (f.id === 'scheduled' && activeScheduledCount > 0
+                                ? `<span class="absolute -top-1 -right-1 px-1 min-w-[15px] h-3.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center">${activeScheduledCount > 99 ? '99+' : activeScheduledCount}</span>`
+                                : '');
+                        const cntHint = f.id === 'inbox' && totalUnread ? ` (${totalUnread})` : (f.id === 'scheduled' && activeScheduledCount ? ` (${activeScheduledCount})` : '');
                         return `
-                            <button onclick="app.selectFolder('${f.id}')" title="${esc(f.name)}${f.id === 'inbox' && totalUnread ? ` (${totalUnread})` : ''}" class="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/20 text-brand-600 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+                            <button onclick="app.selectFolder('${f.id}')" title="${esc(f.name)}${cntHint}" class="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-brand-50 dark:bg-brand-500/20 text-brand-600 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
                                 <i class="ph ${active ? 'ph-fill' : ''} ${f.icon} text-lg"></i>
                                 ${badge}
                             </button>
@@ -324,6 +333,13 @@ export const uiReaderMethods = {
                         </button>
                     `;
                 }).join('');
+            },
+
+            getDefaultActiveSearchAccounts() {
+                if (!this.accounts.length) return [];
+                if (this.accountScope === 'ALL') return ['ALL'];
+                const match = this.accounts.find(a => (a.email || '').toLowerCase() === String(this.accountScope || '').toLowerCase());
+                return match ? [match.email] : [this.accounts[0].email];
             },
 
             getDefaultAdvSearchAccounts() {
@@ -448,12 +464,15 @@ export const uiReaderMethods = {
             },
 
             getVisibleThreads() {
+                const allowedSearchEmails = this.searchQuery
+                    ? new Set(this.getSearchTargetAccounts().map(a => (a.email || '').toLowerCase()))
+                    : null;
                 return this.threads.filter(t => {
                     if (this.searchQuery) {
-                        if (Array.isArray(this.activeSearchAccounts) && this.activeSearchAccounts.length > 0) {
-                            if (!this.activeSearchAccounts.includes(t.accountEmail) && t.compositeKey !== this.activeKey) return false;
+                        if (allowedSearchEmails && allowedSearchEmails.size > 0) {
+                            if (!allowedSearchEmails.has((t.accountEmail || '').toLowerCase())) return false;
                         }
-                    } else if (this.accountScope && this.accountScope !== 'ALL' && t.accountEmail !== this.accountScope) {
+                    } else if (this.accountScope && this.accountScope !== 'ALL' && (t.accountEmail || '').toLowerCase() !== this.accountScope.toLowerCase()) {
                         return false;
                     }
                     if (this.quickTab === 'unread' && !t.unread && t.compositeKey !== this.activeKey) return false;
@@ -564,8 +583,9 @@ export const uiReaderMethods = {
                         const lbls = t.labelIds || [];
                         if (t.inTrash || lbls.includes('TRASH')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold">Trash</span>`;
                         else if (t.inSpam || lbls.includes('SPAM')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 font-semibold">Spam</span>`;
+                        else if (t._isScheduled || lbls.includes('SCHEDULED')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i> Scheduled</span>`;
                         else if (t.isDraft || lbls.includes('DRAFT')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">Drafts</span>`;
-                        else if (t.snoozedUntil) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 font-semibold">Snoozed</span>`;
+                        else if (t.snoozedUntil) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-bell-slash"></i> Snoozed</span>`;
                         else if (lbls.includes('INBOX')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Inbox</span>`;
                         else if (lbls.includes('SENT')) locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">Sent</span>`;
                         else locChip = `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">Archive</span>`;
@@ -583,20 +603,35 @@ export const uiReaderMethods = {
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">${esc(t.category.toLowerCase())}</span>`
                         : '';
 
-                    const rowHasDraft = Boolean(t.isDraft || this.currentFolder === 'drafts' || (t.labelIds || []).includes('DRAFT') || t.messages?.some(m => m.isDraft));
+                    const rowIsScheduled = Boolean(t._isScheduled || this.currentFolder === 'scheduled');
+                    const rowHasDraft = !rowIsScheduled && Boolean(t.isDraft || this.currentFolder === 'drafts' || (t.labelIds || []).includes('DRAFT') || t.messages?.some(m => m.isDraft));
                     const draftMsgForRow = rowHasDraft ? ([...(t.messages || [])].reverse().find(m => m.isDraft) || last) : null;
                     const draftRecipLabel = draftMsgForRow
                         ? (draftMsgForRow.to ? `To: ${draftMsgForRow.to.replace(/"/g, '').split(',')[0].trim()}` : '(No recipient yet)')
                         : '';
+                    const schedRecipLabel = rowIsScheduled
+                        ? (last?.to ? `To: ${last.to.replace(/"/g, '').split(',')[0].trim()}` : `From: ${t.accountEmail}`)
+                        : '';
 
-                    const senderRawLabel = (this.currentFolder === 'drafts' && draftRecipLabel)
-                        ? draftRecipLabel
-                        : this.formatThreadParticipantFlow(t);
+                    const senderRawLabel = rowIsScheduled
+                        ? schedRecipLabel
+                        : ((this.currentFolder === 'drafts' && draftRecipLabel) ? draftRecipLabel : this.formatThreadParticipantFlow(t));
                     const senderDisplayHtml = isSearching ? highlightTextWithTerms(senderRawLabel, hlTerms, effExactHl) : esc(senderRawLabel);
                     const subjectRaw = t.subject || '(No Subject)';
                     const subjectDisplayHtml = isSearching ? highlightTextWithTerms(subjectRaw, hlTerms, effExactHl) : esc(subjectRaw);
                     const snippetRaw = (isSearching && t._searchSnippet) ? t._searchSnippet : (t.snippet || '');
                     const snippetDisplayHtml = isSearching ? highlightTextWithTerms(snippetRaw, hlTerms, effExactHl) : esc(snippetRaw);
+
+                    const schedInlineBtns = rowIsScheduled && t._scheduledId ? `
+                        <div class="inline-flex items-center gap-1 ml-auto z-10" onclick="event.stopPropagation()">
+                            <button type="button" onclick="app.undoScheduledSend('${esc(t._scheduledId)}')" class="px-2.5 py-0.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors" title="Undo scheduled send &amp; edit in Compose">
+                                <i class="ph-bold ph-arrow-u-up-left text-[11px]"></i><span>Undo</span>
+                            </button>
+                            <button type="button" onclick="app.deleteScheduledSend('${esc(t._scheduledId)}')" class="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="Delete from Scheduled list">
+                                <i class="ph-bold ph-trash text-[11px]"></i><span>Delete</span>
+                            </button>
+                        </div>
+                    ` : '';
 
                     const draftInlineBtns = rowHasDraft ? `
                         <div class="inline-flex items-center gap-1 ml-auto z-10" onclick="event.stopPropagation()">
@@ -616,9 +651,12 @@ export const uiReaderMethods = {
                         const dueBadge = this.formatTaskDueShort(openTaskForRow.due, openTaskForRow.dueTime);
                         return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTaskForRow.title)}">${openTaskForRow.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}${dueBadge ? `<span>${esc(dueBadge)}</span>` : ''}</span>`;
                     })() : '';
+                    const schedChipHtml = rowIsScheduled
+                        ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i><span>Sends ${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</span></span>`
+                        : '';
                     const hasBottomMetaRow = Boolean(
                         showAccBadge || locChip || folderChips || attMatchChip || catChip ||
-                        (!isSearching && t.snoozedUntil) || rowTaskChipHtml || draftInlineBtns
+                        (!isSearching && t.snoozedUntil) || schedChipHtml || rowTaskChipHtml || draftInlineBtns || schedInlineBtns
                     );
 
                     return `
@@ -640,6 +678,7 @@ export const uiReaderMethods = {
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span data-row-unread-dot="1" class="${t.unread ? '' : 'hidden '}w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
+                                            ${rowIsScheduled ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 shrink-0"><i class="ph-bold ph-clock text-[10px]"></i>Scheduled</span>' : ''}
                                             ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
                                             <span data-row-sender="1" title="${esc(senderRawLabel)}" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
@@ -656,14 +695,16 @@ export const uiReaderMethods = {
                                         ${folderChips}
                                         ${attMatchChip}
                                         ${catChip}
-                                        ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600"><i class="ph ph-clock"></i> ${esc(t.snoozedUntil)}</span>` : ''}
+                                        ${(!isSearching && t.snoozedUntil) ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 inline-flex items-center gap-1"><i class="ph ph-bell-slash"></i> ${esc(t.snoozedUntil)}</span>` : ''}
+                                        ${schedChipHtml}
                                         ${rowTaskChipHtml}
                                         ${draftInlineBtns}
+                                        ${schedInlineBtns}
                                     </div>
                                     ` : ''}
                                 </div>
                             </div>
-                            <div class="quick-actions ${rowHasDraft ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
+                            <div class="quick-actions ${(rowHasDraft || rowIsScheduled) ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
                                 <button type="button" onclick="app.toggleRowFolderMenu('${esc(t.compositeKey)}', this)" class="p-1 rounded hover:bg-brand-50 dark:hover:bg-slate-700 ${folderIds.length ? 'text-brand-600 dark:text-emerald-400' : 'text-slate-500 hover:text-brand-600'}" title="Tag to Folder (Keep in Inbox) or Move to Folder"><i class="${folderIds.length ? 'ph-fill' : 'ph'} ph-folder-simple-plus text-xs"></i></button>
                                 <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-amber-50 dark:hover:bg-amber-500/20 ${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500 hover:text-amber-600 dark:hover:text-amber-400'}" title="Pin to Tasks (Select Date &amp; Time)"><i class="${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'ph-fill' : 'ph'} ph-push-pin text-xs"></i></button>
                                 ${(inTrash || this.currentFolder === 'spam' || t.inTrash || t.inSpam)
@@ -1412,14 +1453,17 @@ export const uiReaderMethods = {
 
                 const rBar = document.getElementById('readerLoadingBar');
                 const snoozedT = this.meta.snoozed?.[compositeKey] || null;
+                const schedT = compositeKey?.includes('::sched_')
+                    ? (this.buildScheduledVirtualThreads?.('ALL') || []).find(x => x.compositeKey === compositeKey) || null
+                    : null;
                 const cachedT = this.threadCache.get(compositeKey);
                 const listT = this.threads.find(x => x.compositeKey === compositeKey);
-                let t = (cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
+                let t = schedT || ((cachedT?.fullLoaded && (!listT?.fullLoaded || (cachedT.messages?.length || 0) >= (listT.messages?.length || 0)))
                     ? cachedT
-                    : (listT || cachedT || snoozedT);
+                    : (listT || cachedT || snoozedT));
 
                 // If thread is not in memory yet (e.g. clicked from Tasks right after boot or archived thread), open Reader immediately in 0ms with skeleton!
-                if (!t && compositeKey && compositeKey.includes('::')) {
+                if (!t && compositeKey && compositeKey.includes('::') && !compositeKey.includes('::sched_')) {
                     const sep = compositeKey.indexOf('::');
                     const accEmail = compositeKey.slice(0, sep);
                     const threadId = compositeKey.slice(sep + 2);
@@ -1539,14 +1583,14 @@ export const uiReaderMethods = {
                     this.schedulePersistFastCache();
                     this.saveViewState();
                     // Silent non-blocking accuracy revalidation if cached thread hasn't been checked in >25s
-                    if (this.currentFolder !== 'snoozed' && !t.snoozedUntil && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 25000))) {
+                    if (this.currentFolder !== 'snoozed' && this.currentFolder !== 'scheduled' && !t.snoozedUntil && !t._isScheduled && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 25000))) {
                         this.verifyAndRefreshOpenThreadIfChanged(compositeKey).catch(() => {});
                     }
                     return;
                 }
 
                 this.saveViewState();
-                if (this.currentFolder !== 'snoozed' && !t.snoozedUntil) {
+                if (this.currentFolder !== 'snoozed' && this.currentFolder !== 'scheduled' && !t.snoozedUntil && !t._isScheduled) {
                     rBar?.classList.remove('hidden');
                     this._activeUserOpenCount = (this._activeUserOpenCount || 0) + 1;
                     try {
@@ -2008,20 +2052,49 @@ export const uiReaderMethods = {
                 };
             },
 
+            toggleMsgRecipExpand(btnEl) {
+                const wrap = btnEl?.closest?.('.pm-recip-collapse-wrap');
+                if (!wrap) return;
+                const expanded = wrap.classList.toggle('pm-recip-expanded');
+                const hiddenItems = wrap.querySelectorAll('.pm-recip-extra');
+                hiddenItems.forEach(el => el.classList.toggle('hidden', !expanded));
+                const moreCnt = btnEl.getAttribute('data-more-cnt') || '';
+                btnEl.textContent = expanded ? 'Show less' : `+${moreCnt} more`;
+            },
+
+            toggleMsgAttsExpand(btnEl) {
+                const wrap = btnEl?.closest?.('.pm-atts-strip-wrap');
+                if (!wrap) return;
+                const expanded = wrap.classList.toggle('pm-atts-expanded');
+                wrap.querySelectorAll('.pm-att-extra').forEach(el => el.classList.toggle('hidden', !expanded));
+                const moreCnt = btnEl.getAttribute('data-more-cnt') || '';
+                btnEl.textContent = expanded ? 'Show less' : `+${moreCnt} more`;
+            },
+
             renderRecipientRowHtml(label, rawHeader) {
                 const raw = String(rawHeader || '').trim();
                 if (!raw) return '';
                 const parsed = extractEmailsFromHeader(raw);
                 if (!parsed.length) {
-                    return `<div class="flex items-start gap-2 text-[11.5px] leading-snug"><span class="w-8 pt-0.5 font-semibold uppercase text-[10px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><span class="text-slate-600 dark:text-slate-300 break-words">${esc(raw)}</span></div>`;
+                    return `<div class="flex items-baseline gap-1.5 text-[11px] leading-tight"><span class="w-7 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><span class="text-slate-600 dark:text-slate-300 truncate">${esc(raw)}</span></div>`;
                 }
-                const chips = parsed.map((rec) => {
+                const maxInline = 3;
+                const hasMore = parsed.length > maxInline;
+                const chipsHtml = parsed.map((rec, idx) => {
                     const info = this.resolveContactDetails(rec.email, rec.name);
                     const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
-                    const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10.5px] shrink-0" title="Saved Contact"></i>' : '';
-                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/90 dark:hover:bg-brand-500/20 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-full">${hasDistinctName ? `<span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span>${esc(info.name)}</span>${tickHtml}</span>` : ''}<span class="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 text-[11px] truncate"><span>&lt;${esc(info.email)}&gt;</span>${!hasDistinctName ? tickHtml : ''}</span></span>`;
+                    const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10px] shrink-0" title="Saved Contact"></i>' : '';
+                    const extraCls = idx >= maxInline ? 'pm-recip-extra hidden ' : '';
+                    const displayLabel = hasDistinctName ? info.name : info.email;
+                    const subEmail = (hasDistinctName && parsed.length <= 2)
+                        ? `<span class="text-slate-400 dark:text-slate-400 text-[10.5px] truncate max-w-[165px]">&lt;${esc(info.email)}&gt;</span>`
+                        : '';
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" title="${esc(hasDistinctName ? `${info.name} <${info.email}>` : info.email)}" onclick="event.stopPropagation()" class="${extraCls}pm-reader-recip-pill inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/85 dark:hover:bg-brand-500/20 border border-slate-200/75 dark:border-slate-700/75 text-[11px] leading-snug text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-[230px]"><span class="font-medium truncate">${esc(displayLabel)}</span>${tickHtml}${subEmail}</span>`;
                 }).join('');
-                return `<div class="flex items-start gap-2 text-[11.5px] leading-snug"><span class="w-8 pt-1 font-semibold uppercase text-[10px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">${chips}</div></div>`;
+                const moreBtnHtml = hasMore
+                    ? `<button type="button" data-more-cnt="${parsed.length - maxInline}" onclick="event.stopPropagation();app.toggleMsgRecipExpand(this)" class="px-1.5 py-0.2 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-emerald-300 font-semibold text-[10.5px] leading-snug shrink-0 transition-colors" title="Show or hide all ${parsed.length} recipients">+${parsed.length - maxInline} more</button>`
+                    : '';
+                return `<div class="pm-recip-collapse-wrap flex items-start gap-1.5 text-[11px] leading-tight"><span class="w-7 pt-0.5 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="pm-recip-pills-container flex-1 min-w-0 flex flex-wrap items-center gap-1">${chipsHtml}${moreBtnHtml}</div></div>`;
             },
 
             showContactHoverCard(anchorEl, email, fallbackName = '') {
@@ -2106,7 +2179,7 @@ export const uiReaderMethods = {
                 const q = `from:${email} OR to:${email}`;
                 document.getElementById('searchInput').value = q;
                 this.searchQuery = q;
-                this.activeSearchAccounts = this.getDefaultAdvSearchAccounts();
+                this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 this.activeKey = null;
                 document.getElementById('clearSearchBtn')?.classList.remove('hidden');
                 this.resetListScroll();
@@ -2211,11 +2284,12 @@ export const uiReaderMethods = {
                 if (!t) return;
                 this.parkInlineReplyBox();
 
-                const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam;
-                const isSnoozed = this.currentFolder === 'snoozed' || Boolean(t.snoozedUntil);
-                const hasAnyDraftMsg = Boolean(t.messages?.some(m => m.isDraft));
-                const isDraftView = this.currentFolder === 'drafts' || Boolean(t.isDraft) || (t.labelIds || []).includes('DRAFT') || hasAnyDraftMsg;
-                const allMsgsAreDrafts = (this.currentFolder === 'drafts' && (t.messages?.length || 0) <= 1) || Boolean(t.messages?.length && t.messages.every(m => m.isDraft));
+                const isScheduledView = Boolean(t._isScheduled || this.currentFolder === 'scheduled');
+                const inTrashOrSpam = !isScheduledView && (this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam);
+                const isSnoozed = !isScheduledView && (this.currentFolder === 'snoozed' || Boolean(t.snoozedUntil));
+                const hasAnyDraftMsg = !isScheduledView && Boolean(t.messages?.some(m => m.isDraft));
+                const isDraftView = !isScheduledView && (this.currentFolder === 'drafts' || Boolean(t.isDraft) || (t.labelIds || []).includes('DRAFT') || hasAnyDraftMsg);
+                const allMsgsAreDrafts = isScheduledView || (this.currentFolder === 'drafts' && (t.messages?.length || 0) <= 1) || Boolean(t.messages?.length && t.messages.every(m => m.isDraft));
 
                 const restoreBtn = document.getElementById('readerRestoreBtn');
                 restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
@@ -2224,6 +2298,17 @@ export const uiReaderMethods = {
                 const unsnoozeBtn = document.getElementById('readerUnsnoozeBtn');
                 unsnoozeBtn.classList.toggle('hidden', !isSnoozed);
                 unsnoozeBtn.classList.toggle('inline-flex', isSnoozed);
+
+                const undoSchedBtn = document.getElementById('readerUndoSchedBtn');
+                if (undoSchedBtn) {
+                    undoSchedBtn.classList.toggle('hidden', !isScheduledView);
+                    undoSchedBtn.classList.toggle('inline-flex', isScheduledView);
+                }
+                const delSchedBtn = document.getElementById('readerDeleteSchedBtn');
+                if (delSchedBtn) {
+                    delSchedBtn.classList.toggle('hidden', !isScheduledView);
+                    delSchedBtn.classList.toggle('inline-flex', isScheduledView);
+                }
 
                 const resumeDraftBtn = document.getElementById('readerResumeDraftBtn');
                 resumeDraftBtn.classList.toggle('hidden', !isDraftView);
@@ -2235,8 +2320,11 @@ export const uiReaderMethods = {
                     discardDraftBtn.classList.toggle('inline-flex', isDraftView);
                 }
 
-                document.getElementById('readerArchiveBtn').classList.toggle('hidden', inTrashOrSpam);
-                document.getElementById('readerDeleteBtn').title = (this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash';
+                document.getElementById('readerArchiveBtn').classList.toggle('hidden', inTrashOrSpam || isScheduledView);
+                document.getElementById('readerSnoozeBtn')?.classList.toggle('hidden', isScheduledView);
+                document.getElementById('readerDeleteBtn').title = isScheduledView
+                    ? 'Delete Scheduled Message'
+                    : ((this.currentFolder === 'trash' || t.inTrash) ? 'Delete Forever' : 'Move to Trash');
                 document.getElementById('readerImportantBtn').innerHTML = `<i class="${t.important ? 'ph-fill text-amber-500' : 'ph'} ph-bookmark-simple text-lg"></i>`;
 
                 const convLevelPinnedTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey && !tk.msgId);
@@ -2339,36 +2427,17 @@ export const uiReaderMethods = {
                     const bccRowHtml = m.bcc ? this.renderRecipientRowHtml('bcc', m.bcc) : '';
 
                     const isGenuineUserAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
-                    const standaloneImgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(x => x.att.previewUrl && isGenuineUserAtt(x.att));
-                    const imgPreviewsHtml = standaloneImgAtts.length ? `
-                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            ${standaloneImgAtts.map(({ att, aIdx }) => `
-                                <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800/60">
-                                    <img onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to open in separate viewer" src="${att.previewUrl}" alt="${esc(att.name)}" class="w-full max-h-80 object-contain bg-white dark:bg-slate-950 cursor-pointer">
-                                    <div class="px-3 py-1.5 flex items-center justify-between gap-2 text-xs border-t border-slate-200/70 dark:border-slate-700">
-                                        <span class="truncate font-medium text-slate-700 dark:text-slate-200">${esc(att.name)} <span class="text-[10px] text-slate-400">(${esc(att.size)})</span></span>
-                                        <div class="flex items-center gap-2 shrink-0">
-                                            <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Show</button>
-                                            <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline">Download</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    ` : '';
-
                     const genuineMsgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(({ att }) => isGenuineUserAtt(att));
                     const collapsedSideAttsHtml = (isCollapsed && genuineMsgAtts.length) ? `
                         <div class="pm-mini-att-rail flex flex-wrap items-center justify-end gap-1 max-w-full" onclick="event.stopPropagation()">
-                            ${genuineMsgAtts.map(({ att, aIdx }) => {
+                            ${genuineMsgAtts.slice(0, 3).map(({ att, aIdx }) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
                                 return `
-                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Preview ${esc(att.name)} (${esc(att.size)} • ${esc(fIcon.label)})" class="pm-mini-att-chip group/miniatt inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-[175px] sm:max-w-[195px]">
+                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Preview ${esc(att.name)} (${esc(att.size || '')} • ${esc(fIcon.label)})" class="pm-mini-att-chip group/miniatt inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-[165px] sm:max-w-[185px]">
                                     <span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0">
                                         <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i>
                                     </span>
-                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate min-w-0 max-w-[95px] sm:max-w-[115px]">${esc(att.name)}</span>
-                                    <span class="text-[9.5px] text-slate-400 dark:text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>
+                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate min-w-0 max-w-[88px] sm:max-w-[105px]">${esc(att.name)}</span>
                                     <button type="button" onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-4 h-4 rounded hover:bg-emerald-600 hover:text-white text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0 transition-colors" title="Show ${esc(att.name)}">
                                         <i class="ph-bold ph-eye text-[10px]"></i>
                                     </button>
@@ -2377,39 +2446,59 @@ export const uiReaderMethods = {
                                     </button>
                                 </div>`;
                             }).join('')}
+                            ${genuineMsgAtts.length > 3 ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">+${genuineMsgAtts.length - 3}</span>` : ''}
                         </div>
                     ` : '';
+                    const maxVisibleAtts = 4;
                     const attsHtml = genuineMsgAtts.length ? `
-                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2.5">
-                            ${genuineMsgAtts.map(({ att, aIdx }) => {
+                        <div class="pm-atts-strip-wrap mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                            ${genuineMsgAtts.map(({ att, aIdx }, visIdx) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                                const extraAttCls = visIdx >= maxVisibleAtts ? 'pm-att-extra hidden ' : '';
+                                const thumbOrIcon = att.previewUrl
+                                    ? `<img src="${att.previewUrl}" alt="" class="w-4 h-4 rounded object-cover shrink-0 border border-black/10 dark:border-white/15">`
+                                    : `<span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0"><i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[11px]"></i></span>`;
                                 return `
-                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Click to preview ${esc(att.name)} in separate viewer (does not auto-download)" class="pm-att-card group flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs cursor-pointer transition-colors max-w-full">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <span class="w-8 h-8 rounded-lg ${fIcon.bg} flex items-center justify-center shrink-0">
-                                            <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-base"></i>
-                                        </span>
-                                        <div class="min-w-0">
-                                            <div class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[180px] sm:max-w-[230px]">${esc(att.name)}</div>
-                                            <div class="text-[10px] text-slate-400">${esc(att.size)} &bull; ${esc(fIcon.label)}</div>
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-                                        <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] flex items-center gap-1 shadow-2xs" title="Show in separate viewer window / open in PC viewer">
-                                            <i class="ph-bold ph-eye text-xs"></i><span>Show</span>
+                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="${esc(att.name)} (${esc([att.size, fIcon.label].filter(Boolean).join(' • '))}) — Click to view" class="${extraAttCls}pm-att-card group inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer transition-colors max-w-full">
+                                    ${thumbOrIcon}
+                                    <span class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[145px] sm:max-w-[185px]">${esc(att.name)}</span>
+                                    ${att.size ? `<span class="text-[9.5px] text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>` : ''}
+                                    <div class="inline-flex items-center gap-0.5 ml-0.5 shrink-0" onclick="event.stopPropagation()">
+                                        <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] leading-tight inline-flex items-center gap-0.5" title="Show ${esc(att.name)}">
+                                            <i class="ph-bold ph-eye text-[10px]"></i><span>Show</span>
                                         </button>
-                                        <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-brand-600 hover:text-white text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 font-semibold text-[11px] flex items-center gap-1 transition-colors" title="Download ${esc(att.name)} to PC">
-                                            <i class="ph-bold ph-download-simple text-xs"></i><span>Download</span>
+                                        <button type="button" onclick="app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-5 h-5 rounded hover:bg-brand-600 hover:text-white text-slate-500 dark:text-slate-300 inline-flex items-center justify-center transition-colors" title="Download ${esc(att.name)}">
+                                            <i class="ph-bold ph-download-simple text-[11px]"></i>
                                         </button>
                                     </div>
-                                </div>
-                            `;
+                                </div>`;
                             }).join('')}
+                            ${genuineMsgAtts.length > maxVisibleAtts ? `<button type="button" data-more-cnt="${genuineMsgAtts.length - maxVisibleAtts}" onclick="event.stopPropagation();app.toggleMsgAttsExpand(this)" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-emerald-300 text-[10.5px] font-semibold transition-colors">+${genuineMsgAtts.length - maxVisibleAtts} more</button>` : ''}
+                        </div>
+                    ` : '';
+
+                    const scheduledBannerHtml = (isScheduledView && t._scheduledId) ? `
+                        <div class="mb-3 p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+                                <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i>Scheduled</span>
+                                <span>Queued to send on <strong>${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</strong></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="app.undoScheduledSend('${esc(t._scheduledId)}')" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 shadow-sm" title="Cancel scheduled send &amp; restore to Compose">
+                                    <i class="ph-bold ph-arrow-u-up-left"></i><span>Undo Send</span>
+                                </button>
+                                <button type="button" onclick="app.openRescheduleModal('${esc(t._scheduledId)}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold inline-flex items-center gap-1 transition-colors" title="Change scheduled date &amp; time">
+                                    <i class="ph-bold ph-clock"></i><span>Change Time</span>
+                                </button>
+                                <button type="button" onclick="app.deleteScheduledSend('${esc(t._scheduledId)}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-slate-800 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200 dark:border-rose-500/30 font-semibold inline-flex items-center gap-1 transition-colors" title="Delete permanently from Scheduled list">
+                                    <i class="ph-bold ph-trash"></i><span>Delete</span>
+                                </button>
+                            </div>
                         </div>
                     ` : '';
 
                     const draftBannerHtml = isDraftMsg ? `
-                        <div class="mb-3.5 p-3 rounded-xl bg-amber-50/90 dark:bg-emerald-500/15 border border-amber-200 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="mb-3 p-3 rounded-xl bg-amber-50/90 dark:bg-emerald-500/15 border border-amber-200 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex items-center gap-2 font-semibold text-amber-800 dark:text-emerald-300">
                                 <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold uppercase tracking-wider">Draft</span>
                                 <span>Unsent draft message — click Edit Draft to continue writing or send.</span>
@@ -2430,7 +2519,8 @@ export const uiReaderMethods = {
                             || (visibleMsgs.length === 1 ? convLevelPinnedTask : null))
                         : null;
                     return `
-                        <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}pm-msg-card bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} ${isCollapsed ? 'px-3.5 py-2.5 sm:px-4 sm:py-3' : 'p-4 sm:p-5'} shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-all">
+                        <article id="msgCard_${esc(m.id)}" class="${(this._activeJumpHighlight && this._activeJumpHighlight.ck === t.compositeKey && this._activeJumpHighlight.msgId === m.id && Date.now() < this._activeJumpHighlight.until) ? 'pm-reply-jump-highlight ' : ''}pm-msg-card bg-white dark:bg-slate-900 rounded-2xl border ${isDraftMsg ? 'border-brand-500 ring-1 ring-brand-500/30' : 'border-slate-200 dark:border-slate-800'} ${isCollapsed ? 'px-3.5 py-2.5 sm:px-4 sm:py-3' : 'p-3.5 sm:p-4'} shadow-2xs w-full max-w-full min-w-0 overflow-hidden transition-all">
+                            ${scheduledBannerHtml}
                             ${draftBannerHtml}
                             <div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5">
                                 <div onclick="app.toggleCollapseMsgCard('${esc(t.compositeKey)}','${esc(m.id)}')" class="flex items-start gap-3 min-w-[170px] flex-1 cursor-pointer">
@@ -2461,10 +2551,8 @@ export const uiReaderMethods = {
                                                 <span class="inline-flex items-center px-1.5 py-0.2 rounded-md bg-brand-50/90 dark:bg-emerald-500/15 text-brand-600 dark:text-emerald-400 font-semibold text-[11px] whitespace-nowrap shrink-0 group-hover/see:underline">&hellip;see more</span>
                                             </div>`;
                                         })() : `
-                                            <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 break-words whitespace-normal leading-snug">
-                                                <span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject || t.subject || '(No Subject)')}
-                                            </div>
-                                            <div class="space-y-1 pt-0.5">
+                                            ${(m.subject && t.subject && m.subject.trim() !== t.subject.trim()) ? `<div class="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 break-words whitespace-normal leading-tight"><span class="text-slate-400 dark:text-slate-500 font-medium">Subject:</span> ${esc(m.subject)}</div>` : ''}
+                                            <div class="space-y-0.5 pt-0.5">
                                                 ${m.to ? toRowHtml : (isDraftMsg ? '<div class="text-[11px] italic text-slate-400">To: (No recipient added yet)</div>' : toRowHtml)}
                                                 ${ccRowHtml}
                                                 ${bccRowHtml}
@@ -2480,7 +2568,7 @@ export const uiReaderMethods = {
                                             </button>
                                         ` : ''}
                                         <span class="text-[11px] text-slate-400 whitespace-nowrap mr-1 hidden sm:inline">${esc(m.timestamp)}</span>
-                                        ${!isDraftMsg ? `
+                                        ${(!isDraftMsg && !isScheduledView) ? `
                                             <button type="button" onclick="event.stopPropagation();app.openPinTaskModal('${esc(t.compositeKey)}','${esc(m.id)}')" class="p-1.5 rounded-lg ${msgPinnedTask ? 'bg-amber-100 dark:bg-amber-500/25 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/50' : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300'} inline-flex items-center justify-center transition-colors" title="${msgPinnedTask ? `Pinned: ${esc(msgPinnedTask.title)} — click to add another task` : 'Pin this reply/message to Work Tasks'}">
                                                 <i class="${msgPinnedTask ? 'ph-fill' : 'ph-bold'} ph-push-pin text-xs"></i>
                                             </button>
@@ -2496,15 +2584,14 @@ export const uiReaderMethods = {
                                 </div>
                             </div>
                             ${(() => {
-                                const foldQuote = !isDraftMsg && visibleMsgs.length > 1 && this.messageHasCollapsibleGmailQuote(m.bodyHtml);
-                                const loadingSkeleton = (!t.fullLoaded && this.currentFolder !== 'snoozed' && mVisIdx === visibleMsgs.length - 1)
+                                const foldQuote = !isDraftMsg && !isScheduledView && this.messageHasCollapsibleGmailQuote(m.bodyHtml);
+                                const loadingSkeleton = (!t.fullLoaded && this.currentFolder !== 'snoozed' && !isScheduledView && mVisIdx === visibleMsgs.length - 1)
                                     ? `<div class="mt-3 space-y-2 animate-pulse"><div class="h-2.5 w-3/4 rounded bg-slate-200/80 dark:bg-slate-800"></div><div class="h-2.5 w-1/2 rounded bg-slate-200/70 dark:bg-slate-800"></div></div>`
                                     : '';
-                                return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 max-w-full overflow-x-hidden break-words">
+                                return `<div class="${isCollapsed ? 'hidden' : ''} ${foldQuote ? 'pm-fold-gmail-quote' : ''} mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed min-w-0 max-w-full overflow-x-hidden break-words">
                                     ${m.bodyHtml}
                                     ${loadingSkeleton}
-                                    ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-xs leading-none tracking-widest inline-flex items-center transition-colors" title="Show / hide trimmed quoted history">&bull;&bull;&bull;</button>` : ''}
-                                    ${imgPreviewsHtml}
+                                    ${foldQuote ? `<button type="button" onclick="app.toggleMsgQuotedHistory(this)" class="mt-2 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-[11px] leading-none inline-flex items-center gap-1.5 transition-colors" title="Show or hide attached quoted mail history"><i class="ph-bold ph-dots-three"></i><span>Attached mail history</span></button>` : ''}
                                     ${attsHtml}
                                     ${(!isDraftMsg && visibleMsgs.length > 1) ? `
                                         <div class="${(this.inlineReplyState.open && this.inlineReplyState.threadKey === t.compositeKey && this.inlineReplyState.scope === 'msg' && this.inlineReplyState.msgId === m.id) ? 'hidden' : 'flex'} mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex-wrap items-center gap-2">
@@ -2583,8 +2670,8 @@ export const uiReaderMethods = {
             },
 
             messageHasCollapsibleGmailQuote(bodyHtml) {
-                if (!bodyHtml || !/gmail_quote/i.test(bodyHtml)) return false;
-                const qIdx = bodyHtml.search(/<div[^>]*class=["'][^"']*\bgmail_quote\b/i);
+                if (!bodyHtml || !/(gmail_quote|pm-fwd-history|divRplyFwdMsg)/i.test(bodyHtml)) return false;
+                const qIdx = bodyHtml.search(/<div[^>]*(?:class=["'][^"']*\b(?:gmail_quote|pm-fwd-history)\b|id=["']divRplyFwdMsg["'])/i);
                 if (qIdx <= 0) return false;
                 const aboveHtml = bodyHtml.slice(0, qIdx);
                 if (/<img\b/i.test(aboveHtml)) return true;
@@ -2595,7 +2682,9 @@ export const uiReaderMethods = {
             toggleMsgQuotedHistory(btnEl) {
                 const bodyWrap = btnEl?.parentElement?.querySelector?.('.gmail-html-body');
                 if (bodyWrap) {
-                    bodyWrap.classList.toggle('pm-show-quotes');
+                    const shown = bodyWrap.classList.toggle('pm-show-quotes');
+                    const spanEl = btnEl.querySelector('span');
+                    if (spanEl) spanEl.textContent = shown ? 'Hide attached mail history' : 'Attached mail history';
                     this.fitReaderContentToPane();
                 }
             },

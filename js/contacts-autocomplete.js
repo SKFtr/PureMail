@@ -758,10 +758,14 @@ export const contactsAutocompleteMethods = {
                 const { prefix, suffix } = this.getActiveTokenInfo(inputEl);
                 inputEl.value = `${prefix}${forcedOp}${item.email} ${suffix.trimStart()}`.trim();
                 document.getElementById('acDropdown')?.classList.add('hidden');
-                this.searchQuery = inputEl.value;
+                this.searchQuery = inputEl.value.trim();
+                this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 this.activeKey = null;
-                document.getElementById('clearSearchBtn')?.classList.remove('hidden');
-                this.loadCurrentMailbox();
+                if (this.quickTab !== 'all') this.setQuickTab('all');
+                document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !this.searchQuery);
+                this.resetListScroll();
+                this.resetReaderScroll();
+                this.loadCurrentMailbox(true);
             },
 
             pickAutocompleteItem(idx, runSearchIfSearchBox = true) {
@@ -804,10 +808,14 @@ export const contactsAutocompleteMethods = {
                     inputEl.value = runSearchIfSearchBox ? `${inserted} ${suffix.trimStart()}`.trim() : `${inserted} `;
                     dd.classList.add('hidden');
                     document.getElementById('clearSearchBtn')?.classList.toggle('hidden', !inputEl.value.trim());
+                    this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                     if (runSearchIfSearchBox) {
                         this.searchQuery = inputEl.value.trim();
                         this.activeKey = null;
-                        this.loadCurrentMailbox();
+                        if (this.quickTab !== 'all') this.setQuickTab('all');
+                        this.resetListScroll();
+                        this.resetReaderScroll();
+                        this.loadCurrentMailbox(true);
                     } else {
                         inputEl.focus();
                     }

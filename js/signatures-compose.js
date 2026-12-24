@@ -1455,7 +1455,7 @@ export const signaturesComposeMethods = {
                 });
             },
 
-            async dispatchRawEmail(payload, optHandle = null) {
+            async dispatchRawEmail(payload, optHandle = null, opts = {}) {
                 try {
                     if (payload.attachments?.some(a => !a.base64Data)) {
                         payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
@@ -1569,29 +1569,456 @@ export const signaturesComposeMethods = {
                         await syncSentThread(1);
                     }
                     if (this.currentFolder === 'sent' && !payload.threadId) await this.loadCurrentMailbox(true);
+                    return true;
                 } catch (err) {
                     if (optHandle) optHandle.rollback();
-                    this.toast(`Send failed: ${err.message}`);
+                    if (!opts?.silentError) this.toast(`Send failed: ${err.message}`);
+                    return false;
                 }
             },
 
+            // =====================================================================
+            // RELIABLE EXACT-TIME SCHEDULED SEND ENGINE + SCHEDULED MAILBOX VIEW
+            // =====================================================================
+            async ensureScheduledPayloadsHydrated() {
+                if (!this._scheduledPayloadsMap) this._scheduledPayloadsMap = new Map();
+                if (this._scheduledPayloadsHydrated) return this._scheduledPayloadsMap;
+                try {
+                    const stored = await FastDB.get('pm_scheduled_payloads_v1');
+                    if (stored && typeof stored === 'object') {
+                        Object.entries(stored).forEach(([id, pl]) => {
+                            if (id && pl && !this._scheduledPayloadsMap.has(id)) {
+                                this._scheduledPayloadsMap.set(id, pl);
+                            }
+                        });
+                    }
+                } catch (_) {}
+                this._scheduledPayloadsHydrated = true;
+                return this._scheduledPayloadsMap;
+            },
+
+            async persistScheduledPayloadsMap() {
+                if (!this._scheduledPayloadsMap) return;
+                const activeIds = new Set((this.meta.scheduled || []).map(s => s?.id).filter(Boolean));
+                const obj = {};
+                this._scheduledPayloadsMap.forEach((val, key) => {
+                    if (activeIds.has(key)) obj[key] = val;
+                    else this._scheduledPayloadsMap.delete(key);
+                });
+                try {
+                    await FastDB.set('pm_scheduled_payloads_v1', obj);
+                } catch (_) {}
+            },
+
+            getActiveScheduledItems(scope = this.accountScope) {
+                const delSet = new Set(this.meta.deletedScheduledIds || []);
+                const scLow = String(scope || 'ALL').toLowerCase();
+                return (this.meta.scheduled || [])
+                    .filter(s => {
+                        if (!s || !s.id || delSet.has(s.id)) return false;
+                        const owner = String(s.accountEmail || s.payload?.fromEmail || '').toLowerCase();
+                        if (scope && scope !== 'ALL' && owner && owner !== scLow) return false;
+                        return true;
+                    })
+                    .sort((a, b) => Number(a.sendAt || 0) - Number(b.sendAt || 0));
+            },
+
+            resolveScheduledItemFullPayload(item) {
+                if (!item) return null;
+                const full = this._scheduledPayloadsMap?.get?.(item.id) || null;
+                const base = item.payload || {};
+                if (!full) return { ...base };
+                return {
+                    ...base,
+                    ...full,
+                    attachments: Array.isArray(full.attachments) && full.attachments.length
+                        ? full.attachments
+                        : (Array.isArray(base.attachments) ? base.attachments : [])
+                };
+            },
+
+            buildScheduledVirtualThreads(scope = this.accountScope) {
+                const items = this.getActiveScheduledItems(scope);
+                return items.map(item => {
+                    const pl = this.resolveScheduledItemFullPayload(item) || {};
+                    const fromEmail = pl.fromEmail || item.accountEmail || this.accounts[0]?.email || '';
+                    const acc = this.accounts.find(a => a.email.toLowerCase() === fromEmail.toLowerCase());
+                    const fromName = pl.fromName || acc?.displayName || fromEmail.split('@')[0] || 'Me';
+                    const ck = `${fromEmail}::sched_${item.id}`;
+                    const rawBody = pl.htmlBody || '<p></p>';
+                    const plainTxt = (pl.snippet || extractPlainVisibleTextFromHtml(rawBody) || '').replace(/\s+/g, ' ').trim();
+                    const atts = Array.isArray(pl.attachments) && pl.attachments.length
+                        ? pl.attachments
+                        : (Array.isArray(pl.attMeta) ? pl.attMeta : []);
+                    const sendAtMs = Number(item.sendAt || Date.now());
+                    const timeStr = formatInboxDateTime(sendAtMs);
+
+                    return {
+                        id: `sched_${item.id}`,
+                        compositeKey: ck,
+                        accountEmail: fromEmail,
+                        subject: pl.subject || '(No Subject)',
+                        snippet: plainTxt || '(No message text)',
+                        lastDate: sendAtMs,
+                        timeShort: timeStr,
+                        unread: false,
+                        starred: false,
+                        important: false,
+                        isDraft: false,
+                        inTrash: false,
+                        inSpam: false,
+                        hasAttachment: atts.length > 0,
+                        labelIds: ['SCHEDULED'],
+                        category: 'PRIMARY',
+                        fullLoaded: true,
+                        schemaV: 2,
+                        _isScheduled: true,
+                        _scheduledId: item.id,
+                        _scheduledSendAt: sendAtMs,
+                        messages: [{
+                            id: `sched_msg_${item.id}`,
+                            threadId: `sched_${item.id}`,
+                            senderName: fromName,
+                            senderEmail: fromEmail,
+                            to: pl.to || '',
+                            cc: pl.cc || '',
+                            bcc: pl.bcc || '',
+                            subject: pl.subject || '(No Subject)',
+                            snippet: plainTxt,
+                            plainBodyText: plainTxt,
+                            bodyHtml: `<div class="gmail-html-body">${rawBody}</div>`,
+                            internalDate: sendAtMs,
+                            timestamp: `Scheduled for ${timeStr}`,
+                            attachments: atts,
+                            labelIds: ['SCHEDULED'],
+                            isDraft: false
+                        }]
+                    };
+                });
+            },
+
+            armScheduledSendTimer() {
+                if (this._schedExactTimer) {
+                    clearTimeout(this._schedExactTimer);
+                    this._schedExactTimer = null;
+                }
+                const delSet = new Set(this.meta.deletedScheduledIds || []);
+                const pending = (this.meta.scheduled || []).filter(s => s && s.id && !delSet.has(s.id));
+                if (!pending.length) return;
+
+                const now = Date.now();
+                let nextAt = Infinity;
+                for (const s of pending) {
+                    const effAt = Math.max(Number(s.sendAt || 0), Number(s._retryAfter || 0));
+                    if (effAt < nextAt) nextAt = effAt;
+                }
+                if (!isFinite(nextAt)) return;
+
+                const delayMs = nextAt <= now ? 120 : Math.min(nextAt - now + 100, 30000);
+                this._schedExactTimer = setTimeout(() => {
+                    this._schedExactTimer = null;
+                    this.dispatchDueScheduled();
+                }, delayMs);
+            },
+
+            formatLocalIsoDate(d) {
+                const yr = d.getFullYear();
+                const mo = String(d.getMonth() + 1).padStart(2, '0');
+                const da = String(d.getDate()).padStart(2, '0');
+                return `${yr}-${mo}-${da}`;
+            },
+
+            formatLocalIsoTime(d) {
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                return `${hh}:${mm}`;
+            },
+
+            populateSchedulePresetDropdown() {
+                const sel = document.getElementById('schedPresetSelect');
+                if (!sel) return;
+                const now = new Date();
+                const fmtShort = (dt) => dt.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+                const fmtTimeOnly = (dt) => dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+                const opts = [{ val: '', label: '' }];
+                opts.push({ val: 'm15', label: `In 15 minutes (${fmtTimeOnly(new Date(now.getTime() + 15 * 60000))})` });
+                opts.push({ val: 'm30', label: `In 30 minutes (${fmtTimeOnly(new Date(now.getTime() + 30 * 60000))})` });
+                opts.push({ val: 'h1', label: `In 1 hour (${fmtTimeOnly(new Date(now.getTime() + 3600000))})` });
+                opts.push({ val: 'h2', label: `In 2 hours (${fmtTimeOnly(new Date(now.getTime() + 2 * 3600000))})` });
+                opts.push({ val: 'h4', label: `In 4 hours (${fmtTimeOnly(new Date(now.getTime() + 4 * 3600000))})` });
+
+                const today17 = new Date(now); today17.setHours(17, 0, 0, 0);
+                if (today17.getTime() > now.getTime() + 10 * 60000) {
+                    opts.push({ val: 'today17', label: `Later today (${fmtTimeOnly(today17)})` });
+                }
+                const tonight20 = new Date(now); tonight20.setHours(20, 0, 0, 0);
+                if (tonight20.getTime() > now.getTime() + 10 * 60000) {
+                    opts.push({ val: 'tonight20', label: `Tonight (${fmtTimeOnly(tonight20)})` });
+                }
+
+                const tmrw9 = new Date(now); tmrw9.setDate(tmrw9.getDate() + 1); tmrw9.setHours(9, 0, 0, 0);
+                opts.push({ val: 'tmrw9', label: `Tomorrow morning (${fmtShort(tmrw9)})` });
+
+                const tmrw14 = new Date(now); tmrw14.setDate(tmrw14.getDate() + 1); tmrw14.setHours(14, 0, 0, 0);
+                opts.push({ val: 'tmrw14', label: `Tomorrow afternoon (${fmtShort(tmrw14)})` });
+
+                const tmrw18 = new Date(now); tmrw18.setDate(tmrw18.getDate() + 1); tmrw18.setHours(18, 0, 0, 0);
+                opts.push({ val: 'tmrw18', label: `Tomorrow evening (${fmtShort(tmrw18)})` });
+
+                const nextMon = new Date(now);
+                const daysUntilMon = ((8 - nextMon.getDay()) % 7) || 7;
+                nextMon.setDate(nextMon.getDate() + daysUntilMon);
+                nextMon.setHours(9, 0, 0, 0);
+                opts.push({ val: 'nextmon9', label: `Next Monday morning (${fmtShort(nextMon)})` });
+
+                const days3 = new Date(now); days3.setDate(days3.getDate() + 3); days3.setHours(9, 0, 0, 0);
+                opts.push({ val: 'days3_9', label: `In 3 days (${fmtShort(days3)})` });
+
+                const week1 = new Date(now); week1.setDate(week1.getDate() + 7); week1.setHours(9, 0, 0, 0);
+                opts.push({ val: 'week1_9', label: `Next week (${fmtShort(week1)})` });
+
+                sel.innerHTML = opts.map(o => `<option value="${o.val}">${esc(o.label)}</option>`).join('');
+                sel.value = '';
+            },
+
+            resolvePresetDateObj(presetCode) {
+                const now = new Date();
+                if (!presetCode) return null;
+                if (presetCode === 'm15') return new Date(now.getTime() + 15 * 60000);
+                if (presetCode === 'm30') return new Date(now.getTime() + 30 * 60000);
+                if (presetCode === 'h1') return new Date(now.getTime() + 3600000);
+                if (presetCode === 'h2') return new Date(now.getTime() + 2 * 3600000);
+                if (presetCode === 'h4') return new Date(now.getTime() + 4 * 3600000);
+                if (presetCode === 'today17') { const d = new Date(now); d.setHours(17, 0, 0, 0); return d; }
+                if (presetCode === 'tonight20') { const d = new Date(now); d.setHours(20, 0, 0, 0); return d; }
+                if (presetCode === 'tmrw9') { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; }
+                if (presetCode === 'tmrw14') { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(14, 0, 0, 0); return d; }
+                if (presetCode === 'tmrw18') { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return d; }
+                if (presetCode === 'nextmon9') {
+                    const d = new Date(now);
+                    const add = ((8 - d.getDay()) % 7) || 7;
+                    d.setDate(d.getDate() + add);
+                    d.setHours(9, 0, 0, 0);
+                    return d;
+                }
+                if (presetCode === 'days3_9') { const d = new Date(now); d.setDate(d.getDate() + 3); d.setHours(9, 0, 0, 0); return d; }
+                if (presetCode === 'week1_9') { const d = new Date(now); d.setDate(d.getDate() + 7); d.setHours(9, 0, 0, 0); return d; }
+                return null;
+            },
+
+            parseManualScheduleInputsMs() {
+                const dVal = (document.getElementById('schedDateIn')?.value || '').trim();
+                const tVal = (document.getElementById('schedTimeIn')?.value || '').trim();
+                if (!dVal || !tVal) return null;
+                const dm = dVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                const tm = tVal.match(/^(\d{1,2}):(\d{2})/);
+                if (!dm || !tm) return null;
+                const dt = new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), Number(tm[1]), Number(tm[2]), 0, 0);
+                const ms = dt.getTime();
+                return isNaN(ms) ? null : ms;
+            },
+
+            updateSchedulePreviewHint() {
+                const hint = document.getElementById('schedPreviewHint');
+                if (!hint) return;
+                const dVal = (document.getElementById('schedDateIn')?.value || '').trim();
+                const tVal = (document.getElementById('schedTimeIn')?.value || '').trim();
+                if (!dVal && !tVal) {
+                    hint.className = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 leading-snug';
+                    hint.textContent = 'Select a date & time above or choose a quick option from the dropdown.';
+                    return;
+                }
+                if (dVal && !tVal) {
+                    hint.className = 'px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-[11px] text-amber-700 dark:text-amber-300 font-medium leading-snug';
+                    hint.textContent = 'Please also pick a send time above.';
+                    return;
+                }
+                const ms = this.parseManualScheduleInputsMs();
+                if (!ms) {
+                    hint.textContent = 'Select a valid date and time.';
+                    return;
+                }
+                if (ms <= Date.now() + 5000) {
+                    hint.className = 'px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-[11px] text-rose-600 dark:text-rose-300 font-semibold leading-snug';
+                    hint.textContent = 'Selected time is in the past — pick a future date & time.';
+                    return;
+                }
+                const niceStr = new Date(ms).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+                hint.className = 'px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold leading-snug';
+                hint.textContent = `Will send automatically on ${niceStr}`;
+            },
+
+            clearScheduleModalInputs() {
+                const dIn = document.getElementById('schedDateIn');
+                const tIn = document.getElementById('schedTimeIn');
+                const pSel = document.getElementById('schedPresetSelect');
+                if (dIn) dIn.value = '';
+                if (tIn) tIn.value = '';
+                if (pSel) pSel.value = '';
+                this.updateSchedulePreviewHint();
+            },
+
+            applySchedulePresetDropdown(presetVal) {
+                const dt = this.resolvePresetDateObj(presetVal);
+                if (!dt) {
+                    this.updateSchedulePreviewHint();
+                    return;
+                }
+                const dIn = document.getElementById('schedDateIn');
+                const tIn = document.getElementById('schedTimeIn');
+                if (dIn) dIn.value = this.formatLocalIsoDate(dt);
+                if (tIn) tIn.value = this.formatLocalIsoTime(dt);
+                this.updateSchedulePreviewHint();
+            },
+
+            onScheduleManualInput(changedField = '') {
+                const pSel = document.getElementById('schedPresetSelect');
+                if (pSel) pSel.value = '';
+                const dIn = document.getElementById('schedDateIn');
+                const tIn = document.getElementById('schedTimeIn');
+                // If user picked a time first while date was blank, auto-fill today (or tomorrow if that time already passed today)
+                if (changedField === 'time' && tIn?.value && dIn && !dIn.value) {
+                    const now = new Date();
+                    const tm = tIn.value.match(/^(\d{1,2}):(\d{2})/);
+                    const candidate = new Date(now);
+                    if (tm) {
+                        candidate.setHours(Number(tm[1]), Number(tm[2]), 0, 0);
+                        if (candidate.getTime() <= now.getTime() + 15000) {
+                            candidate.setDate(candidate.getDate() + 1);
+                        }
+                    }
+                    dIn.value = this.formatLocalIsoDate(candidate);
+                }
+                this.updateSchedulePreviewHint();
+            },
+
             openScheduleModal(target) {
+                if (target === 'compose') {
+                    const toVal = this.getRecipientFieldValue('compTo');
+                    if (!toVal) { this.toast('Add at least one recipient in To before scheduling'); return; }
+                } else if (target === 'inline' && this.replyMode === 'forward') {
+                    const fTo = this.getRecipientFieldValue('inlineFwdTo');
+                    const fCc = this.getRecipientFieldValue('inlineFwdCc');
+                    const fBcc = this.getRecipientFieldValue('inlineFwdBcc');
+                    if (!fTo && !fCc && !fBcc) { this.toast('Enter a recipient in To, Cc, or Bcc before scheduling'); return; }
+                }
                 this.scheduleTarget = target;
+                this._rescheduleItemId = null;
+                const titleEl = document.getElementById('schedModalTitleText');
+                const btnLbl = document.getElementById('schedSubmitBtnLabel');
+                if (titleEl) titleEl.textContent = 'Schedule Send';
+                if (btnLbl) btnLbl.textContent = 'Schedule Message';
+
+                const dIn = document.getElementById('schedDateIn');
+                if (dIn) dIn.min = this.formatLocalIsoDate(new Date());
+                this.populateSchedulePresetDropdown();
+                this.clearScheduleModalInputs();
+                this.openModal('scheduleModal');
+            },
+
+            openRescheduleModal(schedId) {
+                const item = (this.meta.scheduled || []).find(s => s && s.id === schedId);
+                if (!item) return;
+                this.scheduleTarget = 'reschedule';
+                this._rescheduleItemId = schedId;
+                const titleEl = document.getElementById('schedModalTitleText');
+                const btnLbl = document.getElementById('schedSubmitBtnLabel');
+                if (titleEl) titleEl.textContent = 'Reschedule Send Time';
+                if (btnLbl) btnLbl.textContent = 'Update Schedule';
+
+                const dIn = document.getElementById('schedDateIn');
+                const tIn = document.getElementById('schedTimeIn');
+                if (dIn) dIn.min = this.formatLocalIsoDate(new Date());
+                this.populateSchedulePresetDropdown();
+                const curDt = new Date(Number(item.sendAt || Date.now() + 3600000));
+                if (dIn) dIn.value = this.formatLocalIsoDate(curDt);
+                if (tIn) tIn.value = this.formatLocalIsoTime(curDt);
+                this.updateSchedulePreviewHint();
                 this.openModal('scheduleModal');
             },
 
             async commitSchedule(sendAtMs) {
+                if (!sendAtMs || isNaN(sendAtMs) || sendAtMs <= Date.now() + 5000) {
+                    this.toast('Please select a future date and time');
+                    return;
+                }
+                await this.ensureScheduledPayloadsHydrated();
+
+                if (this.scheduleTarget === 'reschedule' && this._rescheduleItemId) {
+                    const item = (this.meta.scheduled || []).find(s => s && s.id === this._rescheduleItemId);
+                    if (!item) { this.closeModal('scheduleModal'); return; }
+                    item.sendAt = sendAtMs;
+                    delete item._retryAfter;
+                    this._rescheduleItemId = null;
+                    this.saveMeta(true);
+                    this.armScheduledSendTimer();
+                    this.closeModal('scheduleModal');
+                    this.renderSidebar();
+                    if (this.currentFolder === 'scheduled') {
+                        this.threads = this.buildScheduledVirtualThreads();
+                        this.renderThreadList();
+                        if (this.activeKey) this.renderReader();
+                    }
+                    this.toast(`Rescheduled for ${formatInboxDateTime(sendAtMs)}`);
+                    return;
+                }
+
                 const payload = this.scheduleTarget === 'compose' ? this.buildComposePayload() : await this.buildInlinePayload();
                 if (!payload) return;
                 if (payload.attachments?.some(a => !a.base64Data)) {
                     payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
                 }
-                this.meta.scheduled.push({ id: 'sch_' + Date.now(), sendAt: sendAtMs, payload });
-                this.saveMeta();
+
+                const schedId = `sch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                this._scheduledPayloadsMap.set(schedId, { ...payload });
+
+                const plainPreview = (extractPlainVisibleTextFromHtml(payload.htmlBody || '') || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+                const slimPayload = {
+                    fromEmail: payload.fromEmail,
+                    fromName: payload.fromName,
+                    to: payload.to || '',
+                    cc: payload.cc || '',
+                    bcc: payload.bcc || '',
+                    subject: payload.subject || '(No Subject)',
+                    htmlBody: (payload.htmlBody && payload.htmlBody.length <= 45000) ? payload.htmlBody : '',
+                    quotedReplyHtml: (payload.quotedReplyHtml && payload.quotedReplyHtml.length <= 20000) ? payload.quotedReplyHtml : '',
+                    snippet: plainPreview,
+                    threadId: payload.threadId || null,
+                    draftId: payload.draftId || null,
+                    draftMessageId: payload.draftMessageId || null,
+                    compositeKey: payload.compositeKey || null,
+                    inReplyTo: payload.inReplyTo || '',
+                    references: payload.references || '',
+                    attMeta: (payload.attachments || []).map(a => ({ name: a.name, size: a.size, mimeType: a.mimeType }))
+                };
+
+                if (!Array.isArray(this.meta.scheduled)) this.meta.scheduled = [];
+                this.meta.scheduled.push({
+                    id: schedId,
+                    sendAt: sendAtMs,
+                    createdAt: Date.now(),
+                    accountEmail: payload.fromEmail,
+                    payload: slimPayload
+                });
+
+                await this.persistScheduledPayloadsMap();
+                this.saveMeta(true);
+                this.armScheduledSendTimer();
+
                 this.closeModal('scheduleModal');
                 if (this.scheduleTarget === 'compose') this.closeCompose();
                 else this.closeInlineReplyBox(true);
-                this.toast(`Scheduled for ${new Date(sendAtMs).toLocaleString()}`);
+
+                this.renderSidebar();
+                if (this.currentFolder === 'scheduled') {
+                    this.threads = this.buildScheduledVirtualThreads();
+                    this.renderThreadList();
+                }
+
+                this.toast(`Scheduled for ${formatInboxDateTime(sendAtMs)}`, () => {
+                    this.undoScheduledSend(schedId);
+                });
             },
 
             scheduleInHours(hrs) { this.commitSchedule(Date.now() + hrs * 3600 * 1000); },
@@ -1604,18 +2031,169 @@ export const signaturesComposeMethods = {
             },
 
             scheduleCustom() {
-                const val = document.getElementById('schedDateTime').value;
-                if (!val) { this.toast('Pick a date and time'); return; }
-                this.commitSchedule(new Date(val).getTime());
+                const dVal = (document.getElementById('schedDateIn')?.value || '').trim();
+                const tVal = (document.getElementById('schedTimeIn')?.value || '').trim();
+                if (!dVal || !tVal) {
+                    this.toast(!dVal && !tVal ? 'Select a date & time or choose from Quick Schedule Options' : (!dVal ? 'Please select a send date' : 'Please select a send time'));
+                    return;
+                }
+                const targetMs = this.parseManualScheduleInputsMs();
+                if (!targetMs || targetMs <= Date.now() + 5000) {
+                    this.toast('Please pick a future date and time');
+                    return;
+                }
+                this.commitSchedule(targetMs);
+            },
+
+            removeScheduledRecordPermanently(schedId) {
+                if (!schedId) return null;
+                const item = (this.meta.scheduled || []).find(s => s && s.id === schedId) || null;
+                const fullPayload = item ? this.resolveScheduledItemFullPayload(item) : (this._scheduledPayloadsMap?.get?.(schedId) || null);
+
+                this.meta.scheduled = (this.meta.scheduled || []).filter(s => s && s.id !== schedId);
+                const delSet = new Set(this.meta.deletedScheduledIds || []);
+                delSet.add(schedId);
+                this.meta.deletedScheduledIds = [...delSet].slice(-400);
+
+                if (this._scheduledPayloadsMap) this._scheduledPayloadsMap.delete(schedId);
+                this.persistScheduledPayloadsMap();
+                this.saveMeta(true);
+                this.armScheduledSendTimer();
+
+                const closedActive = Boolean(this.activeKey && this.activeKey.endsWith(`::sched_${schedId}`));
+                if (closedActive) {
+                    this.activeKey = null;
+                    this.readerOnlyMode = false;
+                }
+                this.minimizedThreads = (this.minimizedThreads || []).filter(k => !k.endsWith(`::sched_${schedId}`));
+                for (const k of [...this.selectedKeys]) {
+                    if (k.endsWith(`::sched_${schedId}`)) this.selectedKeys.delete(k);
+                }
+
+                if (this.currentFolder === 'scheduled') {
+                    this.threads = this.buildScheduledVirtualThreads();
+                    this.updateSplitPaneLayout();
+                    this.renderThreadList();
+                } else if (closedActive) {
+                    this.updateSplitPaneLayout();
+                }
+                this.renderSidebar();
+                this.renderMinimizedDock();
+                return fullPayload;
+            },
+
+            async undoScheduledSend(schedId) {
+                await this.ensureScheduledPayloadsHydrated();
+                const restoredPayload = this.removeScheduledRecordPermanently(schedId);
+                if (!restoredPayload) {
+                    this.toast('Scheduled message was already sent or removed');
+                    return;
+                }
+                this.openCompose({
+                    fromEmail: restoredPayload.fromEmail,
+                    to: restoredPayload.to || '',
+                    cc: restoredPayload.cc || '',
+                    bcc: restoredPayload.bcc || '',
+                    subject: restoredPayload.subject || '',
+                    bodyHtml: restoredPayload.htmlBody || '<p><br></p>',
+                    attachments: Array.isArray(restoredPayload.attachments) ? restoredPayload.attachments : [],
+                    threadId: restoredPayload.threadId || null,
+                    draftId: restoredPayload.draftId || null,
+                    draftMessageId: restoredPayload.draftMessageId || null,
+                    compositeKey: restoredPayload.compositeKey || null,
+                    inReplyTo: restoredPayload.inReplyTo || '',
+                    references: restoredPayload.references || '',
+                    quotedReplyHtml: restoredPayload.quotedReplyHtml || ''
+                });
+                this.toast('Scheduled send canceled — restored to Compose');
+            },
+
+            async deleteScheduledSend(schedId, skipConfirm = false) {
+                await this.ensureScheduledPayloadsHydrated();
+                const item = (this.meta.scheduled || []).find(s => s && s.id === schedId);
+                if (!item) return;
+                const subj = item.payload?.subject || '(No Subject)';
+                const doDelete = () => {
+                    this.removeScheduledRecordPermanently(schedId);
+                    this.toast(`Deleted scheduled message "${subj}"`);
+                };
+                if (skipConfirm) {
+                    doDelete();
+                } else {
+                    this.confirm('Delete Scheduled Message?', `Cancel and permanently delete "${subj}" from your Scheduled sending list?`, doDelete);
+                }
+            },
+
+            undoActiveScheduledFromReader() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey);
+                const sid = t?._scheduledId || (this.activeKey?.includes('::sched_') ? this.activeKey.split('::sched_')[1] : '');
+                if (sid) this.undoScheduledSend(sid);
+            },
+
+            deleteActiveScheduledFromReader() {
+                const t = this.threads.find(x => x.compositeKey === this.activeKey);
+                const sid = t?._scheduledId || (this.activeKey?.includes('::sched_') ? this.activeKey.split('::sched_')[1] : '');
+                if (sid) this.deleteScheduledSend(sid, false);
             },
 
             async dispatchDueScheduled() {
+                if (this._dispatchingScheduled || !this.accounts.length) return;
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    this.armScheduledSendTimer();
+                    return;
+                }
+                await this.ensureScheduledPayloadsHydrated();
+                if (!this._inFlightScheduledIds) this._inFlightScheduledIds = new Set();
+
                 const now = Date.now();
-                const due = (this.meta.scheduled || []).filter(s => s.sendAt <= now);
-                if (!due.length) return;
-                this.meta.scheduled = this.meta.scheduled.filter(s => s.sendAt > now);
-                this.saveMeta();
-                for (const item of due) await this.dispatchRawEmail(item.payload);
+                const delSet = new Set(this.meta.deletedScheduledIds || []);
+                const due = (this.meta.scheduled || []).filter(s =>
+                    s && s.id &&
+                    !delSet.has(s.id) &&
+                    !this._inFlightScheduledIds.has(s.id) &&
+                    Number(s.sendAt || 0) <= now &&
+                    Number(s._retryAfter || 0) <= now
+                );
+
+                if (!due.length) {
+                    this.armScheduledSendTimer();
+                    return;
+                }
+
+                this._dispatchingScheduled = true;
+                try {
+                    for (const item of due) {
+                        // Re-verify item wasn't undone/deleted while an earlier due item was sending
+                        const stillQueued = (this.meta.scheduled || []).some(s => s && s.id === item.id);
+                        if (!stillQueued || (this.meta.deletedScheduledIds || []).includes(item.id)) continue;
+
+                        const fullPayload = this.resolveScheduledItemFullPayload(item);
+                        const fromEmail = fullPayload?.fromEmail || item.accountEmail || '';
+                        const acc = this.accounts.find(a => a.email.toLowerCase() === fromEmail.toLowerCase());
+                        if (!acc || !fullPayload?.to) {
+                            item._retryAfter = Date.now() + 25000;
+                            continue;
+                        }
+
+                        this._inFlightScheduledIds.add(item.id);
+                        try {
+                            if (!acc.expiresAt || acc.expiresAt - Date.now() < 6 * 60 * 1000) {
+                                await this.silentRenewToken(acc).catch(() => false);
+                            }
+                            const sentOk = await this.dispatchRawEmail(fullPayload, null, { silentError: false });
+                            if (sentOk) {
+                                this.removeScheduledRecordPermanently(item.id);
+                            } else {
+                                item._retryAfter = Date.now() + 20000;
+                            }
+                        } finally {
+                            this._inFlightScheduledIds.delete(item.id);
+                        }
+                    }
+                } finally {
+                    this._dispatchingScheduled = false;
+                    this.armScheduledSendTimer();
+                }
             },
 
 };

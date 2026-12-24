@@ -706,9 +706,18 @@ export const authFoldersFiltersMethods = {
             getOrderedSystemFolders() {
                 const defaultIds = SYSTEM_FOLDERS.map(f => f.id);
                 const savedOrder = Array.isArray(this.meta.folderOrder) ? this.meta.folderOrder : [];
-                const validSaved = savedOrder.filter(id => defaultIds.includes(id));
-                const missing = defaultIds.filter(id => !validSaved.includes(id));
-                const fullOrder = [...validSaved, ...missing];
+                const fullOrder = savedOrder.filter(id => defaultIds.includes(id));
+                defaultIds.forEach(id => {
+                    if (!fullOrder.includes(id)) {
+                        if (id === 'scheduled') {
+                            const spamIdx = fullOrder.indexOf('spam');
+                            if (spamIdx >= 0) fullOrder.splice(spamIdx, 0, 'scheduled');
+                            else fullOrder.push('scheduled');
+                        } else {
+                            fullOrder.push(id);
+                        }
+                    }
+                });
                 return fullOrder.map(id => SYSTEM_FOLDERS.find(f => f.id === id)).filter(Boolean);
             },
 
