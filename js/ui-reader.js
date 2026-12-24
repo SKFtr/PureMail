@@ -652,7 +652,7 @@ export const uiReaderMethods = {
                         return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTaskForRow.title)}">${openTaskForRow.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}${dueBadge ? `<span>${esc(dueBadge)}</span>` : ''}</span>`;
                     })() : '';
                     const schedChipHtml = rowIsScheduled
-                        ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i><span>Sends ${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</span></span>`
+                        ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i><span>Sends ${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</span></span>${t._cloudQueued ? `<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold inline-flex items-center gap-0.5" title="Synced to Cloudflare Worker — sends 24/7 even when PC is off"><i class="ph-fill ph-cloud-check"></i><span>Cloud 24/7</span></span>` : ''}`
                         : '';
                     const hasBottomMetaRow = Boolean(
                         showAccBadge || locChip || folderChips || attMatchChip || catChip ||
@@ -2481,6 +2481,7 @@ export const uiReaderMethods = {
                         <div class="mb-3 p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
                                 <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i>Scheduled</span>
+                                ${t._cloudQueued ? `<span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold inline-flex items-center gap-1" title="Will send automatically from Cloudflare even if PureMail is closed or PC is off"><i class="ph-fill ph-cloud-check"></i>24/7 Cloud Offline</span>` : ''}
                                 <span>Queued to send on <strong>${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</strong></span>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">

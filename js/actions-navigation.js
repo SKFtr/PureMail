@@ -508,6 +508,11 @@ export const actionsNavigationMethods = {
                         await this.ensureScheduledPayloadsHydrated();
                         const sids = keys.map(ck => ck.includes('::sched_') ? ck.split('::sched_')[1] : '').filter(Boolean);
                         this.selectedKeys.clear();
+                        if (this.hasCloudWorkerConfigured?.()) {
+                            await Promise.all(sids.map(sid =>
+                                this.cloudWorkerFetch(`/jobs/${encodeURIComponent(sid)}`, { method: 'DELETE' }).catch(() => null)
+                            ));
+                        }
                         sids.forEach(sid => this.removeScheduledRecordPermanently(sid));
                         this.syncBulkBarUI();
                         this.toast(`Deleted ${sids.length} scheduled message(s)`);

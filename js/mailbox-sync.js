@@ -1269,6 +1269,9 @@ export const mailboxSyncMethods = {
                     await this.ensureScheduledPayloadsHydrated();
                     this.threads = this.buildScheduledVirtualThreads(this.accountScope);
                     this.renderAll();
+                    if (this.hasCloudWorkerConfigured?.()) {
+                        this.syncScheduledWithCloudWorker(true).catch(() => {});
+                    }
                     return;
                 }
 
@@ -1598,6 +1601,7 @@ export const mailboxSyncMethods = {
                                 : Promise.resolve(true)
                         ));
                         this.armScheduledSendTimer?.();
+                        await this.syncScheduledWithCloudWorker?.(true);
                         await this.dispatchDueScheduled();
                         this.backgroundDeltaCheck(true);
                     };

@@ -1675,6 +1675,7 @@ export const signaturesComposeMethods = {
                         _isScheduled: true,
                         _scheduledId: item.id,
                         _scheduledSendAt: sendAtMs,
+                        _cloudQueued: Boolean(item.cloudQueued),
                         messages: [{
                             id: `sched_msg_${item.id}`,
                             threadId: `sched_${item.id}`,
@@ -1893,6 +1894,408 @@ export const signaturesComposeMethods = {
                 this.updateSchedulePreviewHint();
             },
 
+            // =====================================================================
+            // 24/7 FREE CLOUDFLARE WORKER OFFLINE SCHEDULER CLIENT
+            // =====================================================================
+            normalizeWorkerUrl(rawUrl = '') {
+                let u = String(rawUrl || '').trim();
+                if (!u) return '';
+                if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+                return u.replace(/\/+$/, '');
+            },
+
+            hasCloudWorkerConfigured() {
+                const url = this.normalizeWorkerUrl(this.workerUrl);
+                const sec = String(this.workerSecret || '').trim();
+                return Boolean(url && sec);
+            },
+
+            isAccountLinkedOnCloudWorker(email) {
+                if (!email || !this.hasCloudWorkerConfigured()) return false;
+                const emLow = String(email).trim().toLowerCase();
+                return (this.workerLinkedAccounts || []).some(e => String(e || '').toLowerCase() === emLow);
+            },
+
+            async cloudWorkerFetch(path, { method = 'GET', bodyObj = null, useLiveModalInputs = false } = {}) {
+                const rawUrl = useLiveModalInputs
+                    ? (document.getElementById('workerUrlIn')?.value || this.workerUrl)
+                    : this.workerUrl;
+                const rawSec = useLiveModalInputs
+                    ? (document.getElementById('workerSecretIn')?.value || this.workerSecret)
+                    : this.workerSecret;
+                const baseUrl = this.normalizeWorkerUrl(rawUrl);
+                const secret = String(rawSec || '').trim();
+                if (!baseUrl) throw new Error('Enter your Cloudflare Worker URL first');
+
+                const headers = {};
+                if (secret) headers['Authorization'] = `Bearer ${secret}`;
+                if (bodyObj !== null) headers['Content-Type'] = 'application/json';
+
+                const resp = await fetch(`${baseUrl}${path}`, {
+                    method,
+                    headers,
+                    ...(bodyObj !== null ? { body: JSON.stringify(bodyObj) } : {})
+                });
+                const data = await resp.json().catch(() => ({}));
+                return { status: resp.status, ok: resp.ok && data?.ok !== false, data };
+            },
+
+            generateWorkerSecretKey() {
+                const bytes = new Uint8Array(20);
+                if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+                else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+                const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+                const key = `pm_wk_${hex}`;
+                const inp = document.getElementById('workerSecretIn');
+                if (inp) {
+                    inp.type = 'text';
+                    inp.value = key;
+                }
+                navigator.clipboard?.writeText?.(key).catch(() => {});
+                this.toast('Generated Worker Secret Key & copied to clipboard — paste as WORKER_SECRET in Cloudflare & click Save Config');
+            },
+
+            updateWorkerCallbackPreview() {
+                const el = document.getElementById('workerRedirectUriPreview');
+                if (!el) return;
+                const raw = document.getElementById('workerUrlIn')?.value || this.workerUrl || '';
+                const clean = this.normalizeWorkerUrl(raw);
+                el.textContent = clean ? `${clean}/oauth/callback` : 'https://<your-worker>.workers.dev/oauth/callback';
+            },
+
+            async copyCloudflareWorkerScript() {
+                try {
+                    const r = await fetch('./cloudflare-worker/worker.js', { cache: 'no-store' });
+                    if (!r.ok) throw new Error('Could not fetch ./cloudflare-worker/worker.js');
+                    const code = await r.text();
+                    await navigator.clipboard.writeText(code);
+                    this.toast('Copied complete worker.js to clipboard — paste into Cloudflare Worker editor & click Deploy!');
+                } catch (_) {
+                    this.toast('Open cloudflare-worker/worker.js from the zip package and paste it into your Cloudflare Worker');
+                }
+            },
+
+            setWorkerStatusBadgeUI(state, label) {
+                const badge = document.getElementById('workerConnStatusBadge');
+                if (!badge) return;
+                if (state === 'ok') {
+                    badge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold';
+                } else if (state === 'warn') {
+                    badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-semibold';
+                } else if (state === 'err') {
+                    badge.className = 'px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[10px] font-semibold';
+                } else {
+                    badge.className = 'px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold';
+                }
+                badge.textContent = label;
+            },
+
+            async testCloudWorkerConnection(silent = false) {
+                const rawUrl = (document.getElementById('workerUrlIn')?.value ?? this.workerUrl ?? '').trim();
+                const rawSec = (document.getElementById('workerSecretIn')?.value ?? this.workerSecret ?? '').trim();
+                if (!rawUrl) {
+                    this.setWorkerStatusBadgeUI('idle', 'Not Configured');
+                    if (!silent) this.toast('Enter your Cloudflare Worker URL first');
+                    return false;
+                }
+                this.setWorkerStatusBadgeUI('warn', 'Checking…');
+                try {
+                    const health = await this.cloudWorkerFetch('/health', { useLiveModalInputs: true });
+                    if (!health.ok) throw new Error(health.data?.error || `HTTP ${health.status}`);
+                    const hd = health.data || {};
+                    if (!hd.kvBound) {
+                        this.setWorkerStatusBadgeUI('warn', 'Missing SCHED_KV Binding');
+                        if (!silent) this.toast('Worker reachable, but SCHED_KV binding is missing in Cloudflare Settings');
+                        return false;
+                    }
+                    if (!hd.oauthConfigured) {
+                        this.setWorkerStatusBadgeUI('warn', 'Missing Google Client Secret');
+                        if (!silent) this.toast('Worker reachable — add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in Cloudflare Settings');
+                        return false;
+                    }
+                    if (!rawSec) {
+                        this.setWorkerStatusBadgeUI('warn', 'Enter Worker Secret');
+                        if (!silent) this.toast('Enter or generate your Worker Secret Key');
+                        return false;
+                    }
+                    const st = await this.cloudWorkerFetch('/jobs/status', { useLiveModalInputs: true });
+                    if (!st.ok) {
+                        this.setWorkerStatusBadgeUI('err', st.status === 401 ? 'Secret Key Mismatch' : 'Auth Error');
+                        if (!silent) this.toast(st.data?.error || 'Worker Secret Key did not match WORKER_SECRET on Cloudflare');
+                        return false;
+                    }
+
+                    // Persist verified live inputs immediately so Authorize buttons work without closing the modal first
+                    this.workerUrl = this.normalizeWorkerUrl(rawUrl);
+                    this.workerSecret = rawSec;
+                    safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                    safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
+                    this.workerLinkedAccounts = Array.isArray(st.data.linkedAccounts) ? st.data.linkedAccounts : [];
+                    safeSetLocalStorage('pm_cf_worker_accs_v1', JSON.stringify(this.workerLinkedAccounts));
+
+                    this.setWorkerStatusBadgeUI('ok', `✓ Cloud Active (${(st.data.queuedJobs || []).length} queued)`);
+                    this.renderWorkerAccountsAuthList();
+                    if (!silent) this.toast('Connected to Cloudflare Worker — 24/7 Cloud Scheduler ready!');
+                    return true;
+                } catch (err) {
+                    this.setWorkerStatusBadgeUI('err', 'Unreachable');
+                    if (!silent) this.toast(`Worker connection failed: ${err.message}`);
+                    return false;
+                }
+            },
+
+            renderWorkerAccountsAuthList() {
+                const listEl = document.getElementById('workerAccountsAuthList');
+                if (!listEl) return;
+                if (!this.accounts.length) {
+                    listEl.innerHTML = `<div class="text-[11px] text-slate-400 py-1.5">Sign in to a Gmail account first to authorize 24/7 offline sending.</div>`;
+                    return;
+                }
+                const configured = Boolean(
+                    this.normalizeWorkerUrl(document.getElementById('workerUrlIn')?.value ?? this.workerUrl) &&
+                    String(document.getElementById('workerSecretIn')?.value ?? this.workerSecret ?? '').trim()
+                );
+                listEl.innerHTML = this.accounts.map(acc => {
+                    const linked = this.isAccountLinkedOnCloudWorker(acc.email);
+                    return `
+                        <div class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="ph-fill ${linked ? 'ph-check-circle text-emerald-500' : 'ph-clock text-slate-400'} text-sm shrink-0"></i>
+                                <span class="font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(acc.email)}</span>
+                                ${linked
+                                    ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold shrink-0">24/7 Offline Active</span>`
+                                    : `<span class="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 text-[9.5px] shrink-0">Browser-only</span>`}
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="app.authorizeAccountOnCloudWorker('${esc(acc.email)}')" class="px-2.5 py-1 rounded-lg ${linked ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} font-semibold text-[10.5px] transition-colors" ${!configured ? 'title="Enter Worker URL &amp; Secret Key above first"' : ''}>
+                                    ${linked ? 'Re-authorize' : 'Authorize 24/7 Offline'}
+                                </button>
+                                ${linked ? `<button type="button" onclick="app.unlinkAccountFromCloudWorker('${esc(acc.email)}')" class="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 font-medium text-[10.5px]" title="Unlink offline token">Unlink</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            async authorizeAccountOnCloudWorker(email) {
+                const rawUrl = (document.getElementById('workerUrlIn')?.value ?? this.workerUrl ?? '').trim();
+                const rawSec = (document.getElementById('workerSecretIn')?.value ?? this.workerSecret ?? '').trim();
+                if (!rawUrl || !rawSec) {
+                    this.toast('Enter your Cloudflare Worker URL and Secret Key above first');
+                    return;
+                }
+                this.workerUrl = this.normalizeWorkerUrl(rawUrl);
+                this.workerSecret = rawSec;
+                safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
+
+                const pop = window.open('about:blank', 'PureMailWorkerOAuth', 'width=520,height=650,menubar=no,toolbar=no,resizable=yes,scrollbars=yes');
+                if (!pop) {
+                    this.toast('Allow popups for PureMail to complete Google offline authorization');
+                    return;
+                }
+                try {
+                    pop.document.write('<!DOCTYPE html><html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#090b10;color:#e2e8f0;font-family:system-ui,sans-serif;font-size:13px;">Connecting to Cloudflare Worker…</body></html>');
+                    pop.document.close();
+                } catch (_) {}
+
+                try {
+                    const res = await this.cloudWorkerFetch('/oauth/url', {
+                        method: 'POST',
+                        useLiveModalInputs: true,
+                        bodyObj: { email, origin: window.location.origin }
+                    });
+                    if (!res.ok || !res.data?.authUrl) {
+                        try { pop.close(); } catch (_) {}
+                        this.toast(res.data?.error || 'Could not generate OAuth URL — verify Worker URL & Secret Key');
+                        return;
+                    }
+                    pop.location.href = res.data.authUrl;
+
+                    // Fallback poll in case browser COOP policy clears window.opener on Google redirect
+                    const pollId = setInterval(() => {
+                        if (pop.closed) {
+                            clearInterval(pollId);
+                            this.syncScheduledWithCloudWorker(true).then(() => {
+                                this.renderWorkerAccountsAuthList();
+                                this.testCloudWorkerConnection(true);
+                            });
+                        }
+                    }, 900);
+                } catch (err) {
+                    try { pop.close(); } catch (_) {}
+                    this.toast(`Authorization failed: ${err.message}`);
+                }
+            },
+
+            async unlinkAccountFromCloudWorker(email) {
+                if (!this.hasCloudWorkerConfigured()) return;
+                try {
+                    await this.cloudWorkerFetch(`/oauth/token?email=${encodeURIComponent(email)}`, { method: 'DELETE' });
+                    this.workerLinkedAccounts = (this.workerLinkedAccounts || []).filter(e => String(e || '').toLowerCase() !== email.toLowerCase());
+                    safeSetLocalStorage('pm_cf_worker_accs_v1', JSON.stringify(this.workerLinkedAccounts));
+                    this.renderWorkerAccountsAuthList();
+                    this.toast(`Unlinked 24/7 offline send for ${email}`);
+                } catch (err) {
+                    this.toast(`Unlink failed: ${err.message}`);
+                }
+            },
+
+            updateScheduleModalCloudStatusBar(senderEmail = '') {
+                const bar = document.getElementById('schedCloudStatusBar');
+                if (!bar) return;
+                const effEmail = senderEmail || (this.scheduleTarget === 'compose'
+                    ? (document.getElementById('compFrom')?.value || this.accounts[0]?.email || '')
+                    : (this.getActiveThreadAccountEmail?.() || this.accounts[0]?.email || ''));
+                if (this.hasCloudWorkerConfigured() && this.isAccountLinkedOnCloudWorker(effEmail)) {
+                    bar.className = 'px-3 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[10.5px] text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2';
+                    bar.innerHTML = `<span class="inline-flex items-center gap-1.5 font-semibold"><i class="ph-fill ph-cloud-check text-emerald-500 text-xs"></i><span>24/7 Cloud Offline Send active (sends even if PC is off)</span></span>`;
+                } else if (this.hasCloudWorkerConfigured()) {
+                    bar.className = 'px-3 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-[10.5px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2';
+                    bar.innerHTML = `<span class="truncate">Authorize <strong>${esc(effEmail)}</strong> for offline send</span><button type="button" onclick="app.closeModal('scheduleModal');app.openModal('setupModal')" class="font-bold underline shrink-0">Authorize</button>`;
+                } else {
+                    bar.className = 'px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2';
+                    bar.innerHTML = `<span>Browser-tab mode (keep tab open, or connect Free Cloud Worker)</span><button type="button" onclick="app.closeModal('scheduleModal');app.openModal('setupModal')" class="text-brand-600 dark:text-emerald-400 font-semibold hover:underline shrink-0">Setup 24/7</button>`;
+                }
+            },
+
+            async pushLocalScheduledItemToCloudWorker(item) {
+                if (!item || !item.id || !this.hasCloudWorkerConfigured()) return false;
+                await this.ensureScheduledPayloadsHydrated();
+                const fullPayload = this.resolveScheduledItemFullPayload(item);
+                const fromEmail = fullPayload?.fromEmail || item.accountEmail || '';
+                if (!fromEmail || !fullPayload?.to || !this.isAccountLinkedOnCloudWorker(fromEmail)) return false;
+
+                if (fullPayload.attachments?.some(a => !a.base64Data)) {
+                    fullPayload.attachments = await this.hydrateAttachmentsList(fullPayload.attachments, fromEmail);
+                }
+                const rawMime = buildMimeRaw(fullPayload);
+                const res = await this.cloudWorkerFetch('/jobs', {
+                    method: 'POST',
+                    bodyObj: {
+                        id: item.id,
+                        sendAt: Number(item.sendAt),
+                        createdAt: Number(item.createdAt || Date.now()),
+                        accountEmail: fromEmail,
+                        threadId: fullPayload.threadId || null,
+                        draftId: fullPayload.draftId || null,
+                        draftMessageId: fullPayload.draftMessageId || null,
+                        raw: rawMime,
+                        meta: item.payload || {}
+                    }
+                });
+                if (res.ok) {
+                    item.cloudQueued = true;
+                    return true;
+                }
+                return false;
+            },
+
+            async syncScheduledWithCloudWorker(pushLocalQueued = false) {
+                if (!this.hasCloudWorkerConfigured() || this._syncingCloudWorker) return false;
+                this._syncingCloudWorker = true;
+                try {
+                    await this.ensureScheduledPayloadsHydrated();
+                    const res = await this.cloudWorkerFetch('/jobs/status');
+                    if (!res.ok) return false;
+
+                    const linked = Array.isArray(res.data?.linkedAccounts) ? res.data.linkedAccounts : [];
+                    this.workerLinkedAccounts = linked;
+                    safeSetLocalStorage('pm_cf_worker_accs_v1', JSON.stringify(linked));
+
+                    const recentlySent = Array.isArray(res.data?.recentlySent) ? res.data.recentlySent : [];
+                    const sentIdMap = new Map(recentlySent.filter(r => r?.id).map(r => [r.id, r]));
+                    let anyChanged = false;
+                    const affectedSentAccounts = new Set();
+
+                    // 1. Reconcile items that the Cloudflare Worker already sent while PureMail was closed / PC was off!
+                    const delSet = new Set(this.meta.deletedScheduledIds || []);
+                    const remaining = [];
+                    for (const item of (this.meta.scheduled || [])) {
+                        if (!item || !item.id) continue;
+                        if (sentIdMap.has(item.id)) {
+                            delSet.add(item.id);
+                            if (this._scheduledPayloadsMap) this._scheduledPayloadsMap.delete(item.id);
+                            const receipt = sentIdMap.get(item.id);
+                            if (receipt?.accountEmail) affectedSentAccounts.add(receipt.accountEmail);
+                            else if (item.accountEmail) affectedSentAccounts.add(item.accountEmail);
+                            anyChanged = true;
+                        } else if (!delSet.has(item.id)) {
+                            remaining.push(item);
+                        }
+                    }
+
+                    // 2. Import any cloud-queued scheduled items created on another device
+                    const remoteJobs = Array.isArray(res.data?.queuedJobs) ? res.data.queuedJobs : [];
+                    const remoteIds = new Set(remoteJobs.map(j => j?.id).filter(Boolean));
+                    const localById = new Map(remaining.map(s => [s.id, s]));
+
+                    for (const rj of remoteJobs) {
+                        if (!rj?.id || delSet.has(rj.id)) continue;
+                        if (localById.has(rj.id)) {
+                            const loc = localById.get(rj.id);
+                            if (!loc.cloudQueued || Number(loc.sendAt) !== Number(rj.sendAt)) {
+                                loc.cloudQueued = true;
+                                loc.sendAt = Number(rj.sendAt);
+                                anyChanged = true;
+                            }
+                        } else {
+                            remaining.push({
+                                id: rj.id,
+                                sendAt: Number(rj.sendAt),
+                                createdAt: Number(rj.createdAt || Date.now()),
+                                accountEmail: rj.accountEmail,
+                                cloudQueued: true,
+                                payload: rj.meta || {}
+                            });
+                            anyChanged = true;
+                        }
+                    }
+
+                    this.meta.scheduled = remaining;
+                    this.meta.deletedScheduledIds = [...delSet].slice(-400);
+
+                    // 3. Optionally upgrade any local-only scheduled messages to 24/7 Cloud Offline Send!
+                    if (pushLocalQueued) {
+                        for (const item of this.meta.scheduled) {
+                            if (!item.cloudQueued && !remoteIds.has(item.id)) {
+                                const pushed = await this.pushLocalScheduledItemToCloudWorker(item).catch(() => false);
+                                if (pushed) anyChanged = true;
+                            }
+                        }
+                    }
+
+                    if (anyChanged) {
+                        await this.persistScheduledPayloadsMap();
+                        this.saveMeta(true);
+                        this.armScheduledSendTimer();
+                        affectedSentAccounts.forEach(em => {
+                            ['ALL', em].forEach(sc => {
+                                this.completedViews.delete(this.getViewCacheKey(sc, 'sent', 'ALL', ''));
+                                this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
+                                this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', ''));
+                            });
+                        });
+                        this.renderSidebar();
+                        if (this.currentFolder === 'scheduled') {
+                            this.threads = this.buildScheduledVirtualThreads();
+                            this.renderThreadList();
+                            if (this.activeKey && !this.threads.some(x => x.compositeKey === this.activeKey)) {
+                                this.activeKey = null;
+                                this.updateSplitPaneLayout();
+                            }
+                        } else if (affectedSentAccounts.size > 0 && (this.currentFolder === 'sent' || this.currentFolder === 'inbox')) {
+                            this.loadCurrentMailbox(true).catch(() => {});
+                        }
+                    }
+                    return true;
+                } catch (_) {
+                    return false;
+                } finally {
+                    this._syncingCloudWorker = false;
+                }
+            },
+
             openScheduleModal(target) {
                 if (target === 'compose') {
                     const toVal = this.getRecipientFieldValue('compTo');
@@ -1914,6 +2317,7 @@ export const signaturesComposeMethods = {
                 if (dIn) dIn.min = this.formatLocalIsoDate(new Date());
                 this.populateSchedulePresetDropdown();
                 this.clearScheduleModalInputs();
+                this.updateScheduleModalCloudStatusBar();
                 this.openModal('scheduleModal');
             },
 
@@ -1935,6 +2339,7 @@ export const signaturesComposeMethods = {
                 if (dIn) dIn.value = this.formatLocalIsoDate(curDt);
                 if (tIn) tIn.value = this.formatLocalIsoTime(curDt);
                 this.updateSchedulePreviewHint();
+                this.updateScheduleModalCloudStatusBar(item.accountEmail || item.payload?.fromEmail || '');
                 this.openModal('scheduleModal');
             },
 
@@ -1948,6 +2353,18 @@ export const signaturesComposeMethods = {
                 if (this.scheduleTarget === 'reschedule' && this._rescheduleItemId) {
                     const item = (this.meta.scheduled || []).find(s => s && s.id === this._rescheduleItemId);
                     if (!item) { this.closeModal('scheduleModal'); return; }
+                    if (item.cloudQueued && this.hasCloudWorkerConfigured()) {
+                        const patchRes = await this.cloudWorkerFetch(`/jobs/${encodeURIComponent(item.id)}`, {
+                            method: 'PATCH',
+                            bodyObj: { sendAt: sendAtMs }
+                        }).catch(() => ({ ok: false }));
+                        if (patchRes?.data?.alreadySent) {
+                            this.removeScheduledRecordPermanently(item.id);
+                            this.closeModal('scheduleModal');
+                            this.toast('Message was already dispatched by 24/7 Cloud Worker');
+                            return;
+                        }
+                    }
                     item.sendAt = sendAtMs;
                     delete item._retryAfter;
                     this._rescheduleItemId = null;
@@ -1960,7 +2377,7 @@ export const signaturesComposeMethods = {
                         this.renderThreadList();
                         if (this.activeKey) this.renderReader();
                     }
-                    this.toast(`Rescheduled for ${formatInboxDateTime(sendAtMs)}`);
+                    this.toast(`Rescheduled for ${formatInboxDateTime(sendAtMs)}${item.cloudQueued ? ' (24/7 Cloud synced)' : ''}`);
                     return;
                 }
 
@@ -1993,12 +2410,37 @@ export const signaturesComposeMethods = {
                     attMeta: (payload.attachments || []).map(a => ({ name: a.name, size: a.size, mimeType: a.mimeType }))
                 };
 
+                let cloudQueued = false;
+                if (this.hasCloudWorkerConfigured()) {
+                    try {
+                        const rawMime = buildMimeRaw(payload);
+                        const wRes = await this.cloudWorkerFetch('/jobs', {
+                            method: 'POST',
+                            bodyObj: {
+                                id: schedId,
+                                sendAt: sendAtMs,
+                                createdAt: Date.now(),
+                                accountEmail: payload.fromEmail,
+                                threadId: payload.threadId || null,
+                                draftId: payload.draftId || null,
+                                draftMessageId: payload.draftMessageId || null,
+                                raw: rawMime,
+                                meta: slimPayload
+                            }
+                        });
+                        if (wRes.ok) {
+                            cloudQueued = true;
+                        }
+                    } catch (_) {}
+                }
+
                 if (!Array.isArray(this.meta.scheduled)) this.meta.scheduled = [];
                 this.meta.scheduled.push({
                     id: schedId,
                     sendAt: sendAtMs,
                     createdAt: Date.now(),
                     accountEmail: payload.fromEmail,
+                    cloudQueued,
                     payload: slimPayload
                 });
 
@@ -2016,7 +2458,8 @@ export const signaturesComposeMethods = {
                     this.renderThreadList();
                 }
 
-                this.toast(`Scheduled for ${formatInboxDateTime(sendAtMs)}`, () => {
+                const modeTag = cloudQueued ? ' (24/7 Cloud Offline active)' : '';
+                this.toast(`Scheduled for ${formatInboxDateTime(sendAtMs)}${modeTag}`, () => {
                     this.undoScheduledSend(schedId);
                 });
             },
@@ -2084,6 +2527,15 @@ export const signaturesComposeMethods = {
 
             async undoScheduledSend(schedId) {
                 await this.ensureScheduledPayloadsHydrated();
+                const existingItem = (this.meta.scheduled || []).find(s => s && s.id === schedId);
+                if (existingItem?.cloudQueued && this.hasCloudWorkerConfigured()) {
+                    const delRes = await this.cloudWorkerFetch(`/jobs/${encodeURIComponent(schedId)}`, { method: 'DELETE' }).catch(() => null);
+                    if (delRes?.data?.alreadySent) {
+                        this.removeScheduledRecordPermanently(schedId);
+                        this.toast('Message was already sent by 24/7 Cloud Worker');
+                        return;
+                    }
+                }
                 const restoredPayload = this.removeScheduledRecordPermanently(schedId);
                 if (!restoredPayload) {
                     this.toast('Scheduled message was already sent or removed');
@@ -2113,7 +2565,11 @@ export const signaturesComposeMethods = {
                 const item = (this.meta.scheduled || []).find(s => s && s.id === schedId);
                 if (!item) return;
                 const subj = item.payload?.subject || '(No Subject)';
-                const doDelete = () => {
+                const wasCloud = Boolean(item.cloudQueued);
+                const doDelete = async () => {
+                    if (wasCloud && this.hasCloudWorkerConfigured()) {
+                        await this.cloudWorkerFetch(`/jobs/${encodeURIComponent(schedId)}`, { method: 'DELETE' }).catch(() => null);
+                    }
                     this.removeScheduledRecordPermanently(schedId);
                     this.toast(`Deleted scheduled message "${subj}"`);
                 };
@@ -2177,6 +2633,25 @@ export const signaturesComposeMethods = {
 
                         this._inFlightScheduledIds.add(item.id);
                         try {
+                            // If queued on 24/7 Cloud Worker, trigger atomic /send-now on Worker first so Cron & Browser NEVER double-send!
+                            if (item.cloudQueued && this.hasCloudWorkerConfigured()) {
+                                const wSend = await this.cloudWorkerFetch(`/jobs/${encodeURIComponent(item.id)}/send-now`, { method: 'POST' }).catch(() => null);
+                                if (wSend && (wSend.data?.sent || wSend.data?.alreadySent)) {
+                                    this.removeScheduledRecordPermanently(item.id);
+                                    ['ALL', fromEmail].forEach(sc => {
+                                        this.completedViews.delete(this.getViewCacheKey(sc, 'sent', 'ALL', ''));
+                                        this.completedViews.delete(this.getViewCacheKey(sc, 'allmail', 'ALL', ''));
+                                    });
+                                    this.toast(`Sent scheduled mail from ${fromEmail}`);
+                                    continue;
+                                }
+                                // If Worker was reachable and reported an explicit error/lock, let Worker retry next minute rather than double-sending
+                                if (wSend && wSend.status > 0 && wSend.status !== 404) {
+                                    item._retryAfter = Date.now() + 30000;
+                                    continue;
+                                }
+                            }
+
                             if (!acc.expiresAt || acc.expiresAt - Date.now() < 6 * 60 * 1000) {
                                 await this.silentRenewToken(acc).catch(() => false);
                             }

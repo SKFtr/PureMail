@@ -627,6 +627,20 @@ export const tasksSettingsMethods = {
                             this.fbConfig = data.fbConfig;
                             safeSetLocalStorage(KEYS.CFG, JSON.stringify(this.fbConfig));
                         }
+                        if (data.workerUrl && (!this.workerUrl || Number(data.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0))) {
+                            this.workerUrl = String(data.workerUrl).trim().replace(/\/+$/, '');
+                            safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                            setCookieBackup('pm_wurl_bak', this.workerUrl);
+                        } else if (this.workerUrl && !data.workerUrl) {
+                            anyLocalPushNeeded = true;
+                        }
+                        if (data.workerSecret && (!this.workerSecret || Number(data.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0))) {
+                            this.workerSecret = String(data.workerSecret).trim();
+                            safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
+                            setCookieBackup('pm_wsec_bak', this.workerSecret);
+                        } else if (this.workerSecret && !data.workerSecret) {
+                            anyLocalPushNeeded = true;
+                        }
 
                         // 2. Restore User Settings (prefs & theme) non-destructively
                         if (data.prefs && typeof data.prefs === 'object') {
@@ -795,6 +809,8 @@ export const tasksSettingsMethods = {
                             prefs: { ...this.prefs, theme: currentTheme },
                             prefsUpdatedAt: Number(this.prefs._updatedAt || Date.now()),
                             oauthClientId: this.oauthClientId || '',
+                            workerUrl: this.workerUrl || '',
+                            workerSecret: this.workerSecret || '',
                             fbConfig: this.fbConfig || DEFAULT_FIREBASE_CONFIG,
                             configUpdatedAt: Number(this._configUpdatedAt || Date.now()),
                             savedProfiles: this.savedProfiles || [],
@@ -954,18 +970,28 @@ export const tasksSettingsMethods = {
                     if (!parsed?.apiKey) throw new Error('Missing apiKey');
                     this.fbConfig = parsed;
                     this.oauthClientId = (document.getElementById('oauthClientIdIn')?.value || '').trim();
+                    const rawWUrl = (document.getElementById('workerUrlIn')?.value || '').trim();
+                    this.workerUrl = this.normalizeWorkerUrl ? this.normalizeWorkerUrl(rawWUrl) : rawWUrl.replace(/\/+$/, '');
+                    this.workerSecret = (document.getElementById('workerSecretIn')?.value || '').trim();
                     this._configUpdatedAt = Date.now();
                     const cfgStr = JSON.stringify(parsed);
                     safeSetLocalStorage(KEYS.CFG, cfgStr);
                     safeSetLocalStorage(KEYS.CLIENT_ID, this.oauthClientId);
+                    safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                    safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
                     safeSetLocalStorage('pm_cfg_updated_at_v1', String(this._configUpdatedAt));
                     setCookieBackup('pm_cid_bak', this.oauthClientId);
+                    setCookieBackup('pm_wurl_bak', this.workerUrl);
+                    setCookieBackup('pm_wsec_bak', this.workerSecret);
                     setCookieBackup('pm_cfg_ts_bak', String(this._configUpdatedAt));
                     setCookieBackup('pm_cfg_bak', cfgStr);
                     this.persistVaultToIndexedDB();
                     this.saveCloudMeta();
+                    if (this.hasCloudWorkerConfigured?.()) {
+                        this.syncScheduledWithCloudWorker(true).catch(() => {});
+                    }
                     this.closeModal('setupModal');
-                    this.toast('Saved Firebase & OAuth Web Client ID permanently');
+                    this.toast(this.hasCloudWorkerConfigured?.() ? 'Saved Config & connected 24/7 Cloud Scheduler' : 'Saved Firebase & OAuth Config permanently');
                 } catch (_) {
                     this.toast('Invalid JSON in Firebase Config');
                 }
@@ -1044,10 +1070,25 @@ export const tasksSettingsMethods = {
                     if (!this.oauthClientId) {
                         this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
                     }
+                    if (!this.workerUrl) {
+                        this.workerUrl = (localStorage.getItem('pm_cf_worker_url_v1') || getCookieBackup('pm_wurl_bak') || '').trim().replace(/\/+$/, '');
+                    }
+                    if (!this.workerSecret) {
+                        this.workerSecret = (localStorage.getItem('pm_cf_worker_sec_v1') || getCookieBackup('pm_wsec_bak') || '').trim();
+                    }
                     const cidEl = document.getElementById('oauthClientIdIn');
                     if (cidEl) cidEl.value = this.oauthClientId || '';
                     const fbEl = document.getElementById('firebaseJsonIn');
                     if (fbEl) fbEl.value = JSON.stringify(this.fbConfig || DEFAULT_FIREBASE_CONFIG, null, 2);
+                    const wUrlEl = document.getElementById('workerUrlIn');
+                    if (wUrlEl) wUrlEl.value = this.workerUrl || '';
+                    const wSecEl = document.getElementById('workerSecretIn');
+                    if (wSecEl) wSecEl.value = this.workerSecret || '';
+                    this.updateWorkerCallbackPreview?.();
+                    this.renderWorkerAccountsAuthList?.();
+                    if (this.hasCloudWorkerConfigured?.()) {
+                        this.testCloudWorkerConnection?.(true);
+                    }
                 }
                 document.getElementById(id)?.classList.remove('hidden');
                 if (id === 'filterModal') {

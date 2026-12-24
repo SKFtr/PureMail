@@ -1,0 +1,16 @@
+name = "puremail-offline-scheduler"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# 1. Create a free KV namespace (`npx wrangler kv namespace create SCHED_KV` or via Cloudflare Dashboard)
+#    and paste its `id` below:
+[[kv_namespaces]]
+binding = "SCHED_KV"
+id = "REPLACE_WITH_YOUR_CLOUDFLARE_KV_NAMESPACE_ID"
+
+# 2. Runs automatically every 1 minute in Cloudflare's cloud (even when your PC/phone is OFF)
+[triggers]
+crons = ["* * * * *"]
+
+# 3. Set your 3 secrets in Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets
+#    (or via CLI: `npx wrangler secret put GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WORKER_SECRET`)

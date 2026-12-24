@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v65)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v66)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1296,24 +1296,83 @@
         </div>
     </div>
 
-    <!-- FIREBASE & CONTINUOUS TOKEN RENEWAL SETUP MODAL -->
-    <div id="setupModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="app.closeModal('setupModal')">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 text-xs select-text" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                <h3 class="font-bold text-base flex items-center gap-2"><svg class="w-4 h-4 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5.8 24.6L9.5 3.3c.15-.85 1.25-1.08 1.72-.36l4.08 6.32 1.63-3.1c.38-.72 1.42-.72 1.8 0L26.2 24.6 16 30.3 5.8 24.6z" fill="#FFA000"/><path d="M18.9 11.4L15.3 9.26 5.8 24.6 18.9 11.4z" fill="#F57C00"/><path d="M26.2 24.6L23.3 7.8c-.14-.82-1.16-1.06-1.64-.38L5.8 24.6 16 30.3l10.2-5.7z" fill="#FFCA28"/></svg><span>Firebase &amp; Continuous Session Config</span></h3>
-                <button onclick="app.closeModal('setupModal')" class="p-1 text-slate-400"><i class="ph-bold ph-x"></i></button>
+    <!-- FIREBASE, OAUTH & 24/7 CLOUDFLARE WORKER OFFLINE SCHEDULED SEND SETUP MODAL -->
+    <div id="setupModal" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="app.closeModal('setupModal')">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden shadow-2xl text-xs select-text" onclick="event.stopPropagation()">
+            <div class="shrink-0 px-5 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <h3 class="font-bold text-base flex items-center gap-2"><svg class="w-4 h-4 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5.8 24.6L9.5 3.3c.15-.85 1.25-1.08 1.72-.36l4.08 6.32 1.63-3.1c.38-.72 1.42-.72 1.8 0L26.2 24.6 16 30.3 5.8 24.6z" fill="#FFA000"/><path d="M18.9 11.4L15.3 9.26 5.8 24.6 18.9 11.4z" fill="#F57C00"/><path d="M26.2 24.6L23.3 7.8c-.14-.82-1.16-1.06-1.64-.38L5.8 24.6 16 30.3l10.2-5.7z" fill="#FFCA28"/></svg><span>Firebase, Session &amp; 24/7 Cloud Scheduler</span></h3>
+                <button type="button" onclick="app.closeModal('setupModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i class="ph-bold ph-x"></i></button>
             </div>
-            <div>
-                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Google OAuth Web Client ID (Optional — Enables Silent 45m Auto-Renew)</label>
-                <input id="oauthClientIdIn" type="text" placeholder="801311674379-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
+
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+                <!-- 24/7 CLOUDFLARE WORKER OFFLINE SCHEDULED SEND SECTION -->
+                <div class="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white inline-flex items-center justify-center shrink-0"><i class="ph-bold ph-cloud-check text-sm"></i></span>
+                            <div>
+                                <div class="font-bold text-slate-900 dark:text-white">24/7 Offline Scheduled Send (Free Cloudflare Worker)</div>
+                                <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Dispatches scheduled emails even when PureMail is closed or your PC is off</div>
+                            </div>
+                        </div>
+                        <span id="workerConnStatusBadge" class="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">Not Configured</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Cloudflare Worker URL</label>
+                            <input id="workerUrlIn" type="url" oninput="app.updateWorkerCallbackPreview()" placeholder="https://puremail-scheduler.your-name.workers.dev" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-semibold uppercase text-slate-400">Worker Secret Key (<span class="font-mono">WORKER_SECRET</span>)</label>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="app.generateWorkerSecretKey()" class="text-[10.5px] font-semibold text-brand-600 dark:text-emerald-400 hover:underline">Generate Key</button>
+                                    <button type="button" onclick="app.testCloudWorkerConnection(false)" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10.5px]">Test Connection</button>
+                                </div>
+                            </div>
+                            <input id="workerSecretIn" type="password" autocomplete="off" placeholder="pm_wk_xxxxxxxxxxxxxxxxxxxxxxxx" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Connected Mail IDs — Offline Send Authorization</span>
+                            <button type="button" onclick="app.syncScheduledWithCloudWorker(true)" class="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Sync Queue</button>
+                        </div>
+                        <div id="workerAccountsAuthList" class="space-y-1.5"></div>
+                    </div>
+
+                    <details class="pt-1 border-t border-emerald-200/60 dark:border-emerald-800/40 text-[11px] text-slate-600 dark:text-slate-300">
+                        <summary class="cursor-pointer font-semibold text-brand-600 dark:text-emerald-400 select-none">Quick 2-Minute Free Cloudflare Setup Guide &amp; Worker Code</summary>
+                        <div class="mt-2 space-y-2 leading-relaxed">
+                            <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                <span class="text-[10.5px] font-medium">1-Click Copy Ready-to-Paste <code class="font-mono font-bold">worker.js</code>:</span>
+                                <button type="button" onclick="app.copyCloudflareWorkerScript()" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[10.5px] inline-flex items-center gap-1"><i class="ph-bold ph-copy"></i><span>Copy Worker Code</span></button>
+                            </div>
+                            <ol class="list-decimal pl-4 space-y-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                                <li>In Cloudflare Dashboard, create a free KV namespace and bind it to your Worker as <strong class="text-slate-800 dark:text-white font-mono">SCHED_KV</strong>.</li>
+                                <li>Add 3 Worker secrets/variables: <strong class="text-slate-800 dark:text-white font-mono">GOOGLE_CLIENT_ID</strong>, <strong class="text-slate-800 dark:text-white font-mono">GOOGLE_CLIENT_SECRET</strong>, and <strong class="text-slate-800 dark:text-white font-mono">WORKER_SECRET</strong> (matching the key above).</li>
+                                <li>Add Cron Trigger <strong class="text-slate-800 dark:text-white font-mono">* * * * *</strong> (every 1 minute).</li>
+                                <li>In Google Cloud Console &rarr; OAuth Web Client &rarr; <em>Authorized redirect URIs</em>, add:<br><code id="workerRedirectUriPreview" class="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 select-all break-all">https://&lt;your-worker&gt;.workers.dev/oauth/callback</code></li>
+                            </ol>
+                        </div>
+                    </details>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Google OAuth Web Client ID (Optional — Enables Silent 45m Auto-Renew)</label>
+                    <input id="oauthClientIdIn" type="text" placeholder="801311674379-xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Firebase Config JSON</label>
+                    <textarea id="firebaseJsonIn" rows="5" class="w-full p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none"></textarea>
+                </div>
             </div>
-            <div>
-                <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Firebase Config JSON</label>
-                <textarea id="firebaseJsonIn" rows="7" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[11px] outline-none"></textarea>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button onclick="app.closeModal('setupModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800">Cancel</button>
-                <button onclick="app.saveSetupConfig()" class="px-4 py-1.5 rounded-xl bg-brand-600 text-white font-semibold">Save Config</button>
+
+            <div class="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-white dark:bg-slate-900">
+                <button type="button" onclick="app.closeModal('setupModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-medium">Cancel</button>
+                <button type="button" onclick="app.saveSetupConfig()" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Config</button>
             </div>
         </div>
     </div>
@@ -1360,6 +1419,7 @@
             <div id="schedPreviewHint" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                 Select a date &amp; time above or choose a quick option from the dropdown.
             </div>
+            <div id="schedCloudStatusBar" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 text-[10.5px] flex items-center justify-between gap-2"></div>
 
             <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                 <button type="button" onclick="app.closeModal('scheduleModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-medium">Cancel</button>
@@ -1458,6 +1518,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=65"></script>
+    <script type="module" src="./js/main.js?v=66"></script>
 </body>
 </html>

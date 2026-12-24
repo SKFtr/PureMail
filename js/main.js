@@ -4,12 +4,12 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=65';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=65';
-import { uiReaderMethods } from './ui-reader.js?v=65';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=66';
+import { uiReaderMethods } from './ui-reader.js?v=66';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=58';
-import { actionsNavigationMethods } from './actions-navigation.js?v=65';
-import { signaturesComposeMethods } from './signatures-compose.js?v=65';
-import { tasksSettingsMethods } from './tasks-settings.js?v=65';
+import { actionsNavigationMethods } from './actions-navigation.js?v=66';
+import { signaturesComposeMethods } from './signatures-compose.js?v=66';
+import { tasksSettingsMethods } from './tasks-settings.js?v=66';
 
 // Guarantee live SYSTEM_FOLDERS carries bell-slash on Snoozed and Scheduled (clock) before Spam even before config-utils cache revalidates
 (() => {
@@ -26,6 +26,9 @@ import { tasksSettingsMethods } from './tasks-settings.js?v=65';
 export const app = {
             fbConfig: { ...DEFAULT_FIREBASE_CONFIG },
             oauthClientId: '',
+            workerUrl: '',
+            workerSecret: '',
+            workerLinkedAccounts: [],
             _configUpdatedAt: 0,
             _cloudLoadedAccounts: new Set(),
             slots: {},
@@ -169,6 +172,18 @@ export const app = {
                 };
                 window.addEventListener('beforeunload', handlePageExit);
                 window.addEventListener('pagehide', handlePageExit);
+                window.addEventListener('message', (ev) => {
+                    if (ev?.data?.type === 'PM_WORKER_OAUTH_DONE') {
+                        if (ev.data.ok) {
+                            this.toast(`24/7 Cloud Offline Send activated for ${ev.data.email || 'account'}`);
+                            this.syncScheduledWithCloudWorker(true).then(() => {
+                                this.renderWorkerAccountsAuthList?.();
+                            });
+                        } else if (ev.data.message) {
+                            this.toast(ev.data.message);
+                        }
+                    }
+                });
 
                 for (const acc of this.accounts) {
                     const slot = this.getSlot(acc.email);
@@ -225,7 +240,9 @@ export const app = {
                             : Promise.resolve(true)
                     ));
                     this.armScheduledSendTimer();
-                    this.dispatchDueScheduled();
+                    this.syncScheduledWithCloudWorker(true).finally(() => {
+                        this.dispatchDueScheduled();
+                    });
                     this.loadCurrentMailbox();
                     this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
@@ -263,6 +280,11 @@ export const app = {
                 if (fbIn) fbIn.value = JSON.stringify(this.fbConfig, null, 2);
                 const cidIn = document.getElementById('oauthClientIdIn');
                 if (cidIn) cidIn.value = this.oauthClientId || '';
+                const wUrlIn = document.getElementById('workerUrlIn');
+                if (wUrlIn) wUrlIn.value = this.workerUrl || '';
+                const wSecIn = document.getElementById('workerSecretIn');
+                if (wSecIn) wSecIn.value = this.workerSecret || '';
+                this.updateWorkerCallbackPreview?.();
                 this.searchIncludeAttachments = this.prefs.searchIncludeAttachmentsV2 !== undefined ? Boolean(this.prefs.searchIncludeAttachmentsV2) : true;
                 const syncSel = document.getElementById('syncIntervalSelect');
                 if (syncSel) syncSel.value = String(this.prefs.intervalSec ?? 15);
@@ -287,6 +309,10 @@ export const app = {
                 } catch (_) {}
                 try {
                     this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                    this.workerUrl = (localStorage.getItem('pm_cf_worker_url_v1') || getCookieBackup('pm_wurl_bak') || '').trim().replace(/\/+$/, '');
+                    this.workerSecret = (localStorage.getItem('pm_cf_worker_sec_v1') || getCookieBackup('pm_wsec_bak') || '').trim();
+                    const cachedLinked = JSON.parse(localStorage.getItem('pm_cf_worker_accs_v1') || '[]');
+                    if (Array.isArray(cachedLinked)) this.workerLinkedAccounts = cachedLinked;
                     this._configUpdatedAt = Number(localStorage.getItem('pm_cfg_updated_at_v1') || getCookieBackup('pm_cfg_ts_bak') || 0);
                 } catch (_) {}
                 try {
@@ -384,6 +410,18 @@ export const app = {
                         setCookieBackup('pm_cid_bak', this.oauthClientId);
                         restoredSomething = true;
                     }
+                    if (vault.workerUrl && (!this.workerUrl || Number(vault.configUpdatedAt || 0) >= Number(this._configUpdatedAt || 0))) {
+                        this.workerUrl = String(vault.workerUrl).trim().replace(/\/+$/, '');
+                        safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                        setCookieBackup('pm_wurl_bak', this.workerUrl);
+                        restoredSomething = true;
+                    }
+                    if (vault.workerSecret && (!this.workerSecret || Number(vault.configUpdatedAt || 0) >= Number(this._configUpdatedAt || 0))) {
+                        this.workerSecret = String(vault.workerSecret).trim();
+                        safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
+                        setCookieBackup('pm_wsec_bak', this.workerSecret);
+                        restoredSomething = true;
+                    }
                     if (vault.fbConfig?.apiKey && Number(vault.configUpdatedAt || 0) > Number(this._configUpdatedAt || 0)) {
                         this.fbConfig = vault.fbConfig;
                         safeSetLocalStorage(KEYS.CFG, JSON.stringify(this.fbConfig));
@@ -457,6 +495,8 @@ export const app = {
                 this._vaultSaveTimer = setTimeout(() => {
                     FastDB.set('pm_vault_v1', {
                         oauthClientId: this.oauthClientId || '',
+                        workerUrl: this.workerUrl || '',
+                        workerSecret: this.workerSecret || '',
                         fbConfig: this.fbConfig,
                         configUpdatedAt: Number(this._configUpdatedAt || 0),
                         prefs: { ...this.prefs },
@@ -481,8 +521,18 @@ export const app = {
                     safeSetLocalStorage(KEYS.ACCOUNTS, JSON.stringify(this.accounts));
                     safeSetLocalStorage(KEYS.PROFILES, JSON.stringify(this.savedProfiles));
                     safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);
+                    if (this.workerUrl) {
+                        safeSetLocalStorage('pm_cf_worker_url_v1', this.workerUrl);
+                        setCookieBackup('pm_wurl_bak', this.workerUrl);
+                    }
+                    if (this.workerSecret) {
+                        safeSetLocalStorage('pm_cf_worker_sec_v1', this.workerSecret);
+                        setCookieBackup('pm_wsec_bak', this.workerSecret);
+                    }
                     FastDB.set('pm_vault_v1', {
                         oauthClientId: this.oauthClientId || '',
+                        workerUrl: this.workerUrl || '',
+                        workerSecret: this.workerSecret || '',
                         fbConfig: this.fbConfig,
                         configUpdatedAt: Number(this._configUpdatedAt || 0),
                         prefs: { ...this.prefs },
