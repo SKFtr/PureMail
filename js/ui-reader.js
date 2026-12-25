@@ -650,7 +650,7 @@ export const uiReaderMethods = {
                     const openTaskForRow = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === t.compositeKey);
                     const rowTaskChipHtml = openTaskForRow ? (() => {
                         const dueBadge = this.formatTaskDueShort(openTaskForRow.due, openTaskForRow.dueTime);
-                        return `<span onclick="event.stopPropagation();app.toggleTasksDrawer(true)" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTaskForRow.title)}">${openTaskForRow.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}${dueBadge ? `<span>${esc(dueBadge)}</span>` : ''}</span>`;
+                        return `<span onclick="event.stopPropagation();app.focusTaskInDrawer('${esc(openTaskForRow.id)}','${esc(t.compositeKey)}')" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline" title="Pinned Task: ${esc(openTaskForRow.title)} — click to highlight in Tasks">${openTaskForRow.starred ? '<i class="ph-fill ph-star text-amber-400 text-[10px]"></i>' : '<i class="ph-fill ph-push-pin text-[10px]"></i>'}${dueBadge ? `<span>${esc(dueBadge)}</span>` : ''}</span>`;
                     })() : '';
                     const schedChipHtml = rowIsScheduled
                         ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"><i class="ph-bold ph-clock"></i><span>Sends ${esc(formatInboxDateTime(t._scheduledSendAt || t.lastDate))}</span></span>${t._cloudQueued ? `<span class="text-[9.5px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold inline-flex items-center gap-0.5" title="Synced to Cloudflare Worker — sends 24/7 even when PC is off"><i class="ph-fill ph-cloud-check"></i><span>Cloud 24/7</span></span>` : ''}`
@@ -664,7 +664,7 @@ export const uiReaderMethods = {
                         <div data-ck="${esc(t.compositeKey)}" data-unread="${t.unread ? '1' : '0'}" aria-selected="${active ? 'true' : 'false'}" onpointerdown="app.prefetchThreadOnHover('${esc(t.compositeKey)}', true)" onclick="app.openThread('${esc(t.compositeKey)}')" ${rowHasDraft ? `ondblclick="app.editDraftThread('${esc(t.compositeKey)}')"` : ''} onmouseenter="app.prefetchThreadOnHover('${esc(t.compositeKey)}')" onmouseleave="app.cancelHoverPrefetch()" class="email-row group relative px-3 sm:px-4 py-2.5 cursor-pointer transition-colors ${active ? 'pm-active-row' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'} ${t.unread ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/30 dark:bg-slate-900/40'}">
                             <div class="flex items-start gap-2.5 sm:gap-3 min-w-0">
                                 <div class="flex items-center gap-1.5 pt-1 shrink-0" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
-                                    <input type="checkbox" data-row-cb="1" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 cursor-pointer">
+                                    <input type="checkbox" data-row-cb="1" ${checked ? 'checked' : ''} onchange="app.toggleSelectThread('${esc(t.compositeKey)}', this.checked)" class="pm-list-cb w-3.5 h-3.5 rounded cursor-pointer">
                                     <button onclick="app.toggleStarThread('${esc(t.compositeKey)}')" class="text-slate-300 dark:text-slate-600 hover:text-amber-400">
                                         <i data-row-star="1" class="${t.starred ? 'ph-fill ph-star text-amber-400' : 'ph ph-star'} text-sm"></i>
                                     </button>
@@ -1553,6 +1553,16 @@ export const uiReaderMethods = {
                 if (wasDocked) this.renderMinimizedDock();
                 this.renderReader();
 
+                if (!opts.fromTaskDrawer) {
+                    const linkedOpenTask = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === compositeKey);
+                    if (linkedOpenTask) {
+                        const drawerEl = document.getElementById('tasksDrawer');
+                        if (drawerEl && !drawerEl.classList.contains('hidden')) {
+                            this.focusTaskInDrawer?.(linkedOpenTask.id, compositeKey, { keepCurrentOpenState: true });
+                        }
+                    }
+                }
+
                 if (shouldHighlightFocus && (t.fullLoaded || !focusMsgId || t.messages?.some(m => m.id === focusMsgId))) {
                     this.scrollReaderToTargetMessage(compositeKey, focusMsgId, true);
                 } else if (typeof opts.restoreReaderScrollTop === 'number') {
@@ -1644,6 +1654,12 @@ export const uiReaderMethods = {
             minimizeActiveThread() {
                 if (!this.activeKey) return;
                 const minimizingKey = this.activeKey;
+                const minThread = this.threadCache.get(minimizingKey) || this.threads.find(x => x.compositeKey === minimizingKey);
+                if (minThread && minThread.hasAttachment && !minThread.fullLoaded && !minThread._isScheduled) {
+                    this.fetchThreadSummary(minThread.accountEmail, minThread.id, 'full').then(() => {
+                        if (this.minimizedThreads.includes(minimizingKey)) this.renderMinimizedDock();
+                    }).catch(() => {});
+                }
                 const rowAnchor = this.captureThreadListAnchor(minimizingKey) || this.captureThreadListAnchor() || (this._lastOpenRowAnchor?.ck === minimizingKey ? this._lastOpenRowAnchor : null);
                 this.closeInlineReplyBox(false);
                 if (!this.minimizedThreads.includes(minimizingKey)) {
@@ -1977,17 +1993,59 @@ export const uiReaderMethods = {
                     `);
                 });
 
+                const isGenuineDockAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
                 this.minimizedThreads.forEach(ck => {
                     if (this.accountScope && this.accountScope !== 'ALL' && !ck.startsWith(`${this.accountScope}::`)) return;
-                    const t = this.threadCache.get(ck) || this.threads.find(x => x.compositeKey === ck);
+                    const t = this.threadCache.get(ck)
+                        || this.threads.find(x => x.compositeKey === ck)
+                        || this.meta.snoozed?.[ck]
+                        || (ck.includes('::sched_') ? (this.buildScheduledVirtualThreads?.('ALL') || []).find(x => x.compositeKey === ck) : null);
                     if (!t) return;
+                    if (t.hasAttachment && !t.fullLoaded && !t._isScheduled && !t._dockHydrating) {
+                        t._dockHydrating = true;
+                        this.fetchThreadSummary(t.accountEmail, t.id, 'full').then(() => {
+                            t._dockHydrating = false;
+                            if (this.minimizedThreads.includes(ck)) this.renderMinimizedDock();
+                        }).catch(() => { t._dockHydrating = false; });
+                    }
+                    const dockAtts = [];
+                    (t.messages || []).forEach(m => {
+                        (m.attachments || []).forEach((att, aIdx) => {
+                            if (isGenuineDockAtt(att)) dockAtts.push({ att, msgId: m.id, aIdx });
+                        });
+                    });
+                    const dockAttsHtml = dockAtts.length ? `
+                        <div class="mt-1.5 pt-1.5 border-t border-slate-200/80 dark:border-slate-700/80 max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                            ${dockAtts.map(({ att, msgId, aIdx }) => {
+                                const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                                const thumbOrIcon = att.previewUrl
+                                    ? `<img src="${att.previewUrl}" alt="" class="w-4 h-4 rounded object-cover shrink-0 border border-black/10 dark:border-white/15">`
+                                    : `<span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0"><i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i></span>`;
+                                return `
+                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(ck)}','${esc(msgId)}',${aIdx})" title="${esc(att.name)}${att.size ? ` (${esc(att.size)})` : ''} — Click to preview" class="pm-mini-att-chip flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        ${thumbOrIcon}
+                                        <span class="font-semibold text-slate-700 dark:text-slate-100 truncate">${esc(att.name)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
+                                        <button type="button" onclick="app.viewAttachment('${esc(ck)}','${esc(msgId)}',${aIdx})" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9.5px] inline-flex items-center gap-0.5" title="Show ${esc(att.name)}"><i class="ph-bold ph-eye text-[10px]"></i><span>Show</span></button>
+                                        <button type="button" onclick="app.downloadAttachment('${esc(ck)}','${esc(msgId)}',${aIdx})" class="w-4 h-4 rounded hover:bg-brand-600 hover:text-white text-slate-500 dark:text-slate-300 inline-flex items-center justify-center" title="Download ${esc(att.name)}"><i class="ph-bold ph-download-simple text-[10px]"></i></button>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    ` : '';
                     pills.push(`
-                        <div class="pointer-events-auto w-56 sm:w-60 rounded-t-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xl border border-slate-300 dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                            <button type="button" onclick="app.restoreMinimizedThread('${esc(ck)}')" class="flex items-center gap-1.5 truncate flex-1 text-left font-semibold" title="${esc(t.subject)}">
-                                <i class="ph-bold ph-envelope-open text-brand-600 dark:text-brand-400 shrink-0"></i>
-                                <span class="truncate">${esc(t.subject)}</span>
-                            </button>
-                            <button type="button" onclick="app.removeMinimizedThread('${esc(ck)}')" class="p-0.5 rounded text-slate-400 hover:bg-rose-600 hover:text-white shrink-0" title="Close message"><i class="ph-bold ph-x"></i></button>
+                        <div class="pointer-events-auto ${dockAtts.length ? 'w-64 sm:w-72' : 'w-56 sm:w-60'} rounded-t-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xl border border-slate-300 dark:border-slate-700 px-3 py-2 flex flex-col text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <button type="button" onclick="app.restoreMinimizedThread('${esc(ck)}')" class="flex items-center gap-1.5 truncate flex-1 text-left font-semibold" title="${esc(t.subject)}">
+                                    <i class="ph-bold ph-envelope-open text-brand-600 dark:text-brand-400 shrink-0"></i>
+                                    <span class="truncate">${esc(t.subject)}</span>
+                                    ${dockAtts.length ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[9.5px] text-slate-500 dark:text-slate-300 shrink-0" title="${dockAtts.length} attached file(s)"><i class="ph-bold ph-paperclip text-[9px]"></i>${dockAtts.length}</span>` : ''}
+                                </button>
+                                <button type="button" onclick="app.removeMinimizedThread('${esc(ck)}')" class="p-0.5 rounded text-slate-400 hover:bg-rose-600 hover:text-white shrink-0" title="Close message"><i class="ph-bold ph-x"></i></button>
+                            </div>
+                            ${dockAttsHtml}
                         </div>
                     `);
                 });
@@ -2079,25 +2137,19 @@ export const uiReaderMethods = {
                 if (!raw) return '';
                 const parsed = extractEmailsFromHeader(raw);
                 if (!parsed.length) {
-                    return `<div class="flex items-baseline gap-1.5 text-[11px] leading-tight"><span class="w-7 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><span class="text-slate-600 dark:text-slate-300 truncate">${esc(raw)}</span></div>`;
+                    return `<div class="flex items-baseline gap-1.5 text-[11px] leading-tight"><span class="w-7 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><span class="text-slate-600 dark:text-slate-300 break-words">${esc(raw)}</span></div>`;
                 }
-                const maxInline = 3;
-                const hasMore = parsed.length > maxInline;
-                const chipsHtml = parsed.map((rec, idx) => {
+                const chipsHtml = parsed.map((rec) => {
                     const info = this.resolveContactDetails(rec.email, rec.name);
                     const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
                     const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10px] shrink-0" title="Saved Contact"></i>' : '';
-                    const extraCls = idx >= maxInline ? 'pm-recip-extra hidden ' : '';
                     const displayLabel = hasDistinctName ? info.name : info.email;
                     const subEmail = (hasDistinctName && parsed.length <= 2)
                         ? `<span class="text-slate-400 dark:text-slate-400 text-[10.5px] truncate max-w-[165px]">&lt;${esc(info.email)}&gt;</span>`
                         : '';
-                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" title="${esc(hasDistinctName ? `${info.name} <${info.email}>` : info.email)}" onclick="event.stopPropagation()" class="${extraCls}pm-reader-recip-pill inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/85 dark:hover:bg-brand-500/20 border border-slate-200/75 dark:border-slate-700/75 text-[11px] leading-snug text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-[230px]"><span class="font-medium truncate">${esc(displayLabel)}</span>${tickHtml}${subEmail}</span>`;
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" title="${esc(hasDistinctName ? `${info.name} <${info.email}>` : info.email)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/85 dark:hover:bg-brand-500/20 border border-slate-200/75 dark:border-slate-700/75 text-[11px] leading-snug text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-[240px]"><span class="font-medium truncate">${esc(displayLabel)}</span>${tickHtml}${subEmail}</span>`;
                 }).join('');
-                const moreBtnHtml = hasMore
-                    ? `<button type="button" data-more-cnt="${parsed.length - maxInline}" onclick="event.stopPropagation();app.toggleMsgRecipExpand(this)" class="px-1.5 py-0.2 rounded bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-emerald-300 font-semibold text-[10.5px] leading-snug shrink-0 transition-colors" title="Show or hide all ${parsed.length} recipients">+${parsed.length - maxInline} more</button>`
-                    : '';
-                return `<div class="pm-recip-collapse-wrap flex items-start gap-1.5 text-[11px] leading-tight"><span class="w-7 pt-0.5 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="pm-recip-pills-container flex-1 min-w-0 flex flex-wrap items-center gap-1">${chipsHtml}${moreBtnHtml}</div></div>`;
+                return `<div class="flex items-start gap-1.5 text-[11px] leading-tight"><span class="w-7 pt-0.5 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="flex-1 min-w-0 flex flex-wrap items-center gap-1">${chipsHtml}</div></div>`;
             },
 
             showContactHoverCard(anchorEl, email, fallbackName = '') {
@@ -2405,7 +2457,7 @@ export const uiReaderMethods = {
                                 ${t.category && t.category !== 'ALL' ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${esc(t.category)}</span>` : ''}
                                 ${convLevelPinnedTask ? (() => {
                                     const dueShort = this.formatTaskDueShort(convLevelPinnedTask.due, convLevelPinnedTask.dueTime);
-                                    return `<span onclick="app.toggleTasksDrawer(true)" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/50 cursor-pointer hover:underline" title="Pinned Task: ${esc(convLevelPinnedTask.title)} — click to view in Tasks">${convLevelPinnedTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[11px]"></i>' : '<i class="ph-fill ph-push-pin text-[11px]"></i>'}${dueShort ? `<span>${esc(dueShort)}</span>` : ''}</span>`;
+                                    return `<span onclick="app.focusTaskInDrawer('${esc(convLevelPinnedTask.id)}','${esc(t.compositeKey)}')" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400/50 cursor-pointer hover:underline" title="Pinned Task: ${esc(convLevelPinnedTask.title)} — click to highlight in Tasks">${convLevelPinnedTask.starred ? '<i class="ph-fill ph-star text-amber-400 text-[11px]"></i>' : '<i class="ph-fill ph-push-pin text-[11px]"></i>'}${dueShort ? `<span>${esc(dueShort)}</span>` : ''}</span>`;
                                 })() : ''}
                                 ${assignedChips}
                             </div>
@@ -2433,37 +2485,36 @@ export const uiReaderMethods = {
                     const isGenuineUserAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
                     const genuineMsgAtts = (m.attachments || []).map((att, aIdx) => ({ att, aIdx })).filter(({ att }) => isGenuineUserAtt(att));
                     const collapsedSideAttsHtml = (isCollapsed && genuineMsgAtts.length) ? `
-                        <div class="pm-mini-att-rail flex flex-wrap items-center justify-end gap-1 max-w-full" onclick="event.stopPropagation()">
-                            ${genuineMsgAtts.slice(0, 3).map(({ att, aIdx }) => {
+                        <div class="pm-mini-att-rail mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5 w-full" onclick="event.stopPropagation()">
+                            ${genuineMsgAtts.map(({ att, aIdx }) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                                const thumbOrIcon = att.previewUrl
+                                    ? `<img src="${att.previewUrl}" alt="" class="w-4 h-4 rounded object-cover shrink-0 border border-black/10 dark:border-white/15">`
+                                    : `<span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0"><i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i></span>`;
                                 return `
-                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Preview ${esc(att.name)} (${esc(att.size || '')} • ${esc(fIcon.label)})" class="pm-mini-att-chip group/miniatt inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-[165px] sm:max-w-[185px]">
-                                    <span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0">
-                                        <i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i>
-                                    </span>
-                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate min-w-0 max-w-[88px] sm:max-w-[105px]">${esc(att.name)}</span>
-                                    <button type="button" onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-4 h-4 rounded hover:bg-emerald-600 hover:text-white text-emerald-600 dark:text-emerald-400 inline-flex items-center justify-center shrink-0 transition-colors" title="Show ${esc(att.name)}">
-                                        <i class="ph-bold ph-eye text-[10px]"></i>
+                                <div onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="Preview ${esc(att.name)} (${esc([att.size, fIcon.label].filter(Boolean).join(' • '))})" class="pm-mini-att-chip group/miniatt inline-flex items-center gap-1.5 pl-2 pr-1.5 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-full">
+                                    ${thumbOrIcon}
+                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate max-w-[150px] sm:max-w-[190px]">${esc(att.name)}</span>
+                                    ${att.size ? `<span class="text-[9.5px] text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>` : ''}
+                                    <button type="button" onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9.5px] inline-flex items-center gap-0.5 shrink-0 transition-colors" title="Show ${esc(att.name)}">
+                                        <i class="ph-bold ph-eye text-[10px]"></i><span>Show</span>
                                     </button>
                                     <button type="button" onclick="event.stopPropagation();app.downloadAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="w-4 h-4 rounded hover:bg-brand-600 hover:text-white text-slate-500 dark:text-slate-300 inline-flex items-center justify-center shrink-0 transition-colors" title="Download ${esc(att.name)}">
                                         <i class="ph-bold ph-download-simple text-[10px]"></i>
                                     </button>
                                 </div>`;
                             }).join('')}
-                            ${genuineMsgAtts.length > 3 ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">+${genuineMsgAtts.length - 3}</span>` : ''}
                         </div>
                     ` : '';
-                    const maxVisibleAtts = 4;
                     const attsHtml = genuineMsgAtts.length ? `
                         <div class="pm-atts-strip-wrap mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5">
-                            ${genuineMsgAtts.map(({ att, aIdx }, visIdx) => {
+                            ${genuineMsgAtts.map(({ att, aIdx }) => {
                                 const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
-                                const extraAttCls = visIdx >= maxVisibleAtts ? 'pm-att-extra hidden ' : '';
                                 const thumbOrIcon = att.previewUrl
                                     ? `<img src="${att.previewUrl}" alt="" class="w-4 h-4 rounded object-cover shrink-0 border border-black/10 dark:border-white/15">`
                                     : `<span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0"><i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[11px]"></i></span>`;
                                 return `
-                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="${esc(att.name)} (${esc([att.size, fIcon.label].filter(Boolean).join(' • '))}) — Click to view" class="${extraAttCls}pm-att-card group inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer transition-colors max-w-full">
+                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="${esc(att.name)} (${esc([att.size, fIcon.label].filter(Boolean).join(' • '))}) — Click to view" class="pm-att-card group inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer transition-colors max-w-full">
                                     ${thumbOrIcon}
                                     <span class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[145px] sm:max-w-[185px]">${esc(att.name)}</span>
                                     ${att.size ? `<span class="text-[9.5px] text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>` : ''}
@@ -2477,7 +2528,6 @@ export const uiReaderMethods = {
                                     </div>
                                 </div>`;
                             }).join('')}
-                            ${genuineMsgAtts.length > maxVisibleAtts ? `<button type="button" data-more-cnt="${genuineMsgAtts.length - maxVisibleAtts}" onclick="event.stopPropagation();app.toggleMsgAttsExpand(this)" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-emerald-300 text-[10.5px] font-semibold transition-colors">+${genuineMsgAtts.length - maxVisibleAtts} more</button>` : ''}
                         </div>
                     ` : '';
 
@@ -2585,9 +2635,9 @@ export const uiReaderMethods = {
                                             <i class="ph-bold ph-x text-xs"></i>
                                         </button>
                                     </div>
-                                    ${collapsedSideAttsHtml}
                                 </div>
                             </div>
+                            ${collapsedSideAttsHtml}
                             ${(() => {
                                 const foldQuote = !isDraftMsg && !isScheduledView && this.messageHasCollapsibleGmailQuote(m.bodyHtml);
                                 const loadingSkeleton = (!t.fullLoaded && this.currentFolder !== 'snoozed' && !isScheduledView && mVisIdx === visibleMsgs.length - 1)

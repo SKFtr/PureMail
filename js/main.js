@@ -3,13 +3,13 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=67';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=67';
-import { uiReaderMethods } from './ui-reader.js?v=67';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=67';
-import { actionsNavigationMethods } from './actions-navigation.js?v=67';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=68';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=68';
+import { uiReaderMethods } from './ui-reader.js?v=68';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=68';
+import { actionsNavigationMethods } from './actions-navigation.js?v=68';
 import { signaturesComposeMethods } from './signatures-compose.js?v=66';
-import { tasksSettingsMethods } from './tasks-settings.js?v=66';
+import { tasksSettingsMethods } from './tasks-settings.js?v=68';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
@@ -144,6 +144,7 @@ export const app = {
                 threadCategories: {},
                 filterRules: [],
                 snoozed: {},
+                archivedIds: [],
                 tasks: [],
                 deletedTaskIds: [],
                 deletedFolderIds: [],
@@ -342,6 +343,7 @@ export const app = {
                         this.meta = {
                             ...this.meta,
                             ...parsedM,
+                            archivedIds: Array.isArray(parsedM.archivedIds) ? parsedM.archivedIds : (this.meta.archivedIds || []),
                             tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
                             deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],
@@ -462,6 +464,7 @@ export const app = {
                         const mergedDel = [...new Set([...(this.meta.deletedTaskIds || []), ...(vault.meta.deletedTaskIds || [])])].slice(-300);
                         const mergedDelFolders = [...new Set([...(this.meta.deletedFolderIds || []), ...(vault.meta.deletedFolderIds || [])])].slice(-300);
                         const mergedDelSched = [...new Set([...(this.meta.deletedScheduledIds || []), ...(vault.meta.deletedScheduledIds || [])])].slice(-400);
+                        const mergedArchivedIds = [...new Set([...(this.meta.archivedIds || []), ...(vault.meta.archivedIds || [])])].slice(-1000);
                         const delSchedSet = new Set(mergedDelSched);
                         const delFolderSet = new Set(mergedDelFolders);
                         const vaultNewer = Number(vault.meta.metaUpdatedAt || 0) > Number(this.meta.metaUpdatedAt || 0);
@@ -483,6 +486,7 @@ export const app = {
                                 tasks: mergedTasks,
                                 deletedTaskIds: mergedDel,
                                 deletedFolderIds: mergedDelFolders,
+                                archivedIds: mergedArchivedIds,
                                 deletedScheduledIds: mergedDelSched,
                                 metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(vault.meta.metaUpdatedAt || 0))
                             };

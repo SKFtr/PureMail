@@ -124,15 +124,83 @@ export const tasksSettingsMethods = {
 
             toggleTasksDrawer(force, skipLayout = false) {
                 const d = document.getElementById('tasksDrawer');
-                const show = typeof force === 'boolean' ? force : d.classList.contains('hidden');
+                const wasHidden = d.classList.contains('hidden');
+                const show = typeof force === 'boolean' ? force : wasHidden;
                 d.classList.toggle('hidden', !show);
                 d.classList.toggle('flex', show);
                 if (show) {
                     const dueIn = document.getElementById('taskDueIn');
                     if (dueIn && !dueIn.value) dueIn.value = this.getLocalDateStr();
+                    if (wasHidden && !this._suppressDrawerAutoFocus && this.activeKey) {
+                        const activeLinked = (this.meta.tasks || []).find(tk => !tk.done && tk.threadKey === this.activeKey);
+                        if (activeLinked) {
+                            setTimeout(() => this.focusTaskInDrawer(activeLinked.id, this.activeKey, { keepCurrentOpenState: true }), 10);
+                        }
+                    }
                 }
                 if (!skipLayout) setTimeout(() => this.updateSplitPaneLayout(), 30);
                 this.saveViewState();
+            },
+
+            focusTaskInDrawer(taskId = null, threadKey = null, opts = {}) {
+                const allScoped = this.getScopedTasks();
+                const matchingForThread = threadKey
+                    ? allScoped.filter(tk => !tk.done && tk.threadKey === threadKey)
+                    : [];
+                let target = taskId ? allScoped.find(tk => tk.id === taskId) : null;
+                if (!target && matchingForThread.length) {
+                    target = matchingForThread[0];
+                }
+                if (!target && threadKey) {
+                    target = allScoped.find(tk => tk.threadKey === threadKey) || null;
+                }
+
+                if (!opts.keepCurrentOpenState) {
+                    this._suppressDrawerAutoFocus = true;
+                    try {
+                        this.toggleTasksDrawer(true);
+                    } finally {
+                        this._suppressDrawerAutoFocus = false;
+                    }
+                }
+                if (!target) return;
+
+                if (this._taskFilterMode === 'starred' && !target.starred) {
+                    this._taskFilterMode = 'all';
+                }
+
+                const highlightIds = new Set([target.id, ...matchingForThread.map(tk => tk.id)]);
+                this._highlightedTaskState = {
+                    ids: highlightIds,
+                    primaryId: target.id,
+                    until: Date.now() + 5000
+                };
+                this.renderTasks();
+
+                const scrollTaskIntoCenter = () => {
+                    const listEl = document.getElementById('tasksListEl');
+                    const cardEl = listEl?.querySelector?.(`[data-task-id="${CSS.escape(target.id)}"]`);
+                    if (listEl && cardEl) {
+                        const listRect = listEl.getBoundingClientRect();
+                        const cardRect = cardEl.getBoundingClientRect();
+                        const desiredTop = listEl.scrollTop + (cardRect.top - listRect.top) - Math.max(14, (listEl.clientHeight - cardRect.height) / 2);
+                        listEl.scrollTo({ top: Math.max(0, desiredTop), behavior: 'smooth' });
+                    }
+                };
+                requestAnimationFrame(() => {
+                    scrollTaskIntoCenter();
+                    setTimeout(scrollTaskIntoCenter, 130);
+                });
+
+                if (this._taskHighlightClearTimer) clearTimeout(this._taskHighlightClearTimer);
+                this._taskHighlightClearTimer = setTimeout(() => {
+                    if (this._highlightedTaskState?.primaryId === target.id) {
+                        document.querySelectorAll('#tasksListEl .pm-task-card-highlight').forEach(el => {
+                            el.classList.remove('pm-task-card-highlight');
+                        });
+                        this._highlightedTaskState = null;
+                    }
+                }, 5100);
             },
 
             toggleNewTaskStar() {
@@ -435,6 +503,7 @@ export const tasksSettingsMethods = {
                 }
                 await this.openThread(tk.threadKey, {
                     readerOnly: true,
+                    fromTaskDrawer: true,
                     focusMsgId: tk.msgId || null,
                     highlightOnOpen: true,
                     placeholderMeta: {
@@ -536,8 +605,13 @@ export const tasksSettingsMethods = {
                     const linkedClickAttr = t.threadKey
                         ? `onclick="app.openTaskLinkedMail('${esc(t.id)}')" onmouseenter="app.prefetchThreadOnHover('${esc(t.threadKey)}')"`
                         : '';
+                    const isHighlightedTask = Boolean(
+                        this._highlightedTaskState &&
+                        Date.now() < this._highlightedTaskState.until &&
+                        this._highlightedTaskState.ids?.has?.(t.id)
+                    );
                     return `
-                        <div class="px-2.5 py-2 rounded-xl border text-xs transition-colors ${cardBorderCls} flex items-start gap-2">
+                        <div data-task-id="${esc(t.id)}" class="${isHighlightedTask ? 'pm-task-card-highlight ' : ''}px-2.5 py-2 rounded-xl border text-xs transition-colors ${cardBorderCls} flex items-start gap-2">
                             <div class="flex flex-col items-center gap-1.5 pt-0.5 shrink-0">
                                 <input type="checkbox" ${t.done ? 'checked' : ''} onchange="app.toggleTask('${esc(t.id)}')" class="rounded text-brand-600 cursor-pointer" title="Mark complete / incomplete">
                                 <button type="button" onclick="event.stopPropagation();app.toggleTaskStar('${esc(t.id)}')" class="p-0.5 rounded transition-colors ${t.starred ? 'text-amber-400 hover:text-amber-500' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}" title="${t.starred ? 'Unstar task' : 'Star task'}">
@@ -741,6 +815,7 @@ export const tasksSettingsMethods = {
                             threadFolders: localNewer ? { ...(data.threadFolders || {}), ...(this.meta.threadFolders || {}) } : { ...(this.meta.threadFolders || {}), ...(data.threadFolders || {}) },
                             threadCategories: { ...(data.threadCategories || {}), ...(this.meta.threadCategories || {}) },
                             snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
+                            archivedIds: [...new Set([...(this.meta.archivedIds || []), ...(data.archivedIds || [])])].slice(-1000),
                             scheduled: (localNewer
                                 ? mergeById(this.meta.scheduled, data.scheduled)
                                 : mergeById(data.scheduled, this.meta.scheduled)
@@ -798,6 +873,7 @@ export const tasksSettingsMethods = {
                             threadCategories: this.meta.threadCategories || {},
                             filterRules: this.meta.filterRules || [],
                             snoozed: this.meta.snoozed || {},
+                            archivedIds: (this.meta.archivedIds || []).slice(-1000),
                             scheduled: this.meta.scheduled || [],
                             tasks: this.meta.tasks || [],
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),

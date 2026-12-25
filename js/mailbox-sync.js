@@ -47,25 +47,55 @@ export const mailboxSyncMethods = {
                 return 'PRIMARY';
             },
 
+            isSameMailboxEmail(emailA, emailB) {
+                const a = String(emailA || '').trim().toLowerCase();
+                const b = String(emailB || '').trim().toLowerCase();
+                if (!a || !b) return false;
+                if (a === b) return true;
+                const canon = (em) => {
+                    const idx = em.indexOf('@');
+                    if (idx <= 0) return em;
+                    let local = em.slice(0, idx);
+                    let dom = em.slice(idx + 1);
+                    if (dom === 'googlemail.com') dom = 'gmail.com';
+                    if (dom === 'gmail.com') {
+                        local = local.split('+')[0].replace(/\./g, '');
+                    }
+                    return `${local}@${dom}`;
+                };
+                return canon(a) === canon(b);
+            },
+
             isThreadArchived(t) {
                 if (!t || t._isScheduled) return false;
                 const lbls = t.labelIds || [];
-                if (lbls.includes('SCHEDULED') || lbls.includes('INBOX') || lbls.includes('TRASH') || lbls.includes('SPAM')) return false;
+                if (lbls.includes('SCHEDULED') || lbls.includes('INBOX') || lbls.includes('TRASH') || lbls.includes('SPAM') || lbls.includes('SNOOZED') || lbls.includes('CHAT')) return false;
                 if (t.inTrash || t.inSpam || t.snoozedUntil || this.meta.snoozed?.[t.compositeKey]) return false;
+
                 const msgs = t.messages || [];
                 const isPureDraft = Boolean((t.isDraft || lbls.includes('DRAFT')) && (!msgs.length || msgs.every(m => m.isDraft)));
                 if (isPureDraft) return false;
-                if (t._archivedLocally) return true;
-                if (!lbls.includes('SENT')) return true;
-                const accLow = (t.accountEmail || '').toLowerCase();
-                if (!accLow || !msgs.length) return true;
-                return msgs.some(m => {
-                    if (m.isDraft) return false;
-                    const sLow = (m.senderEmail || '').toLowerCase();
-                    if (sLow && sLow !== accLow) return true;
-                    const recips = extractEmailsFromHeader(`${m.to || ''}, ${m.cc || ''}, ${m.bcc || ''}`);
-                    return recips.some(r => (r.email || '').toLowerCase() === accLow);
+
+                const archivedSet = new Set(this.meta.archivedIds || []);
+                if (t._archivedLocally || archivedSet.has(t.compositeKey)) return true;
+
+                // Do not treat mails moved into Custom Folders or native Gmail user labels as Archived unless explicitly archived
+                if (this.getThreadCustomFolderIds(t).length > 0) return false;
+                if (lbls.some(l => /^Label_/i.test(l))) return false;
+                if (t.isDraft || lbls.includes('DRAFT') || msgs.some(m => m.isDraft)) return false;
+
+                const accEmail = t.accountEmail || '';
+                const nonDraftMsgs = msgs.filter(m => !m.isDraft);
+                if (!nonDraftMsgs.length) return false;
+
+                // Exclude purely outgoing Sent threads (checks message SENT label + dot/alias canonical email match)
+                const hasIncomingFromOther = nonDraftMsgs.some(m => {
+                    const mLbls = m.labelIds || [];
+                    if (mLbls.includes('SENT') || mLbls.includes('DRAFT')) return false;
+                    if (m.senderEmail && this.isSameMailboxEmail(m.senderEmail, accEmail)) return false;
+                    return Boolean(m.senderEmail);
                 });
+                return hasIncomingFromOther;
             },
 
             canMoveThreadToInbox(t) {
@@ -78,8 +108,12 @@ export const mailboxSyncMethods = {
                 const msgs = t.messages || [];
                 const isPureDraft = Boolean((t.isDraft || lbls.includes('DRAFT')) && (!msgs.length || msgs.every(m => m.isDraft)));
                 if (isPureDraft) return false;
-                if (this.currentFolder === 'archived') return true;
-                return this.isThreadArchived(t);
+                if (this.currentFolder === 'archived' || this.isThreadArchived(t)) return true;
+                // Also allow moving custom-folder-only received mails back to Inbox without showing it on pure Sent mails
+                if (this.getThreadCustomFolderIds(t).length > 0 || lbls.some(l => /^Label_/i.test(l))) {
+                    return true;
+                }
+                return false;
             },
 
             projectThreadsFromMemory(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory) {
@@ -563,7 +597,7 @@ export const mailboxSyncMethods = {
                     return `q=${encodeURIComponent(`label:${customF.name.includes(' ') ? `"${customF.name}"` : customF.name}`)}`;
                 }
                 if (this.currentFolder === 'archived') {
-                    return `q=${encodeURIComponent('-in:inbox -in:trash -in:spam')}`;
+                    return `q=${encodeURIComponent('-in:inbox -in:trash -in:spam -in:drafts -in:chats -in:snoozed')}`;
                 }
                 if (this.currentFolder === 'allmail') {
                     return `q=${encodeURIComponent('-in:trash -in:spam')}`;

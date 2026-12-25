@@ -666,7 +666,10 @@ export const replyForwardExportMethods = {
             },
 
             async viewAttachment(compositeKey, msgId, attIdx) {
-                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                const t = this.threads.find(x => x.compositeKey === compositeKey)
+                    || this.threadCache.get(compositeKey)
+                    || this.meta.snoozed?.[compositeKey]
+                    || (compositeKey?.includes('::sched_') ? (this.buildScheduledVirtualThreads?.('ALL') || []).find(x => x.compositeKey === compositeKey) : null);
                 const msg = t?.messages.find(m => m.id === msgId);
                 const att = msg?.attachments?.[attIdx];
                 if (!t || !att) return;
@@ -2496,7 +2499,10 @@ export const replyForwardExportMethods = {
             },
 
             async downloadAttachment(compositeKey, msgId, attIdx) {
-                const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
+                const t = this.threads.find(x => x.compositeKey === compositeKey)
+                    || this.threadCache.get(compositeKey)
+                    || this.meta.snoozed?.[compositeKey]
+                    || (compositeKey?.includes('::sched_') ? (this.buildScheduledVirtualThreads?.('ALL') || []).find(x => x.compositeKey === compositeKey) : null);
                 const msg = t?.messages.find(m => m.id === msgId);
                 const att = msg?.attachments?.[attIdx];
                 if (!t || !att) return;

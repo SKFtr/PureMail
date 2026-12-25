@@ -2001,6 +2001,92 @@ html.dark .gmail-html-body .pm-quote-subj .pm-quote-subj-val {
     color: #e2e8f0;
 }
 
+
+/* =========================================================================
+   v68: Transparent Mail-List Checkbox (White Border Matching Star Mark) & Task Highlight
+   ========================================================================= */
+#listPane input.pm-list-cb,
+#threadListEl input[data-row-cb="1"],
+#selectAllBox {
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: 1.5px solid #cbd5e1 !important;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.92);
+    border-radius: 4px;
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+#listPane input.pm-list-cb:hover,
+#threadListEl input[data-row-cb="1"]:hover,
+#selectAllBox:hover {
+    border-color: #94a3b8 !important;
+}
+html.dark #listPane input.pm-list-cb,
+html.dark #threadListEl input[data-row-cb="1"],
+html.dark #selectAllBox {
+    background-color: transparent !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.82) !important;
+    box-shadow: none !important;
+}
+html.dark #listPane input.pm-list-cb:hover,
+html.dark #threadListEl input[data-row-cb="1"]:hover,
+html.dark #selectAllBox:hover {
+    border-color: #ffffff !important;
+}
+#listPane input.pm-list-cb:checked,
+#threadListEl input[data-row-cb="1"]:checked,
+#selectAllBox:checked,
+#selectAllBox:indeterminate {
+    background-color: rgba(79, 70, 229, 0.85) !important;
+    border-color: #4f46e5 !important;
+    box-shadow: none !important;
+}
+html.dark #listPane input.pm-list-cb:checked,
+html.dark #threadListEl input[data-row-cb="1"]:checked,
+html.dark #selectAllBox:checked,
+html.dark #selectAllBox:indeterminate {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border-color: #ffffff !important;
+    box-shadow: none !important;
+}
+#listPane input.pm-list-cb:checked::before,
+#threadListEl input[data-row-cb="1"]:checked::before,
+#selectAllBox:checked::before {
+    content: "";
+    width: 0.52rem;
+    height: 0.52rem;
+    background-color: #ffffff;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+#selectAllBox:indeterminate::before {
+    content: "";
+    width: 0.55rem;
+    height: 2px;
+    background-color: #ffffff;
+    border-radius: 1px;
+}
+
+#tasksListEl > div.pm-task-card-highlight {
+    outline: 2px solid #f59e0b !important;
+    outline-offset: 1px;
+    background-image: none !important;
+    background-color: #fef3c7 !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important;
+    animation: pmTaskPulse 1.1s ease-out 3;
+}
+html.dark #tasksListEl > div.pm-task-card-highlight {
+    outline: 2px solid #fbbf24 !important;
+    outline-offset: 1px;
+    background-image: none !important;
+    background-color: rgba(245, 158, 11, 0.24) !important;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28) !important;
+    animation: pmTaskPulse 1.1s ease-out 3;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

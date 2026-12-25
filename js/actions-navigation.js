@@ -87,6 +87,11 @@ export const actionsNavigationMethods = {
                 const hadDocked = this.minimizedThreads.includes(ck);
 
                 this.purgeComposeSessionsForThread(ck, t.id);
+                delete t._archivedLocally;
+                if (Array.isArray(this.meta.archivedIds) && this.meta.archivedIds.includes(ck)) {
+                    this.meta.archivedIds = this.meta.archivedIds.filter(k => k !== ck);
+                    this.saveMeta(false);
+                }
                 t.inTrash = true;
                 t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'TRASH'];
                 this.threads = this.threads.filter(x => x.compositeKey !== ck);
@@ -153,6 +158,10 @@ export const actionsNavigationMethods = {
                 t.inTrash = false;
                 t.inSpam = false;
                 delete t._archivedLocally;
+                if (Array.isArray(this.meta.archivedIds) && this.meta.archivedIds.includes(ck)) {
+                    this.meta.archivedIds = this.meta.archivedIds.filter(k => k !== ck);
+                    this.saveMeta(true);
+                }
                 t.labelIds = [...new Set([...lbls.filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
 
                 if (!wasInInbox && t.unread) {
@@ -298,6 +307,10 @@ export const actionsNavigationMethods = {
                 t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
                 if (!t.snoozedUntil) {
                     t._archivedLocally = true;
+                    const archSet = new Set(this.meta.archivedIds || []);
+                    archSet.add(ck);
+                    this.meta.archivedIds = [...archSet].slice(-1000);
+                    this.saveMeta(true);
                     ['ALL', t.accountEmail].forEach(sc => {
                         const archVk = this.getViewCacheKey(sc, 'archived', 'ALL', '');
                         if (this.viewMap.has(archVk)) this.upsertThreadIntoViewCache(archVk, t);
@@ -347,6 +360,11 @@ export const actionsNavigationMethods = {
                 if (t.unread && (t.labelIds || []).includes('INBOX')) {
                     const acc = this.accounts.find(a => a.email === t.accountEmail);
                     if (acc && acc.unread > 0) acc.unread--;
+                }
+                delete t._archivedLocally;
+                if (Array.isArray(this.meta.archivedIds) && this.meta.archivedIds.includes(ck)) {
+                    this.meta.archivedIds = this.meta.archivedIds.filter(k => k !== ck);
+                    this.saveMeta(false);
                 }
                 t.inSpam = true;
                 t.labelIds = [...(t.labelIds || []).filter(l => l !== 'INBOX'), 'SPAM'];
