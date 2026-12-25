@@ -47,11 +47,46 @@ export const mailboxSyncMethods = {
                 return 'PRIMARY';
             },
 
+            isThreadArchived(t) {
+                if (!t || t._isScheduled) return false;
+                const lbls = t.labelIds || [];
+                if (lbls.includes('SCHEDULED') || lbls.includes('INBOX') || lbls.includes('TRASH') || lbls.includes('SPAM')) return false;
+                if (t.inTrash || t.inSpam || t.snoozedUntil || this.meta.snoozed?.[t.compositeKey]) return false;
+                const msgs = t.messages || [];
+                const isPureDraft = Boolean((t.isDraft || lbls.includes('DRAFT')) && (!msgs.length || msgs.every(m => m.isDraft)));
+                if (isPureDraft) return false;
+                if (t._archivedLocally) return true;
+                if (!lbls.includes('SENT')) return true;
+                const accLow = (t.accountEmail || '').toLowerCase();
+                if (!accLow || !msgs.length) return true;
+                return msgs.some(m => {
+                    if (m.isDraft) return false;
+                    const sLow = (m.senderEmail || '').toLowerCase();
+                    if (sLow && sLow !== accLow) return true;
+                    const recips = extractEmailsFromHeader(`${m.to || ''}, ${m.cc || ''}, ${m.bcc || ''}`);
+                    return recips.some(r => (r.email || '').toLowerCase() === accLow);
+                });
+            },
+
+            canMoveThreadToInbox(t) {
+                if (!t || t._isScheduled) return false;
+                const lbls = t.labelIds || [];
+                if (lbls.includes('SCHEDULED')) return false;
+                if (t.inTrash || lbls.includes('TRASH') || this.currentFolder === 'trash') return true;
+                if (t.inSpam || lbls.includes('SPAM') || this.currentFolder === 'spam') return true;
+                if (lbls.includes('INBOX')) return false;
+                const msgs = t.messages || [];
+                const isPureDraft = Boolean((t.isDraft || lbls.includes('DRAFT')) && (!msgs.length || msgs.every(m => m.isDraft)));
+                if (isPureDraft) return false;
+                if (this.currentFolder === 'archived') return true;
+                return this.isThreadArchived(t);
+            },
+
             projectThreadsFromMemory(scope = this.accountScope, folder = this.currentFolder, cat = this.currentCategory) {
                 const sys = SYSTEM_FOLDERS.find(s => s.id === folder);
                 const customF = this.meta.customFolders.find(f => f.id === folder);
                 const out = [];
-                this.threadCache.forEach((t, ck) => {
+                this.threadCache.forEach((t) => {
                     if (scope !== 'ALL' && t.accountEmail !== scope) return;
                     if (customF) {
                         if (this.getThreadCustomFolderIds(t).includes(customF.id)) out.push(t);
@@ -60,6 +95,8 @@ export const mailboxSyncMethods = {
                     const lbls = t.labelIds || [];
                     if (sys?.labelMatch === 'ALLMAIL') {
                         if (!lbls.includes('TRASH') && !lbls.includes('SPAM')) out.push(t);
+                    } else if (folder === 'archived' || sys?.labelMatch === 'ARCHIVED') {
+                        if (this.isThreadArchived(t)) out.push(t);
                     } else if (folder === 'sent') {
                         if (this.threadHasSentMessage(t) && !lbls.includes('TRASH') && !lbls.includes('SPAM')) out.push(t);
                     } else if (sys?.labelMatch && lbls.includes(sys.labelMatch)) {
@@ -324,7 +361,8 @@ export const mailboxSyncMethods = {
                     attachments: allAtts.length ? allAtts : (sameMessageIds ? (cached?.attachments || []) : []),
                     fullLoaded: format === 'full' || sameMessageIds,
                     schemaV: (format === 'full' || sameMessageIds) ? 2 : 1,
-                    _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0)
+                    _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0),
+                    _archivedLocally: Boolean(cached?._archivedLocally && !labelArr.includes('INBOX') && !labelArr.includes('TRASH') && !labelArr.includes('SPAM'))
                 };
                 this.threadCache.set(ck, threadObj);
 
@@ -524,6 +562,9 @@ export const mailboxSyncMethods = {
                     if (gid) return `labelIds=${encodeURIComponent(gid)}`;
                     return `q=${encodeURIComponent(`label:${customF.name.includes(' ') ? `"${customF.name}"` : customF.name}`)}`;
                 }
+                if (this.currentFolder === 'archived') {
+                    return `q=${encodeURIComponent('-in:inbox -in:trash -in:spam')}`;
+                }
                 if (this.currentFolder === 'allmail') {
                     return `q=${encodeURIComponent('-in:trash -in:spam')}`;
                 }
@@ -589,7 +630,10 @@ export const mailboxSyncMethods = {
                             tokens[acc.email] = res.nextPageToken || null;
                             const ids = (res.threads || []).map(x => x.id);
                             const fetched = await this.fetchThreadsBatchMetadata(acc.email, ids, false);
-                            fetched.forEach(th => collected.set(th.compositeKey, th));
+                            fetched.forEach(th => {
+                                if (this.currentFolder === 'archived' && !this.isThreadArchived(th)) return;
+                                collected.set(th.compositeKey, th);
+                            });
                         } catch (_) {
                             tokens[acc.email] = null;
                         }
@@ -903,6 +947,7 @@ export const mailboxSyncMethods = {
                     else if (vLow === 'spam') matched = Boolean(t.inSpam || lbls.includes('SPAM'));
                     else if (vLow === 'starred') matched = Boolean(t.starred || lbls.includes('STARRED'));
                     else if (vLow === 'important') matched = Boolean(t.important || lbls.includes('IMPORTANT'));
+                    else if (vLow === 'archive' || vLow === 'archived') matched = this.isThreadArchived(t);
                     else if (vLow === 'anywhere') matched = true;
                 } else if (op.opName === 'label') {
                     const folderNames = this.getThreadCustomFolderIds(t)
@@ -1129,6 +1174,8 @@ export const mailboxSyncMethods = {
                                 const sys = SYSTEM_FOLDERS.find(s => s.id === this.currentFolder);
                                 if (this.currentFolder === 'sent') {
                                     if (!this.threadHasSentMessage(th)) return;
+                                } else if (this.currentFolder === 'archived') {
+                                    if (!this.isThreadArchived(th)) return;
                                 } else if (sys?.labelMatch && sys.labelMatch !== 'ALLMAIL' && !(th.labelIds || []).includes(sys.labelMatch)) {
                                     return;
                                 }
@@ -1401,7 +1448,10 @@ export const mailboxSyncMethods = {
                         const ids = pr.items.map(x => x.id);
                         const stubHistoryMap = new Map(pr.items.map(x => [x.id, String(x.historyId || '')]));
                         const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice, stubHistoryMap);
-                        fetched.forEach(th => collectedMap.set(th.compositeKey, th));
+                        fetched.forEach(th => {
+                            if (this.currentFolder === 'archived' && !this.isThreadArchived(th)) return;
+                            collectedMap.set(th.compositeKey, th);
+                        });
 
                         if (isFastDeltaRefresh) {
                             minFreshWindowDateByAcc[pr.email] = pr.hadNext

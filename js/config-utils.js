@@ -34,6 +34,7 @@ export const SYSTEM_FOLDERS = [
     { id: 'snoozed', name: 'Snoozed', icon: 'ph-bell-slash', q: '', labelMatch: null },
     { id: 'sent', name: 'Sent', icon: 'ph-paper-plane-tilt', q: 'in:sent', labelMatch: 'SENT' },
     { id: 'drafts', name: 'Drafts', icon: 'ph-file-dashed', q: 'in:drafts', labelMatch: 'DRAFT' },
+    { id: 'archived', name: 'Archived', icon: 'ph-archive', q: '-in:inbox -in:trash -in:spam', labelMatch: 'ARCHIVED' },
     { id: 'allmail', name: 'All Mail', icon: 'ph-folders', q: '-in:trash -in:spam', labelMatch: 'ALLMAIL' },
     { id: 'scheduled', name: 'Scheduled', icon: 'ph-clock', q: '', labelMatch: null },
     { id: 'spam', name: 'Spam', icon: 'ph-warning-octagon', q: 'in:spam', labelMatch: 'SPAM' },

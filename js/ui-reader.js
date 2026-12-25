@@ -405,6 +405,7 @@ export const uiReaderMethods = {
                         `<option value="in:anywhere">Entire Mail Place (All Mail, Sent, Drafts, Folders, Spam &amp; Trash)</option>`,
                         `<option value="-in:spam -in:trash">All Mail (Exclude Spam &amp; Trash)</option>`,
                         `<option value="in:inbox">Inbox</option>`,
+                        `<option value="-in:inbox -in:trash -in:spam">Archived</option>`,
                         `<option value="in:sent">Sent Mail</option>`,
                         `<option value="in:drafts">Drafts</option>`,
                         `<option value="is:starred">Starred</option>`,
@@ -707,8 +708,8 @@ export const uiReaderMethods = {
                             <div class="quick-actions ${(rowHasDraft || rowIsScheduled) ? 'hidden' : 'absolute bottom-2 right-2.5 flex items-center gap-0.5 bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 rounded-lg px-1 py-0.5'}" onclick="event.stopPropagation()">
                                 <button type="button" onclick="app.toggleRowFolderMenu('${esc(t.compositeKey)}', this)" class="p-1 rounded hover:bg-brand-50 dark:hover:bg-slate-700 ${folderIds.length ? 'text-brand-600 dark:text-emerald-400' : 'text-slate-500 hover:text-brand-600'}" title="Tag to Folder (Keep in Inbox) or Move to Folder"><i class="${folderIds.length ? 'ph-fill' : 'ph'} ph-folder-simple-plus text-xs"></i></button>
                                 <button type="button" onclick="app.openPinTaskModal('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-amber-50 dark:hover:bg-amber-500/20 ${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500 hover:text-amber-600 dark:hover:text-amber-400'}" title="Pin to Tasks (Select Date &amp; Time)"><i class="${(this.meta.tasks || []).some(tk => !tk.done && tk.threadKey === t.compositeKey) ? 'ph-fill' : 'ph'} ph-push-pin text-xs"></i></button>
-                                ${(inTrash || this.currentFolder === 'spam' || t.inTrash || t.inSpam)
-                                    ? `<button type="button" onclick="app.quickRestoreThread('${esc(t.compositeKey)}')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-[10px] font-semibold inline-flex items-center gap-1 transition-colors" title="Restore to Inbox"><i class="ph-bold ph-arrow-u-up-left text-xs"></i><span>Restore</span></button>`
+                                ${(inTrash || this.currentFolder === 'spam' || this.currentFolder === 'archived' || t.inTrash || t.inSpam || this.canMoveThreadToInbox?.(t))
+                                    ? `<button type="button" onclick="app.quickRestoreThread('${esc(t.compositeKey)}')" class="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-[10px] font-semibold inline-flex items-center gap-1 transition-colors" title="Move to Inbox"><i class="ph-bold ph-tray text-xs"></i><span>Move to Inbox</span></button>`
                                     : `<button type="button" onclick="app.quickArchiveThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Archive"><i class="ph ph-archive text-xs"></i></button>`}
                                 <button type="button" onclick="app.quickToggleUnread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500" title="Toggle Read/Unread"><i data-row-unread-icon="1" class="ph ${t.unread ? 'ph-envelope-open' : 'ph-envelope-simple'} text-xs"></i></button>
                                 <button type="button" onclick="app.quickDeleteThread('${esc(t.compositeKey)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-500" title="${(inTrash || t.inTrash) ? 'Delete Forever' : 'Move to Trash'}"><i class="ph ph-trash text-xs"></i></button>
@@ -910,14 +911,16 @@ export const uiReaderMethods = {
             syncBulkBarUI() {
                 const bulkBar = document.getElementById('bulkBar');
                 if (!bulkBar) return;
-                const inTrashOrSpam = this.currentFolder === 'trash' || this.currentFolder === 'spam';
+                const selectedArr = [...this.selectedKeys].map(k => this.threads.find(x => x.compositeKey === k) || this.threadCache.get(k)).filter(Boolean);
+                const anyCanMoveToInbox = ['trash', 'spam', 'archived'].includes(this.currentFolder) || selectedArr.some(th => this.canMoveThreadToInbox?.(th));
+                const hideBulkArchive = ['trash', 'spam', 'archived', 'scheduled', 'drafts'].includes(this.currentFolder) || (selectedArr.length > 0 && selectedArr.every(th => !(th.labelIds || []).includes('INBOX')));
                 const restoreBtn = document.getElementById('bulkRestoreBtn');
                 const archiveBtn = document.getElementById('bulkArchiveBtn');
                 if (restoreBtn) {
-                    restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
-                    restoreBtn.classList.toggle('inline-flex', inTrashOrSpam);
+                    restoreBtn.classList.toggle('hidden', !anyCanMoveToInbox);
+                    restoreBtn.classList.toggle('inline-flex', anyCanMoveToInbox);
                 }
-                if (archiveBtn) archiveBtn.classList.toggle('hidden', inTrashOrSpam);
+                if (archiveBtn) archiveBtn.classList.toggle('hidden', hideBulkArchive);
 
                 const sa = document.getElementById('selectAllBox');
                 const selCount = this.selectedKeys.size;
@@ -2285,15 +2288,16 @@ export const uiReaderMethods = {
                 this.parkInlineReplyBox();
 
                 const isScheduledView = Boolean(t._isScheduled || this.currentFolder === 'scheduled');
-                const inTrashOrSpam = !isScheduledView && (this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam);
+                const inTrashOrSpam = !isScheduledView && (this.currentFolder === 'trash' || this.currentFolder === 'spam' || t.inTrash || t.inSpam || (t.labelIds || []).includes('TRASH') || (t.labelIds || []).includes('SPAM'));
                 const isSnoozed = !isScheduledView && (this.currentFolder === 'snoozed' || Boolean(t.snoozedUntil));
                 const hasAnyDraftMsg = !isScheduledView && Boolean(t.messages?.some(m => m.isDraft));
                 const isDraftView = !isScheduledView && (this.currentFolder === 'drafts' || Boolean(t.isDraft) || (t.labelIds || []).includes('DRAFT') || hasAnyDraftMsg);
+                const canMoveToInbox = !isScheduledView && !isDraftView && !isSnoozed && Boolean(inTrashOrSpam || this.currentFolder === 'archived' || this.canMoveThreadToInbox?.(t));
                 const allMsgsAreDrafts = isScheduledView || (this.currentFolder === 'drafts' && (t.messages?.length || 0) <= 1) || Boolean(t.messages?.length && t.messages.every(m => m.isDraft));
 
                 const restoreBtn = document.getElementById('readerRestoreBtn');
-                restoreBtn.classList.toggle('hidden', !inTrashOrSpam);
-                restoreBtn.classList.toggle('inline-flex', inTrashOrSpam);
+                restoreBtn.classList.toggle('hidden', !canMoveToInbox);
+                restoreBtn.classList.toggle('inline-flex', canMoveToInbox);
 
                 const unsnoozeBtn = document.getElementById('readerUnsnoozeBtn');
                 unsnoozeBtn.classList.toggle('hidden', !isSnoozed);
@@ -2320,7 +2324,7 @@ export const uiReaderMethods = {
                     discardDraftBtn.classList.toggle('inline-flex', isDraftView);
                 }
 
-                document.getElementById('readerArchiveBtn').classList.toggle('hidden', inTrashOrSpam || isScheduledView);
+                document.getElementById('readerArchiveBtn').classList.toggle('hidden', canMoveToInbox || inTrashOrSpam || isScheduledView || isDraftView);
                 document.getElementById('readerSnoozeBtn')?.classList.toggle('hidden', isScheduledView);
                 document.getElementById('readerDeleteBtn').title = isScheduledView
                     ? 'Delete Scheduled Message'
@@ -2616,6 +2620,7 @@ export const uiReaderMethods = {
                     `;
                 }).join('');
                 this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
+                this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
                 this.fitReaderContentToPane();
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
@@ -2686,8 +2691,118 @@ export const uiReaderMethods = {
                     const shown = bodyWrap.classList.toggle('pm-show-quotes');
                     const spanEl = btnEl.querySelector('span');
                     if (spanEl) spanEl.textContent = shown ? 'Hide attached mail history' : 'Attached mail history';
+                    const t = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
+                    this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
                     this.fitReaderContentToPane();
                 }
+            },
+
+            ensureQuotedHistorySubjects(msgsRoot, threadObj) {
+                if (!msgsRoot || !threadObj) return;
+                const allMsgs = Array.isArray(threadObj.messages) ? threadObj.messages : [];
+                msgsRoot.querySelectorAll('article[id^="msgCard_"]').forEach(article => {
+                    const bodyEl = article.querySelector('.gmail-html-body');
+                    if (!bodyEl || bodyEl.dataset.pmQuoteSubjDone === '1') return;
+
+                    const msgId = article.id.replace(/^msgCard_/, '');
+                    const mIdx = allMsgs.findIndex(x => x.id === msgId);
+                    const curMsg = mIdx >= 0 ? allMsgs[mIdx] : null;
+                    const earlierMsgs = mIdx > 0 ? allMsgs.slice(0, mIdx).reverse() : [];
+
+                    const sites = [];
+                    const seenAttrEls = new Set();
+
+                    bodyEl.querySelectorAll('.gmail_attr').forEach(attrEl => {
+                        const normTxt = (attrEl.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                        if (!normTxt || !/wrote\s*:\s*$/i.test(normTxt)) return;
+                        seenAttrEls.add(attrEl);
+                        sites.push({ attrEl, bqEl: attrEl.nextElementSibling, attrText: normTxt });
+                    });
+
+                    bodyEl.querySelectorAll('blockquote').forEach(bq => {
+                        const prev = bq.previousElementSibling;
+                        if (prev && (seenAttrEls.has(prev) || prev.classList.contains('gmail_attr') || prev.classList.contains('pm-quote-subj'))) return;
+                        if (prev) {
+                            const prevTxt = (prev.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                            if (prevTxt.length > 0 && prevTxt.length < 340 && /wrote\s*:\s*$/i.test(prevTxt)) {
+                                seenAttrEls.add(prev);
+                                sites.push({ attrEl: prev, bqEl: bq, attrText: prevTxt });
+                                return;
+                            }
+                        }
+                        if (bq.parentElement) {
+                            let leadTxt = '';
+                            for (const nd of bq.parentElement.childNodes) {
+                                if (nd === bq) break;
+                                if (nd.nodeType === 3 || nd.nodeName === 'SPAN' || nd.nodeName === 'B' || nd.nodeName === 'A') {
+                                    leadTxt += ' ' + (nd.textContent || '');
+                                } else if (nd.nodeName !== 'BR') {
+                                    leadTxt = '';
+                                }
+                            }
+                            const cleanLead = leadTxt.replace(/[\s\u00a0]+/g, ' ').trim();
+                            if (cleanLead.length > 0 && cleanLead.length < 340 && /wrote\s*:\s*$/i.test(cleanLead)) {
+                                sites.push({ attrEl: null, bqEl: bq, attrText: cleanLead });
+                            }
+                        }
+                    });
+
+                    const usedMsgIds = new Set();
+                    sites.forEach((site, qIdx) => {
+                        const afterAttr = site.attrEl ? site.attrEl.nextElementSibling : site.bqEl?.previousElementSibling;
+                        if (afterAttr?.classList?.contains('pm-quote-subj') || /^Subject\s*:/i.test((afterAttr?.textContent || '').trim())) return;
+                        if (/\bSubject\s*:/i.test(site.attrText)) return;
+                        const bodySample = ((site.bqEl || afterAttr)?.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim().slice(0, 180);
+                        if (/^(Subject\s*:|From\s*:.+\bSubject\s*:|-{3,}\s*Forwarded message)/i.test(bodySample)) return;
+
+                        const attrLow = site.attrText.toLowerCase();
+                        let matchedPrev = earlierMsgs.find(pm =>
+                            !usedMsgIds.has(pm.id) && pm.senderEmail && attrLow.includes(pm.senderEmail.toLowerCase())
+                        );
+                        if (!matchedPrev) {
+                            matchedPrev = earlierMsgs.find(pm => {
+                                const nm = (pm.senderName || '').trim().toLowerCase();
+                                return !usedMsgIds.has(pm.id) && nm.length >= 2 && attrLow.includes(nm);
+                            });
+                        }
+                        if (!matchedPrev && earlierMsgs[qIdx] && !usedMsgIds.has(earlierMsgs[qIdx].id)) {
+                            matchedPrev = earlierMsgs[qIdx];
+                        }
+
+                        let resolvedSubject = '';
+                        if (matchedPrev) {
+                            usedMsgIds.add(matchedPrev.id);
+                            resolvedSubject = (matchedPrev.subject || threadObj.subject || curMsg?.subject || '(No Subject)').trim();
+                        } else {
+                            const baseSubj = (curMsg?.subject || threadObj.subject || '(No Subject)').trim();
+                            resolvedSubject = (earlierMsgs.length === 0 && qIdx === sites.length - 1 && /^re:\s+/i.test(baseSubj))
+                                ? baseSubj.replace(/^re:\s+/i, '').trim()
+                                : baseSubj;
+                        }
+
+                        const subjDiv = document.createElement('div');
+                        subjDiv.className = 'pm-quote-subj';
+                        const lblSpan = document.createElement('span');
+                        lblSpan.className = 'pm-quote-subj-lbl';
+                        lblSpan.textContent = 'Subject: ';
+                        const valSpan = document.createElement('span');
+                        valSpan.className = 'pm-quote-subj-val';
+                        valSpan.textContent = resolvedSubject;
+                        subjDiv.appendChild(lblSpan);
+                        subjDiv.appendChild(valSpan);
+
+                        if (site.attrEl) {
+                            while (site.attrEl.lastElementChild?.tagName === 'BR') {
+                                site.attrEl.lastElementChild.remove();
+                            }
+                            site.attrEl.insertAdjacentElement('afterend', subjDiv);
+                        } else if (site.bqEl?.parentElement) {
+                            site.bqEl.parentElement.insertBefore(subjDiv, site.bqEl);
+                        }
+                    });
+
+                    bodyEl.dataset.pmQuoteSubjDone = '1';
+                });
             },
 
             fitReaderContentToPane() {

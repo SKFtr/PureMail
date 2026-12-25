@@ -1973,6 +1973,34 @@ html.dark .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .pm-fwd-history {
     max-height: 14px !important;
 }
 
+
+/* =========================================================================
+   v67: Subject Line Under "wrote:" in Attached Mail History
+   ========================================================================= */
+.gmail-html-body .pm-quote-subj {
+    margin: 2px 0 6px 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #475569;
+}
+.gmail-html-body .pm-quote-subj .pm-quote-subj-lbl {
+    font-weight: 700;
+    color: #64748b;
+}
+.gmail-html-body .pm-quote-subj .pm-quote-subj-val {
+    font-weight: 600;
+    color: #1e293b;
+}
+html.dark .gmail-html-body .pm-quote-subj {
+    color: #94a3b8;
+}
+html.dark .gmail-html-body .pm-quote-subj .pm-quote-subj-lbl {
+    color: #94a3b8;
+}
+html.dark .gmail-html-body .pm-quote-subj .pm-quote-subj-val {
+    color: #e2e8f0;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

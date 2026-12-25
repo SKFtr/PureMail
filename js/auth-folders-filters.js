@@ -709,7 +709,11 @@ export const authFoldersFiltersMethods = {
                 const fullOrder = savedOrder.filter(id => defaultIds.includes(id));
                 defaultIds.forEach(id => {
                     if (!fullOrder.includes(id)) {
-                        if (id === 'scheduled') {
+                        if (id === 'archived') {
+                            const allIdx = fullOrder.indexOf('allmail');
+                            if (allIdx >= 0) fullOrder.splice(allIdx, 0, 'archived');
+                            else fullOrder.push('archived');
+                        } else if (id === 'scheduled') {
                             const spamIdx = fullOrder.indexOf('spam');
                             if (spamIdx >= 0) fullOrder.splice(spamIdx, 0, 'scheduled');
                             else fullOrder.push('scheduled');
@@ -863,8 +867,14 @@ export const authFoldersFiltersMethods = {
                 });
 
                 if (skipInbox) {
+                    t._archivedLocally = true;
                     t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
                     this.removeThreadFromSessionViews(compositeKey, vk => vk.includes('::inbox::'));
+                    ['ALL', t.accountEmail].forEach(sc => {
+                        const archVk = this.getViewCacheKey(sc, 'archived', 'ALL', '');
+                        if (this.viewMap.has(archVk)) this.upsertThreadIntoViewCache(archVk, t);
+                        else this.completedViews.delete(archVk);
+                    });
                     if (this.currentFolder === 'inbox' && !this.searchQuery) {
                         this.threads = this.threads.filter(x => x.compositeKey !== compositeKey);
                         if (this.activeKey === compositeKey) this.activeKey = null;
@@ -907,6 +917,8 @@ export const authFoldersFiltersMethods = {
             async restoreThreadToInboxKeepFolders(compositeKey) {
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
+                delete t._archivedLocally;
+                this.removeThreadFromSessionViews(compositeKey, vk => vk.includes('::archived::'));
                 if (!(t.labelIds || []).includes('INBOX')) {
                     t.labelIds = [...(t.labelIds || []), 'INBOX'];
                 }

@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v66)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v67)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=65">
+    <link rel="stylesheet" href="./css/styles.css?v=67">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -465,8 +465,8 @@
                                 <span id="bulkCountLabel" class="font-semibold text-brand-700 dark:text-brand-300">1 selected</span>
                             </div>
                             <div class="flex items-center gap-1 flex-wrap justify-end relative dropdown-root">
-                                <button type="button" onclick="app.bulkRestore()" id="bulkRestoreBtn" class="hidden px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold items-center gap-1 shadow-2xs transition-colors" title="Restore selected to Inbox">
-                                    <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
+                                <button type="button" onclick="app.bulkRestore()" id="bulkRestoreBtn" class="hidden px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold items-center gap-1 shadow-2xs transition-colors" title="Move selected to Inbox">
+                                    <i class="ph-bold ph-tray"></i><span>Move to Inbox</span>
                                 </button>
                                 <button type="button" onclick="app.bulkRead(true)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Read"><i class="ph-bold ph-envelope-open"></i></button>
                                 <button type="button" onclick="app.bulkRead(false)" class="p-1.5 rounded hover:bg-brand-100 dark:hover:bg-brand-500/20" title="Mark Unread"><i class="ph-bold ph-envelope-simple"></i></button>
@@ -541,8 +541,8 @@
 
                             <div class="flex items-center gap-0.5 sm:gap-1 flex-wrap justify-end min-w-0 ml-auto">
                                 <button id="readerShowSplitBtn" onclick="app.exitReaderOnlyMode()" class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold items-center gap-1" title="Show left conversation list alongside this email"><i class="ph-bold ph-columns text-sm"></i><span class="hidden lg:inline">Split View</span></button>
-                                <button id="readerRestoreBtn" onclick="app.restoreActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold items-center gap-1">
-                                    <i class="ph-bold ph-arrow-u-up-left"></i><span>Restore</span>
+                                <button id="readerRestoreBtn" onclick="app.restoreActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 dark:bg-emerald-500/15 dark:hover:bg-emerald-600 text-emerald-700 hover:text-white dark:text-emerald-300 dark:hover:text-white text-xs font-semibold items-center gap-1.5 transition-colors" title="Move conversation to Inbox">
+                                    <i class="ph-bold ph-tray"></i><span>Move to Inbox</span>
                                 </button>
                                 <button id="readerUnsnoozeBtn" onclick="app.unsnoozeActiveThread()" class="hidden px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold items-center gap-1">
                                     <i class="ph-bold ph-bell-slash"></i><span>Unsnooze</span>
@@ -1518,6 +1518,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=66"></script>
+    <script type="module" src="./js/main.js?v=67"></script>
 </body>
 </html>

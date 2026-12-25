@@ -3,18 +3,24 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=65';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=66';
-import { uiReaderMethods } from './ui-reader.js?v=66';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=58';
-import { actionsNavigationMethods } from './actions-navigation.js?v=66';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=67';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=67';
+import { uiReaderMethods } from './ui-reader.js?v=67';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=67';
+import { actionsNavigationMethods } from './actions-navigation.js?v=67';
 import { signaturesComposeMethods } from './signatures-compose.js?v=66';
 import { tasksSettingsMethods } from './tasks-settings.js?v=66';
 
-// Guarantee live SYSTEM_FOLDERS carries bell-slash on Snoozed and Scheduled (clock) before Spam even before config-utils cache revalidates
+// Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
     const snz = SYSTEM_FOLDERS.find(f => f.id === 'snoozed');
     if (snz) snz.icon = 'ph-bell-slash';
+    if (!SYSTEM_FOLDERS.some(f => f.id === 'archived')) {
+        const archEntry = { id: 'archived', name: 'Archived', icon: 'ph-archive', q: '-in:inbox -in:trash -in:spam', labelMatch: 'ARCHIVED' };
+        const allIdx = SYSTEM_FOLDERS.findIndex(f => f.id === 'allmail');
+        if (allIdx >= 0) SYSTEM_FOLDERS.splice(allIdx, 0, archEntry);
+        else SYSTEM_FOLDERS.push(archEntry);
+    }
     if (!SYSTEM_FOLDERS.some(f => f.id === 'scheduled')) {
         const schedEntry = { id: 'scheduled', name: 'Scheduled', icon: 'ph-clock', q: '', labelMatch: null };
         const spamIdx = SYSTEM_FOLDERS.findIndex(f => f.id === 'spam');

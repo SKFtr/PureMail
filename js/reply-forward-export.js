@@ -78,7 +78,13 @@ export const replyForwardExportMethods = {
                             const prevTxt = (prev?.textContent || '').trim();
                             const hasWroteIntro = /wrote:\s*$/i.test(prevTxt) && prevTxt.length < 260;
                             if (isCite || hasWroteIntro) {
-                                if (hasWroteIntro && prev) prev.remove();
+                                if (prev?.classList?.contains('pm-quote-subj')) {
+                                    const beforeSubj = prev.previousElementSibling;
+                                    if (beforeSubj && /wrote:\s*$/i.test((beforeSubj.textContent || '').trim())) beforeSubj.remove();
+                                    prev.remove();
+                                } else if (hasWroteIntro && prev) {
+                                    prev.remove();
+                                }
                                 bq.remove();
                             }
                         });
@@ -2513,7 +2519,7 @@ export const replyForwardExportMethods = {
                 }
             },
 
-            buildGmailReplyQuoteHtml(targetMsg) {
+            buildGmailReplyQuoteHtml(targetMsg, fallbackSubject = '') {
                 if (!targetMsg || (!targetMsg.bodyHtml && !targetMsg.snippet)) return '';
                 try {
                     const dt = new Date(Number(targetMsg.internalDate || Date.now()));
@@ -2524,6 +2530,9 @@ export const replyForwardExportMethods = {
                     const senderPart = (rawEmail && rawName && rawName.toLowerCase() !== rawEmail.toLowerCase())
                         ? `${esc(rawName)} &lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;`
                         : (rawEmail ? `&lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;` : esc(rawName || 'Sender'));
+
+                    const activeThread = this.threads?.find?.(x => x.compositeKey === this.activeKey) || this.threadCache?.get?.(this.activeKey);
+                    const quoteSubject = (targetMsg.subject || fallbackSubject || activeThread?.subject || '(No Subject)').trim();
 
                     let innerQuoteHtml = targetMsg.bodyHtml
                         ? this.extractOwnReplyBodyHtml(targetMsg.bodyHtml, false)
@@ -2540,7 +2549,8 @@ export const replyForwardExportMethods = {
                     });
                     innerQuoteHtml = qDoc.body.innerHTML;
 
-                    return `<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On ${esc(dateStr)} at ${esc(timeStr)} ${senderPart} wrote:<br></div><blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${innerQuoteHtml}</blockquote></div>`;
+                    const subjLineHtml = `<div class="pm-quote-subj" style="margin:2px 0 6px 0;font-size:12px;line-height:1.4;color:#475569;"><strong class="pm-quote-subj-lbl" style="color:#64748b;">Subject:</strong> <span class="pm-quote-subj-val" style="font-weight:600;">${esc(quoteSubject)}</span></div>`;
+                    return `<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On ${esc(dateStr)} at ${esc(timeStr)} ${senderPart} wrote:</div>${subjLineHtml}<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${innerQuoteHtml}</blockquote></div>`;
                 } catch (_) {
                     return '';
                 }
@@ -2585,7 +2595,7 @@ export const replyForwardExportMethods = {
                     fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc: '',
                     subject: baseSub.toLowerCase().startsWith('re:') ? baseSub : `Re: ${baseSub}`,
                     htmlBody,
-                    quotedReplyHtml: this.buildGmailReplyQuoteHtml(targetMsg),
+                    quotedReplyHtml: this.buildGmailReplyQuoteHtml(targetMsg, t.subject || ""),
                     inReplyTo: targetMsg.messageIdHeader || '',
                     references: [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
                     attachments: [...this.inlineAtts], threadId: t.id
@@ -2675,7 +2685,7 @@ export const replyForwardExportMethods = {
                     threadId: mode === 'forward' ? null : t.id,
                     inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
                     references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
-                    quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg)
+                    quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg, t.subject || '')
                 });
 
                 const openedSessId = this.activeComposeId;

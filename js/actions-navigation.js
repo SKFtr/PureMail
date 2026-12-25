@@ -144,36 +144,80 @@ export const actionsNavigationMethods = {
             async quickRestoreThread(ck, silent = false) {
                 const t = this.threads.find(x => x.compositeKey === ck) || this.threadCache.get(ck);
                 if (!t) return;
-                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash' || (t.labelIds || []).includes('TRASH'));
+                const lbls = t.labelIds || [];
+                const wasTrash = Boolean(t.inTrash || this.currentFolder === 'trash' || lbls.includes('TRASH'));
+                const wasSpam = Boolean(t.inSpam || this.currentFolder === 'spam' || lbls.includes('SPAM'));
+                const wasInInbox = lbls.includes('INBOX');
                 const wasActive = this.activeKey === ck;
+
                 t.inTrash = false;
                 t.inSpam = false;
-                t.labelIds = [...new Set([...(t.labelIds || []).filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
-                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                delete t._archivedLocally;
+                t.labelIds = [...new Set([...lbls.filter(l => l !== 'TRASH' && l !== 'SPAM'), 'INBOX'])];
+
+                if (!wasInInbox && t.unread) {
+                    const acc = this.accounts.find(a => a.email === t.accountEmail);
+                    if (acc) acc.unread = (Number(acc.unread) || 0) + 1;
+                }
+
                 this.selectedKeys.delete(ck);
-                this.removeThreadFromSessionViews(ck, vk => vk.includes('::trash::') || vk.includes('::spam::'));
-                ['ALL', t.accountEmail].forEach(sc => this.completedViews.delete(this.getViewCacheKey(sc, 'inbox', 'ALL', '')));
-                if (wasActive) {
-                    this.closeInlineReplyBox(false);
-                    this.activeKey = null;
+                this.removeThreadFromSessionViews(ck, vk => vk.includes('::trash::') || vk.includes('::spam::') || vk.includes('::archived::'));
+                ['ALL', t.accountEmail].forEach(sc => {
+                    ['ALL', t.category || 'PRIMARY'].forEach(cat => {
+                        const inboxVk = this.getViewCacheKey(sc, 'inbox', cat, '');
+                        if (this.viewMap.has(inboxVk) && (cat === 'ALL' || (t.category || 'PRIMARY') === cat)) {
+                            this.upsertThreadIntoViewCache(inboxVk, t);
+                        } else {
+                            this.completedViews.delete(inboxVk);
+                        }
+                    });
+                    const allVk = this.getViewCacheKey(sc, 'allmail', 'ALL', '');
+                    if (this.viewMap.has(allVk)) this.upsertThreadIntoViewCache(allVk, t);
+                    else this.completedViews.delete(allVk);
+                });
+
+                const removeFromCurrentView = !this.searchQuery && ['trash', 'spam', 'archived'].includes(this.currentFolder);
+                if (removeFromCurrentView) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                    if (wasActive) {
+                        this.closeInlineReplyBox(false);
+                        this.activeKey = null;
+                    }
+                } else {
+                    this.replaceThreadEverywhere(t);
                 }
 
                 if (!silent) {
-                    if (wasActive) this.updateSplitPaneLayout();
-                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    this.updateDocTitle();
+                    this.renderAccountControls();
+                    if (removeFromCurrentView) {
+                        if (wasActive) this.updateSplitPaneLayout();
+                        this.surgicallyRemoveThreadRow(ck, wasActive);
+                    } else {
+                        this.renderThreadList();
+                        if (wasActive) this.renderReader();
+                    }
                     this.syncBulkBarUI();
                     this.renderSidebar();
                     this.schedulePersistFastCache();
-                    this.toast('Restored to Inbox');
+                    this.toast('Moved to Inbox');
                 }
 
                 (async () => {
                     try {
-                        if (wasTrash) await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
+                        if (wasTrash) {
+                            await this.gmailReq(t.accountEmail, `/threads/${t.id}/untrash`, { method: 'POST' });
+                        }
+                        const modBody = { addLabelIds: ['INBOX'] };
+                        if (wasSpam) modBody.removeLabelIds = ['SPAM'];
                         await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
-                            method: 'POST', body: JSON.stringify({ addLabelIds: ['INBOX'], removeLabelIds: ['SPAM', 'TRASH'] })
+                            method: 'POST',
+                            body: JSON.stringify(modBody)
                         });
-                    } catch (err) { if (!silent) this.toast(err.message); }
+                        this.refreshAccurateUnreadCount?.(t.accountEmail);
+                    } catch (err) {
+                        if (!silent) this.toast(err.message);
+                    }
                 })();
             },
 
@@ -184,12 +228,15 @@ export const actionsNavigationMethods = {
                 for (const ck of keys) {
                     await this.quickRestoreThread(ck, true);
                 }
+                this.updateDocTitle();
                 this.updateSplitPaneLayout();
+                this.renderAccountControls();
                 this.syncBulkBarUI();
                 this.renderSidebar();
                 this.renderThreadList();
+                if (this.activeKey) this.renderReader();
                 this.schedulePersistFastCache();
-                this.toast(`Restored ${keys.length} conversation(s) to Inbox`);
+                this.toast(`Moved ${keys.length} conversation(s) to Inbox`);
             },
 
             async restoreActiveThread() {
@@ -249,16 +296,35 @@ export const actionsNavigationMethods = {
                 }
                 const wasActive = this.activeKey === ck;
                 t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
-                this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                if (!t.snoozedUntil) {
+                    t._archivedLocally = true;
+                    ['ALL', t.accountEmail].forEach(sc => {
+                        const archVk = this.getViewCacheKey(sc, 'archived', 'ALL', '');
+                        if (this.viewMap.has(archVk)) this.upsertThreadIntoViewCache(archVk, t);
+                        else this.completedViews.delete(archVk);
+                    });
+                }
                 this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::'));
-                if (wasActive) {
-                    this.closeInlineReplyBox(false);
-                    this.activeKey = null;
+
+                const removeFromCurrent = !this.searchQuery && this.currentFolder === 'inbox';
+                if (removeFromCurrent) {
+                    this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                    if (wasActive) {
+                        this.closeInlineReplyBox(false);
+                        this.activeKey = null;
+                    }
+                } else {
+                    this.replaceThreadEverywhere(t);
                 }
 
                 if (!silent) {
-                    if (wasActive) this.updateSplitPaneLayout();
-                    this.surgicallyRemoveThreadRow(ck, wasActive);
+                    if (removeFromCurrent) {
+                        if (wasActive) this.updateSplitPaneLayout();
+                        this.surgicallyRemoveThreadRow(ck, wasActive);
+                    } else {
+                        this.renderThreadList();
+                        if (wasActive) this.renderReader();
+                    }
                     if (unreadChanged) {
                         this.updateDocTitle();
                         this.renderAccountControls();
