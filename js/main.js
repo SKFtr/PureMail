@@ -3,13 +3,13 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=69';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=69';
-import { uiReaderMethods } from './ui-reader.js?v=69';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=68';
-import { actionsNavigationMethods } from './actions-navigation.js?v=69';
-import { signaturesComposeMethods } from './signatures-compose.js?v=66';
-import { tasksSettingsMethods } from './tasks-settings.js?v=69';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=71';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=70';
+import { uiReaderMethods } from './ui-reader.js?v=71';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=71';
+import { actionsNavigationMethods } from './actions-navigation.js?v=70';
+import { signaturesComposeMethods } from './signatures-compose.js?v=71';
+import { tasksSettingsMethods } from './tasks-settings.js?v=71';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
@@ -86,11 +86,13 @@ export const app = {
             lastInlineThreadKey: null,
             searchSelectedAccounts: [],
             activeSearchAccounts: [],
-            recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [], asFrom: [], asTo: [], frFrom: [], frTo: [] },
+            editingFilterRuleId: null,
+            tableTargetEditorId: 'composeEditor',
+            recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [], asFrom: [], asTo: [], frFrom: [], frTo: [], snTo: [], snCc: [], snBcc: [] },
             colorPopoverEditorId: 'composeEditor',
             sizePopoverEditorId: 'composeEditor',
-            editorLastColor: { composeEditor: '#4f46e5', inlineReplyEditor: '#4f46e5', sigEditor: '#4f46e5' },
-            editorActiveFontSize: { composeEditor: 14, inlineReplyEditor: 14, sigEditor: 14 },
+            editorLastColor: { composeEditor: '#4f46e5', inlineReplyEditor: '#4f46e5', sigEditor: '#4f46e5', snippetEditor: '#4f46e5' },
+            editorActiveFontSize: { composeEditor: 14, inlineReplyEditor: 14, sigEditor: 14, snippetEditor: 14 },
             inlineReplyState: { open: false, threadKey: null, msgId: null, scope: 'conv' },
             inlineFwdChain: null,
             composeFwdChain: null,
@@ -150,6 +152,9 @@ export const app = {
                 deletedTaskIds: [],
                 deletedFolderIds: [],
                 deletedScheduledIds: [],
+                deletedRuleIds: [],
+                deletedSnippetIds: [],
+                snippetsSeededV71: false,
                 signatures: {},
                 signatureCatalog: {},
                 signatureDefaults: {},
@@ -167,6 +172,8 @@ export const app = {
                 await this.ensureScheduledPayloadsHydrated();
                 this.bindKeysAndOutsideClicks();
                 this.bindRichEditors();
+                this.ensureReadymadeSnippetsSeeded?.();
+                this.bindResizableMoveableImages?.();
                 ['compTo', 'compCc', 'compBcc', 'compSubject', 'compFrom'].forEach(fid => {
                     document.getElementById(fid)?.addEventListener('input', () => this.syncActiveComposeSessionFromDOM());
                 });
@@ -351,6 +358,8 @@ export const app = {
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
                             deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],
                             deletedScheduledIds: Array.isArray(parsedM.deletedScheduledIds) ? parsedM.deletedScheduledIds : [],
+                            deletedRuleIds: Array.isArray(parsedM.deletedRuleIds) ? parsedM.deletedRuleIds : [],
+                            deletedSnippetIds: Array.isArray(parsedM.deletedSnippetIds) ? parsedM.deletedSnippetIds : [],
                             contacts: Array.isArray(parsedM.contacts) ? parsedM.contacts : [],
                             contactGroups: Array.isArray(parsedM.contactGroups) ? parsedM.contactGroups : this.meta.contactGroups
                         };
@@ -467,6 +476,8 @@ export const app = {
                         const mergedDel = [...new Set([...(this.meta.deletedTaskIds || []), ...(vault.meta.deletedTaskIds || [])])].slice(-300);
                         const mergedDelFolders = [...new Set([...(this.meta.deletedFolderIds || []), ...(vault.meta.deletedFolderIds || [])])].slice(-300);
                         const mergedDelSched = [...new Set([...(this.meta.deletedScheduledIds || []), ...(vault.meta.deletedScheduledIds || [])])].slice(-400);
+                        const mergedDelRules = [...new Set([...(this.meta.deletedRuleIds || []), ...(vault.meta.deletedRuleIds || [])])].slice(-300);
+                        const mergedDelSnippets = [...new Set([...(this.meta.deletedSnippetIds || []), ...(vault.meta.deletedSnippetIds || [])])].slice(-300);
                         const mergedArchivedIds = [...new Set([...(this.meta.archivedIds || []), ...(vault.meta.archivedIds || [])])].slice(-1000);
                         const delSchedSet = new Set(mergedDelSched);
                         const delFolderSet = new Set(mergedDelFolders);
@@ -489,8 +500,13 @@ export const app = {
                                 tasks: mergedTasks,
                                 deletedTaskIds: mergedDel,
                                 deletedFolderIds: mergedDelFolders,
+                                filterRules: (baseMeta.filterRules || []).filter(r => r && !mergedDelRules.includes(r.id)),
+                                snippets: (baseMeta.snippets || []).filter(s => s && !mergedDelSnippets.includes(s.id)),
+                                snippetsSeededV71: Boolean(this.meta.snippetsSeededV71 || vault.meta.snippetsSeededV71),
                                 archivedIds: mergedArchivedIds,
                                 deletedScheduledIds: mergedDelSched,
+                                deletedRuleIds: mergedDelRules,
+                                deletedSnippetIds: mergedDelSnippets,
                                 metaUpdatedAt: Math.max(Number(this.meta.metaUpdatedAt || 0), Number(vault.meta.metaUpdatedAt || 0))
                             };
                             safeSetLocalStorage(KEYS.META, JSON.stringify(this.meta), this.meta);

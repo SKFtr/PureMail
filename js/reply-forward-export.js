@@ -481,6 +481,8 @@ export const replyForwardExportMethods = {
 
             attachInlineFiles(event) {
                 const files = Array.from(event.target.files || []);
+                if (!files.length) return;
+                let remaining = files.length;
                 files.forEach(f => {
                     const r = new FileReader();
                     r.onload = () => {
@@ -492,27 +494,43 @@ export const replyForwardExportMethods = {
                             mimeType: f.type || 'application/octet-stream',
                             base64Data: b64
                         });
-                        this.renderInlineFwdAtts();
+                        remaining--;
+                        this.renderInlineFwdAtts({ focusLatest: remaining <= 0 });
                     };
                     r.readAsDataURL(f);
                 });
                 event.target.value = '';
             },
 
-            renderInlineFwdAtts() {
+            renderInlineFwdAtts(opts = {}) {
+                const wrap = document.getElementById('inlineFwdAtts');
+                if (!wrap) return;
                 const combined = [
                     ...this.inlineFwdAtts.map((a, i) => ({ a, kind: 'fwd', idx: i })),
                     ...this.inlineAtts.map((a, i) => ({ a, kind: 'new', idx: i }))
                 ];
-                document.getElementById('inlineFwdAtts').innerHTML = combined.map(({ a, kind, idx }) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                const lastCombIdx = combined.length - 1;
+                wrap.innerHTML = combined.map(({ a, kind, idx }, cIdx) => `
+                    <span tabindex="-1" data-inline-att-idx="${cIdx}" class="${(opts.focusLatest && cIdx === lastCombIdx) ? 'pm-att-just-added ' : ''}inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
                         <i class="ph ph-paperclip text-brand-600"></i>
-                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="truncate max-w-[170px] font-medium hover:underline text-left" title="Click to preview attachment">${esc(a.name)}</button>
+                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="truncate max-w-[170px] font-medium hover:underline text-left">${esc(a.name)}</button>
                         <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
-                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold" title="Show in separate window">Show</button>
+                        <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">Show</button>
                         <button type="button" onclick="${kind === 'fwd' ? `app.inlineFwdAtts.splice(${idx},1)` : `app.inlineAtts.splice(${idx},1)`};app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
+
+                if (opts.focusLatest && combined.length > 0) {
+                    const jumpInlineAtt = () => {
+                        const chip = wrap.querySelector(`[data-inline-att-idx="${lastCombIdx}"]`);
+                        (chip || wrap).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        chip?.focus({ preventScroll: true });
+                    };
+                    requestAnimationFrame(() => {
+                        jumpInlineAtt();
+                        setTimeout(jumpInlineAtt, 70);
+                    });
+                }
             },
 
             decodeBase64SafeToBytes(rawB64) {
@@ -2567,7 +2585,8 @@ export const replyForwardExportMethods = {
                 if (!t) return null;
                 const acc = this.accounts.find(a => a.email === t.accountEmail);
                 const targetMsg = this.getInlineTargetMessage(t);
-                const htmlBody = document.getElementById('inlineReplyEditor').innerHTML.trim();
+                const rawInlineHtml = document.getElementById('inlineReplyEditor').innerHTML.trim();
+                const htmlBody = this.serializeEditorHtmlForDelivery ? this.serializeEditorHtmlForDelivery(rawInlineHtml) : rawInlineHtml;
 
                 if (this.replyMode === 'forward') {
                     const to = this.getRecipientFieldValue('inlineFwdTo');

@@ -527,37 +527,163 @@ export const signaturesComposeMethods = {
                 this.toast('Signatures saved & updated for Compose');
             },
 
+            ensureReadymadeSnippetsSeeded() {
+                this.meta.snippets = Array.isArray(this.meta.snippets) ? this.meta.snippets : [];
+                const delSet = new Set(this.meta.deletedSnippetIds || []);
+                if (!this.meta.snippetsSeededV71) {
+                    const starters = [
+                        {
+                            id: 'sn_ready_standup',
+                            title: 'Daily Standup Update',
+                            accountEmail: 'ALL',
+                            to: '', cc: '', bcc: '',
+                            subject: 'Daily Work Update',
+                            html: '<p>Hi Team,</p><ul><li><strong>Yesterday:</strong> Completed priority deliverables.</li><li><strong>Today:</strong> Advancing sprint tasks &amp; reviews.</li><li><strong>Blockers:</strong> None.</li></ul>',
+                            updatedAt: Date.now()
+                        },
+                        {
+                            id: 'sn_ready_followup',
+                            title: 'Follow-up & Next Steps',
+                            accountEmail: 'ALL',
+                            to: '', cc: '', bcc: '',
+                            subject: 'Follow-up & Next Steps',
+                            html: '<p>Hi,</p><p>Following up on our discussion — here are the agreed action items and next steps:</p><ol><li>Action item 1</li><li>Action item 2</li></ol>',
+                            updatedAt: Date.now()
+                        }
+                    ];
+                    starters.forEach(st => {
+                        if (!delSet.has(st.id) && !this.meta.snippets.some(x => x.id === st.id)) {
+                            this.meta.snippets.push(st);
+                        }
+                    });
+                    this.meta.snippetsSeededV71 = true;
+                    this.saveMeta(false, false);
+                }
+                this.renderSnippetBars();
+            },
+
+            extractCleanSnippetBodyWithoutSignature(rawHtml) {
+                if (!rawHtml) return '';
+                try {
+                    const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+                    doc.querySelectorAll('[data-pm-sig], .pm-fwd-history, #editorImgResizeOverlay').forEach(el => el.remove());
+                    doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+                    while (doc.body.lastElementChild && (doc.body.lastElementChild.tagName === 'BR' || (!(doc.body.lastElementChild.textContent || '').replace(/\u00a0/g, '').trim() && !doc.body.lastElementChild.querySelector('img, table, hr')))) {
+                        doc.body.lastElementChild.remove();
+                    }
+                    return doc.body.innerHTML.trim();
+                } catch (_) {
+                    return String(rawHtml).trim();
+                }
+            },
+
             saveSnippetFromSigModal() {
                 const activeSc = this.sigStudioState?.activeScope || this.accountScope || 'ALL';
                 const accEmail = activeSc === 'GLOBAL' ? 'ALL' : activeSc;
-                const title = document.getElementById('snippetNameIn').value.trim() || `Snippet ${this.meta.snippets.length + 1}`;
-                const html = document.getElementById('sigEditor').innerHTML.trim();
-                if (!html) { this.toast('Write text or add an image first'); return; }
-                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html, accountEmail: accEmail });
+                const title = document.getElementById('snippetNameIn').value.trim() || `Snippet ${(this.meta.snippets || []).length + 1}`;
+                const html = this.extractCleanSnippetBodyWithoutSignature(document.getElementById('sigEditor').innerHTML);
+                if (!html) { this.toast('Write snippet body content first'); return; }
+                this.meta.snippets.unshift({ id: 'sn_' + Date.now(), title, to: '', cc: '', bcc: '', subject: '', html, accountEmail: accEmail, updatedAt: Date.now() });
                 document.getElementById('snippetNameIn').value = '';
-                this.saveMeta();
+                this.saveMeta(true);
                 this.renderSigModalSnippets();
                 this.renderSnippetBars();
                 this.toast(`Saved snippet "${title}"`);
             },
 
             saveCurrentComposeSnippet() {
-                const html = document.getElementById('composeEditor').innerHTML.trim();
-                if (!html) { this.toast('Write content in Compose first'); return; }
-                const sub = document.getElementById('compSubject').value.trim();
+                const to = this.getRecipientFieldValue('compTo');
+                const cc = this.getRecipientFieldValue('compCc');
+                const bcc = this.getRecipientFieldValue('compBcc');
+                const subject = (document.getElementById('compSubject')?.value || '').trim();
+                const cleanHtml = this.extractCleanSnippetBodyWithoutSignature(this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor')?.innerHTML || ''));
+                if (!cleanHtml && !subject && !to && !cc && !bcc) {
+                    this.toast('Add recipient, subject, or message body before saving a snippet');
+                    return;
+                }
                 const fromEmail = document.getElementById('compFrom')?.value || (this.accountScope !== 'ALL' ? this.accountScope : 'ALL');
-                const title = sub ? sub.slice(0, 22) : `Template ${this.meta.snippets.length + 1}`;
-                this.meta.snippets.push({ id: 'sn_' + Date.now(), title, html, accountEmail: fromEmail });
-                this.saveMeta();
+                const plainBodyTitle = extractPlainVisibleTextFromHtml(cleanHtml).trim().slice(0, 28);
+                const title = subject ? subject.slice(0, 38) : (plainBodyTitle || `Saved Format ${(this.meta.snippets || []).length + 1}`);
+                this.meta.snippets.unshift({
+                    id: 'sn_' + Date.now(),
+                    title,
+                    to, cc, bcc,
+                    subject,
+                    html: cleanHtml,
+                    accountEmail: fromEmail,
+                    updatedAt: Date.now()
+                });
+                this.saveMeta(true);
                 this.renderSnippetBars();
-                this.toast(`Saved "${title}" to 1-click snippets`);
+                this.renderSigModalSnippets();
+                this.toast(`Saved "${title}" (Recipient, Subject & Body — signature kept separate)`);
+            },
+
+            openSnippetEditorModal(snippetId = null, prefillFromOpenCompose = false) {
+                this.closeAllPopovers();
+                const existing = snippetId ? (this.meta.snippets || []).find(s => s.id === snippetId) : null;
+                document.getElementById('snEditId').value = existing ? existing.id : '';
+                const hd = document.getElementById('snippetModalHeading');
+                if (hd) {
+                    hd.innerHTML = `<i class="ph-bold ph-file-text text-brand-600"></i><span>${existing ? 'Edit Saved Snippet Format' : 'Create Saved Snippet Format'}</span>`;
+                }
+
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                const useComp = Boolean(!existing && prefillFromOpenCompose && composeOpen);
+                const initTo = existing ? (existing.to || '') : (useComp ? this.getRecipientFieldValue('compTo') : '');
+                const initCc = existing ? (existing.cc || '') : (useComp ? this.getRecipientFieldValue('compCc') : '');
+                const initBcc = existing ? (existing.bcc || '') : (useComp ? this.getRecipientFieldValue('compBcc') : '');
+                const initSub = existing ? (existing.subject || '') : (useComp ? (document.getElementById('compSubject')?.value || '').trim() : '');
+                const initHtml = existing
+                    ? this.extractCleanSnippetBodyWithoutSignature(existing.html || '')
+                    : (useComp ? this.extractCleanSnippetBodyWithoutSignature(this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor')?.innerHTML || '')) : '');
+
+                document.getElementById('snTitleIn').value = existing ? (existing.title || '') : (initSub ? initSub.slice(0, 38) : '');
+                document.getElementById('snSubjectIn').value = initSub;
+                this.setRecipientFieldValue('snTo', initTo);
+                this.setRecipientFieldValue('snCc', initCc);
+                this.setRecipientFieldValue('snBcc', initBcc);
+                const snEd = document.getElementById('snippetEditor');
+                if (snEd) snEd.innerHTML = initHtml || '<p><br></p>';
+                this.openModal('snippetModal');
+                setTimeout(() => document.getElementById('snTitleIn')?.focus(), 40);
+            },
+
+            saveSnippetModalForm(e) {
+                e.preventDefault();
+                const editId = document.getElementById('snEditId').value.trim();
+                const title = document.getElementById('snTitleIn').value.trim();
+                if (!title) return;
+                const subject = document.getElementById('snSubjectIn').value.trim();
+                const to = this.getRecipientFieldValue('snTo');
+                const cc = this.getRecipientFieldValue('snCc');
+                const bcc = this.getRecipientFieldValue('snBcc');
+                const html = this.extractCleanSnippetBodyWithoutSignature(this.serializeEditorHtmlForDelivery(document.getElementById('snippetEditor')?.innerHTML || ''));
+                const accScope = document.getElementById('compFrom')?.value || (this.accountScope !== 'ALL' ? this.accountScope : 'ALL');
+
+                const idx = editId ? (this.meta.snippets || []).findIndex(s => s.id === editId) : -1;
+                if (idx >= 0) {
+                    this.meta.snippets[idx] = { ...this.meta.snippets[idx], title, to, cc, bcc, subject, html, updatedAt: Date.now() };
+                } else {
+                    this.meta.snippets.unshift({ id: 'sn_' + Date.now(), title, to, cc, bcc, subject, html, accountEmail: accScope, updatedAt: Date.now() });
+                }
+                this.saveMeta(true);
+                this.renderSnippetBars();
+                this.renderSigModalSnippets();
+                this.closeModal('snippetModal');
+                this.toast(idx >= 0 ? `Updated format "${title}"` : `Created format "${title}"`);
             },
 
             deleteSnippet(id) {
-                this.meta.snippets = this.meta.snippets.filter(s => s.id !== id);
-                this.saveMeta();
+                this.meta.snippets = (this.meta.snippets || []).filter(s => s.id !== id);
+                this.meta.deletedSnippetIds = [...new Set([...(this.meta.deletedSnippetIds || []), id])].slice(-300);
+                this.saveMeta(true);
                 this.renderSigModalSnippets();
                 this.renderSnippetBars();
+                const menu = document.getElementById('savedSnippetsPopover');
+                if (menu && !menu.classList.contains('hidden')) {
+                    this.toggleSavedSnippetsMenu(this._activeSnippetMenuKind || 'compose', this._activeSnippetMenuBtn, true);
+                }
             },
 
             renderSigModalSnippets() {
@@ -567,30 +693,136 @@ export const signaturesComposeMethods = {
                 const list = (!sigSc || sigSc === 'GLOBAL') ? (this.meta.snippets || []) : this.getScopedSnippets(sigSc);
                 el.innerHTML = list.map(s => `
                     <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-                        <span class="truncate font-medium">${esc(s.title)}</span>
-                        <button type="button" onclick="app.deleteSnippet('${esc(s.id)}')" class="text-slate-400 hover:text-rose-500"><i class="ph-bold ph-trash"></i></button>
+                        <div class="min-w-0 flex-1">
+                            <div class="truncate font-semibold">${esc(s.title)}</div>
+                            ${(s.subject || s.to) ? `<div class="text-[10px] text-slate-400 truncate">${esc([s.to ? `To: ${s.to}` : '', s.subject ? `Subject: ${s.subject}` : ''].filter(Boolean).join(' • '))}</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="app.openSnippetEditorModal('${esc(s.id)}')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Edit format"><i class="ph-bold ph-pencil-simple"></i></button>
+                            <button type="button" onclick="app.deleteSnippet('${esc(s.id)}')" class="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-400 hover:text-rose-500" title="Delete format"><i class="ph-bold ph-trash"></i></button>
+                        </div>
                     </div>
                 `).join('');
             },
 
             renderSnippetBars() {
                 const compScope = document.getElementById('compFrom')?.value || this.accountScope;
-                const inlineScope = this.getActiveThreadAccountEmail() || this.accountScope;
-                const makeBtns = (editorId, sc) => this.getScopedSnippets(sc).map(s => `
-                    <button type="button" onclick="app.insertSnippet('${esc(s.id)}','${editorId}')" class="px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 text-[11px] font-medium whitespace-nowrap">${esc(s.title)}</button>
-                `).join('');
-                const cBar = document.getElementById('composeSnippetsBar');
-                const iBar = document.getElementById('inlineSnippetsBar');
-                if (cBar) cBar.innerHTML = makeBtns('composeEditor', compScope);
-                if (iBar) iBar.innerHTML = makeBtns('inlineReplyEditor', inlineScope);
+                const cnt = this.getScopedSnippets(compScope).length;
+                const badge = document.getElementById('compSavedSnippetCount');
+                if (badge) badge.textContent = cnt;
+            },
+
+            toggleSavedSnippetsMenu(targetKind = 'compose', btnEl = null, forceRefresh = false) {
+                const menu = document.getElementById('savedSnippetsPopover');
+                if (!menu) return;
+                const anchor = btnEl || document.getElementById(targetKind === 'compose' ? 'compSavedSnippetBtn' : 'inlineSavedSnippetBtn');
+                if (!forceRefresh) {
+                    const wasHidden = menu.classList.contains('hidden');
+                    this.closeAllPopovers();
+                    if (!wasHidden) return;
+                }
+                this._activeSnippetMenuKind = targetKind;
+                this._activeSnippetMenuBtn = anchor;
+                this._floatingMenuOpenedAt = Date.now();
+
+                const scope = targetKind === 'compose'
+                    ? (document.getElementById('compFrom')?.value || this.accountScope)
+                    : (this.getActiveThreadAccountEmail() || this.accountScope);
+                const list = this.getScopedSnippets(scope);
+
+                const itemsHtml = list.length ? list.map(s => {
+                    const metaBits = [
+                        s.to ? `To: ${s.to}` : '',
+                        s.subject ? `Subject: ${s.subject}` : ''
+                    ].filter(Boolean).join(' • ');
+                    const bodyPreview = extractPlainVisibleTextFromHtml(s.html || '').replace(/\s+/g, ' ').trim().slice(0, 68);
+                    return `
+                        <div class="px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/80 flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
+                            <button type="button" onclick="app.applySavedSnippet('${esc(s.id)}','${targetKind}')" class="min-w-0 flex-1 text-left">
+                                <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(s.title)}</div>
+                                ${metaBits ? `<div class="text-[10.5px] text-brand-600 dark:text-emerald-400 truncate">${esc(metaBits)}</div>` : ''}
+                                ${bodyPreview ? `<div class="text-[10.5px] text-slate-400 truncate">${esc(bodyPreview)}</div>` : ''}
+                            </button>
+                            <div class="flex items-center gap-0.5 shrink-0 pt-0.5">
+                                <button type="button" onclick="event.stopPropagation();app.openSnippetEditorModal('${esc(s.id)}')" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600" title="Edit format"><i class="ph-bold ph-pencil-simple text-xs"></i></button>
+                                <button type="button" onclick="event.stopPropagation();app.deleteSnippet('${esc(s.id)}')" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-400 hover:text-rose-600" title="Delete format"><i class="ph-bold ph-trash text-xs"></i></button>
+                            </div>
+                        </div>
+                    `;
+                }).join('') : `<div class="px-3 py-4 text-center text-slate-400">No saved snippet formats yet.</div>`;
+
+                menu.innerHTML = `
+                    <div class="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved Snippet Formats</span>
+                        <button type="button" onclick="app.openSnippetEditorModal(null, false)" class="text-[11px] font-semibold text-brand-600 dark:text-emerald-400 hover:underline">+ New Format</button>
+                    </div>
+                    <div class="max-h-64 overflow-y-auto">${itemsHtml}</div>
+                    ${targetKind === 'compose' ? `
+                    <div class="p-1.5 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="app.closeAllPopovers();app.saveCurrentComposeSnippet()" class="w-full px-2.5 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                            <i class="ph-bold ph-floppy-disk"></i><span>Save Current Mail as Snippet</span>
+                        </button>
+                    </div>` : ''}
+                `;
+                this.positionFloatingPopover(menu, anchor, targetKind !== 'compose', 310);
+            },
+
+            applySavedSnippet(id, targetKind = 'compose') {
+                const sn = (this.meta.snippets || []).find(s => s.id === id);
+                if (!sn) return;
+                this.closeAllPopovers();
+                const cleanBody = this.extractCleanSnippetBodyWithoutSignature(sn.html || '');
+
+                if (targetKind === 'compose') {
+                    if (sn.to) this.setRecipientFieldValue('compTo', sn.to);
+                    if (sn.cc) {
+                        this.setRecipientFieldValue('compCc', sn.cc);
+                        document.getElementById('compCcRow')?.classList.remove('hidden');
+                    }
+                    if (sn.bcc) {
+                        this.setRecipientFieldValue('compBcc', sn.bcc);
+                        document.getElementById('compBccRow')?.classList.remove('hidden');
+                    }
+                    this.syncAddrToggleBtnStates();
+                    if (sn.subject !== undefined && sn.subject !== '') {
+                        document.getElementById('compSubject').value = sn.subject;
+                    }
+                    const ed = document.getElementById('composeEditor');
+                    const fromEmail = document.getElementById('compFrom')?.value || this.accounts[0]?.email || '';
+                    const existingSig = ed.querySelector('[data-pm-sig]')?.outerHTML
+                        || (this.activeComposeSigId === 'NONE' ? '' : this.getSignatureBlockHtml(fromEmail, 'new', this.activeComposeSigId));
+                    const existingFwd = ed.querySelector('.pm-fwd-history')?.outerHTML || '';
+                    ed.innerHTML = `${cleanBody || '<p><br></p>'}${existingSig ? `<p><br></p>${existingSig}` : ''}${existingFwd}`;
+                    this.updateComposeTitle();
+                    this.syncActiveComposeSessionFromDOM();
+                    ed.focus();
+                } else {
+                    if (this.replyMode === 'forward') {
+                        if (sn.to) this.setRecipientFieldValue('inlineFwdTo', sn.to);
+                        if (sn.cc) {
+                            this.setRecipientFieldValue('inlineFwdCc', sn.cc);
+                            document.getElementById('inlineFwdCcRow')?.classList.remove('hidden');
+                        }
+                        if (sn.bcc) {
+                            this.setRecipientFieldValue('inlineFwdBcc', sn.bcc);
+                            document.getElementById('inlineFwdBccRow')?.classList.remove('hidden');
+                        }
+                        this.syncAddrToggleBtnStates();
+                    }
+                    const ed = document.getElementById('inlineReplyEditor');
+                    const anchor = ed.querySelector('[data-pm-sig], .pm-fwd-history');
+                    if (anchor && cleanBody) {
+                        anchor.insertAdjacentHTML('beforebegin', cleanBody);
+                    } else if (cleanBody) {
+                        ed.insertAdjacentHTML('afterbegin', cleanBody);
+                    }
+                    ed.focus();
+                }
+                this.toast(`Applied snippet "${sn.title}"`);
             },
 
             insertSnippet(id, editorId) {
-                const sn = this.meta.snippets.find(s => s.id === id);
-                if (!sn) return;
-                const ed = document.getElementById(editorId);
-                ed.innerHTML = sn.html + ed.innerHTML;
-                ed.focus();
+                this.applySavedSnippet(id, editorId === 'inlineReplyEditor' ? 'inline' : 'compose');
             },
 
             fmt(editorId, cmd) {
@@ -671,6 +903,13 @@ export const signaturesComposeMethods = {
                 try {
                     const dataUrl = await compressImg(f, 540);
                     this.insertImageElementAtCursor(editorId, dataUrl);
+                    requestAnimationFrame(() => {
+                        const ed = document.getElementById(editorId);
+                        const img = (this.selectedImg && ed?.contains(this.selectedImg))
+                            ? this.selectedImg
+                            : ed?.querySelector('img.pm-selected-img, img:last-of-type');
+                        if (img) this.selectEditorImage(img, editorId);
+                    });
                 } catch (_) { this.toast('Could not process image'); }
                 event.target.value = '';
             },
@@ -748,6 +987,7 @@ export const signaturesComposeMethods = {
                 const fromEmail = document.getElementById('compFrom').value;
                 this.activeComposeSigId = null;
                 this.refreshComposeSignature(fromEmail);
+                this.renderSnippetBars();
             },
 
             refreshComposeSignature(overrideEmail = null) {
@@ -760,23 +1000,10 @@ export const signaturesComposeMethods = {
                 this.syncActiveComposeSessionFromDOM();
             },
 
-            insertPresetTemplate(kind) {
-                const today = new Date().toLocaleDateString([], { month: 'short', day: 'numeric' });
-                const sub = document.getElementById('compSubject');
-                const ed = document.getElementById('composeEditor');
-                const sig = this.getSignatureBlockHtml(document.getElementById('compFrom').value, 'new');
-                if (kind === 'standup') {
-                    sub.value = `Daily Work Update — ${today}`;
-                    ed.innerHTML = `<p>Hi Team,</p><ul><li><strong>Yesterday:</strong> Completed priority deliverables.</li><li><strong>Today:</strong> Advancing sprint tasks &amp; reviews.</li><li><strong>Blockers:</strong> None.</li></ul>${sig}`;
-                } else {
-                    sub.value = `Follow-up & Next Steps — ${today}`;
-                    ed.innerHTML = `<p>Hi,</p><p>Following up on our discussion — here are the agreed action items and owners:</p><ol><li>Action item 1</li><li>Action item 2</li></ol>${sig}`;
-                }
-                this.updateComposeTitle();
-            },
-
             attachFiles(event) {
                 const files = Array.from(event.target.files || []);
+                if (!files.length) return;
+                let remaining = files.length;
                 files.forEach(f => {
                     const r = new FileReader();
                     r.onload = () => {
@@ -788,24 +1015,681 @@ export const signaturesComposeMethods = {
                             mimeType: f.type || 'application/octet-stream',
                             base64Data: b64
                         });
-                        this.renderCompAtts();
+                        remaining--;
+                        this.renderCompAtts({ focusLatest: remaining <= 0 });
                     };
                     r.readAsDataURL(f);
                 });
                 event.target.value = '';
             },
 
-            renderCompAtts() {
-                document.getElementById('compAttList').innerHTML = this.composeAtts.map((a, i) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+            renderCompAtts(opts = {}) {
+                const listEl = document.getElementById('compAttList');
+                if (!listEl) return;
+                const lastIdx = this.composeAtts.length - 1;
+                listEl.innerHTML = this.composeAtts.map((a, i) => `
+                    <span tabindex="-1" data-comp-att-idx="${i}" class="${(opts.focusLatest && i === lastIdx) ? 'pm-att-just-added ' : ''}inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
                         <i class="ph ph-paperclip text-brand-600"></i>
-                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="truncate max-w-[150px] font-medium hover:underline text-left" title="Click to preview attachment">${esc(a.name)}</button>
+                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="truncate max-w-[150px] font-medium hover:underline text-left">${esc(a.name)}</button>
                         <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
-                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold" title="Show in separate window">Show</button>
+                        <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">Show</button>
                         <button type="button" onclick="app.composeAtts.splice(${i},1);app.renderCompAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
                 this.syncActiveComposeSessionFromDOM();
+
+                if (opts.focusLatest && this.composeAtts.length > 0) {
+                    const jumpToAtt = () => {
+                        const csa = document.getElementById('composeScrollArea');
+                        if (csa) csa.scrollTo({ top: csa.scrollHeight, behavior: 'smooth' });
+                        const chip = listEl.querySelector(`[data-comp-att-idx="${lastIdx}"]`);
+                        chip?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        chip?.focus({ preventScroll: true });
+                    };
+                    requestAnimationFrame(() => {
+                        jumpToAtt();
+                        setTimeout(jumpToAtt, 70);
+                    });
+                }
+            },
+
+            toggleTableCreatorMenu(editorId = 'composeEditor', btnEl = null) {
+                const pop = document.getElementById('editorTablePopover');
+                if (!pop) return;
+                const wasHidden = pop.classList.contains('hidden');
+                this.closeAllPopovers();
+                if (!wasHidden) return;
+                this.tableTargetEditorId = editorId;
+                this._floatingMenuOpenedAt = Date.now();
+
+                const range = this.savedRanges?.[editorId];
+                const anc = range ? (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement) : null;
+                const activeTbl = anc?.closest?.('table');
+                const inEditableTable = Boolean(activeTbl && !activeTbl.closest('[data-pm-sig], .pm-fwd-history'));
+
+                let gridCells = '';
+                for (let r = 1; r <= 7; r++) {
+                    for (let c = 1; c <= 7; c++) {
+                        gridCells += `<button type="button" data-tr="${r}" data-tc="${c}" onmouseenter="app.previewTableGridSize(${r},${c})" onclick="app.insertEditorTable(${r},${c})" class="pm-tbl-pick-cell w-5 h-5 rounded border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 transition-colors"></button>`;
+                    }
+                }
+
+                pop.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-800 dark:text-white">Insert Table</span>
+                        <span id="tblGridSizeReadout" class="text-[11px] font-semibold text-brand-600 dark:text-emerald-400">3 × 3 Table</span>
+                    </div>
+                    <div id="tblHoverGrid" class="grid grid-cols-7 gap-1 justify-items-center py-1">${gridCells}</div>
+                    <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <div class="flex items-center gap-1.5">
+                            <input id="tblCustomRows" type="number" min="1" max="30" value="3" class="w-14 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-semibold" title="Rows">
+                            <span class="text-slate-400">×</span>
+                            <input id="tblCustomCols" type="number" min="1" max="15" value="3" class="w-14 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-semibold" title="Columns">
+                            <label class="inline-flex items-center gap-1 text-[11px] ml-auto cursor-pointer"><input id="tblHeaderCb" type="checkbox" checked><span>Header</span></label>
+                        </div>
+                        <button type="button" onclick="app.insertCustomEditorTable()" class="w-full py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Insert Custom Table</button>
+                    </div>
+                    ${inEditableTable ? `
+                    <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Modify Selected Table</div>
+                        <div class="grid grid-cols-2 gap-1">
+                            <button type="button" onclick="app.modifyCurrentEditorTable('rowAbove')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium text-[11px]">+ Row Above</button>
+                            <button type="button" onclick="app.modifyCurrentEditorTable('rowBelow')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium text-[11px]">+ Row Below</button>
+                            <button type="button" onclick="app.modifyCurrentEditorTable('colLeft')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium text-[11px]">+ Col Left</button>
+                            <button type="button" onclick="app.modifyCurrentEditorTable('colRight')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium text-[11px]">+ Col Right</button>
+                            <button type="button" onclick="app.modifyCurrentEditorTable('delRow')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 font-medium text-[11px]">Delete Row</button>
+                            <button type="button" onclick="app.modifyCurrentEditorTable('delCol')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 font-medium text-[11px]">Delete Col</button>
+                        </div>
+                        <button type="button" onclick="app.modifyCurrentEditorTable('delTable')" class="w-full py-1 rounded-lg bg-rose-600 text-white font-semibold text-[11px]">Remove Entire Table</button>
+                    </div>` : ''}
+                `;
+                this.previewTableGridSize(3, 3);
+                this.positionFloatingPopover(pop, btnEl, false, 310);
+            },
+
+            previewTableGridSize(rows, cols) {
+                const lbl = document.getElementById('tblGridSizeReadout');
+                if (lbl) lbl.textContent = `${rows} × ${cols} Table`;
+                document.querySelectorAll('#tblHoverGrid .pm-tbl-pick-cell').forEach(cell => {
+                    const r = Number(cell.dataset.tr);
+                    const c = Number(cell.dataset.tc);
+                    cell.classList.toggle('pm-tbl-cell-active', r <= rows && c <= cols);
+                });
+            },
+
+            insertCustomEditorTable() {
+                const r = Math.max(1, Math.min(30, Number(document.getElementById('tblCustomRows')?.value || 3)));
+                const c = Math.max(1, Math.min(15, Number(document.getElementById('tblCustomCols')?.value || 3)));
+                const withHeader = Boolean(document.getElementById('tblHeaderCb')?.checked);
+                this.insertEditorTable(r, c, withHeader);
+            },
+
+            insertEditorTable(rows = 3, cols = 3, withHeader = true) {
+                const editorId = this.tableTargetEditorId || 'composeEditor';
+                const ed = document.getElementById(editorId);
+                if (!ed) return;
+                const hdrCb = document.getElementById('tblHeaderCb');
+                const useHeader = hdrCb ? Boolean(hdrCb.checked) : withHeader;
+                this.closeAllPopovers();
+
+                let trs = '';
+                for (let r = 0; r < rows; r++) {
+                    const isHdr = useHeader && r === 0;
+                    let cells = '';
+                    for (let c = 0; c < cols; c++) {
+                        if (isHdr) {
+                            cells += `<th style="border:1px solid #64748b;padding:7px 10px;background-color:#f1f5f9;font-weight:700;text-align:left;vertical-align:top;">Column ${c + 1}</th>`;
+                        } else {
+                            cells += `<td style="border:1px solid #64748b;padding:7px 10px;vertical-align:top;"><br></td>`;
+                        }
+                    }
+                    trs += `<tr>${cells}</tr>`;
+                }
+                const tblHtml = `<table data-pm-grid="1" border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:100%;margin:10px 0;border:1px solid #64748b;font-size:13.5px;"><tbody>${trs}</tbody></table><p><br></p>`;
+
+                let range = this.restoreEditorSelection(editorId);
+                const anc = range ? (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement) : null;
+                if (!range || !ed.contains(range.commonAncestorContainer) || anc?.closest?.('[data-pm-sig], .pm-fwd-history')) {
+                    range = this.ensureEditableBodyRange(ed);
+                }
+                const sel = window.getSelection();
+                if (range && sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    document.execCommand('insertHTML', false, tblHtml);
+                } else {
+                    const sig = ed.querySelector('[data-pm-sig], .pm-fwd-history');
+                    if (sig) sig.insertAdjacentHTML('beforebegin', tblHtml);
+                    else ed.insertAdjacentHTML('beforeend', tblHtml);
+                }
+                this.syncEditorContentBuffer(editorId);
+                this.syncActiveComposeSessionFromDOM();
+                ed.focus();
+            },
+
+            modifyCurrentEditorTable(action) {
+                const editorId = this.tableTargetEditorId || 'composeEditor';
+                const range = this.savedRanges?.[editorId];
+                const anc = range ? (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement) : null;
+                const cell = anc?.closest?.('td, th');
+                const tbl = cell?.closest?.('table');
+                this.closeAllPopovers();
+                if (!cell || !tbl) return;
+
+                const row = cell.parentElement;
+                const colIdx = [...row.children].indexOf(cell);
+                if (action === 'delTable') {
+                    tbl.remove();
+                } else if (action === 'rowAbove' || action === 'rowBelow') {
+                    const newTr = document.createElement('tr');
+                    [...row.children].forEach(() => {
+                        const td = document.createElement('td');
+                        td.setAttribute('style', 'border:1px solid #64748b;padding:7px 10px;vertical-align:top;');
+                        td.innerHTML = '<br>';
+                        newTr.appendChild(td);
+                    });
+                    row.insertAdjacentElement(action === 'rowAbove' ? 'beforebegin' : 'afterend', newTr);
+                } else if (action === 'colLeft' || action === 'colRight') {
+                    tbl.querySelectorAll('tr').forEach(tr => {
+                        const ref = tr.children[colIdx] || tr.lastElementChild;
+                        if (!ref) return;
+                        const isTh = ref.tagName === 'TH';
+                        const el = document.createElement(isTh ? 'th' : 'td');
+                        el.setAttribute('style', isTh
+                            ? 'border:1px solid #64748b;padding:7px 10px;background-color:#f1f5f9;font-weight:700;text-align:left;vertical-align:top;'
+                            : 'border:1px solid #64748b;padding:7px 10px;vertical-align:top;');
+                        el.innerHTML = isTh ? 'Header' : '<br>';
+                        ref.insertAdjacentElement(action === 'colLeft' ? 'beforebegin' : 'afterend', el);
+                    });
+                } else if (action === 'delRow') {
+                    if (tbl.querySelectorAll('tr').length <= 1) tbl.remove();
+                    else row.remove();
+                } else if (action === 'delCol') {
+                    if (row.children.length <= 1) tbl.remove();
+                    else tbl.querySelectorAll('tr').forEach(tr => tr.children[colIdx]?.remove());
+                }
+                this.syncEditorContentBuffer(editorId);
+                this.syncActiveComposeSessionFromDOM();
+            },
+
+            clearSelectedImage() {
+                document.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+                this.selectedImg = null;
+                document.getElementById('editorImgResizeOverlay')?.classList.add('hidden');
+            },
+
+            hideMediaBubble() {
+                document.getElementById('editorMediaBubble')?.classList.add('hidden');
+                document.getElementById('editorImgResizeOverlay')?.classList.add('hidden');
+            },
+
+            bindResizableMoveableImages() {
+                if (this._imgStudioBound) return;
+                this._imgStudioBound = true;
+
+                const snEd = document.getElementById('snippetEditor');
+                if (snEd && !snEd._pmSelBound) {
+                    snEd._pmSelBound = true;
+                    ['keyup', 'mouseup', 'focus'].forEach(evt => {
+                        snEd.addEventListener(evt, () => this.saveEditorSelection('snippetEditor'));
+                    });
+                }
+
+                ['composeEditor', 'inlineReplyEditor', 'sigEditor', 'snippetEditor'].forEach(eid => {
+                    const ed = document.getElementById(eid);
+                    if (!ed) return;
+                    ed.addEventListener('dragstart', (ev) => {
+                        if (ev.target?.tagName === 'IMG') ev.preventDefault();
+                    });
+                    ed.addEventListener('click', (ev) => {
+                        const img = ev.target?.closest?.('img');
+                        if (img && ed.contains(img)) {
+                            this.selectEditorImage(img, eid);
+                        }
+                    });
+                    ed.addEventListener('pointerdown', (ev) => {
+                        const img = ev.target?.closest?.('img');
+                        if (!img || !ed.contains(img) || ev.button !== 0) return;
+                        this.selectEditorImage(img, eid);
+                        this.startImageFreeMove(ev, img, true);
+                    });
+                    ed.addEventListener('scroll', () => this.syncImageResizeOverlay(), { passive: true });
+                });
+
+                document.addEventListener('load', (ev) => {
+                    if (ev.target?.tagName === 'IMG' && ev.target === this.selectedImg) {
+                        this.syncImageResizeOverlay();
+                    }
+                }, true);
+
+                const bubble = document.getElementById('editorMediaBubble');
+                if (bubble && typeof MutationObserver !== 'undefined') {
+                    const mo = new MutationObserver(() => {
+                        if (this._updatingMediaBubble) return;
+                        if (this.selectedImg && !bubble.classList.contains('hidden') && !bubble.querySelector('[data-pm-v71-bubble]')) {
+                            this.renderEnhancedMediaBubble();
+                            this.syncImageResizeOverlay();
+                        }
+                    });
+                    mo.observe(bubble, { childList: true });
+                }
+
+                ['composeScrollArea', 'readerScroll'].forEach(sid => {
+                    document.getElementById(sid)?.addEventListener('scroll', () => this.syncImageResizeOverlay(), { passive: true });
+                });
+                window.addEventListener('resize', () => this.syncImageResizeOverlay());
+            },
+
+            getOrCreateImageLayoutBox(img, ed) {
+                const unit = (img.parentElement?.tagName === 'A' && ed?.contains(img.parentElement)) ? img.parentElement : img;
+                let box = unit.closest('[data-pm-img-slot="1"]');
+                if (!box) {
+                    const parent = unit.parentElement;
+                    if (parent && parent !== ed && ['DIV', 'P'].includes(parent.tagName) && !(parent.textContent || '').replace(/\u00a0/g, '').trim() && parent.querySelectorAll('img').length === 1) {
+                        box = parent;
+                        box.setAttribute('data-pm-img-slot', '1');
+                    } else {
+                        box = document.createElement('div');
+                        box.setAttribute('data-pm-img-slot', '1');
+                        box.style.margin = '8px 0';
+                        unit.insertAdjacentElement('beforebegin', box);
+                        box.appendChild(unit);
+                    }
+                }
+                return { unit, box };
+            },
+
+            selectEditorImage(img, editorId = 'composeEditor') {
+                if (!img) return;
+                document.querySelectorAll('.pm-selected-img').forEach(el => { if (el !== img) el.classList.remove('pm-selected-img'); });
+                this.selectedImg = img;
+                this.activeEditorId = editorId || img.closest('.rich-editor')?.id || 'composeEditor';
+                img.classList.add('pm-selected-img');
+                this.renderEnhancedMediaBubble();
+                this.syncImageResizeOverlay();
+            },
+
+            renderEnhancedMediaBubble() {
+                const img = this.selectedImg;
+                const bubble = document.getElementById('editorMediaBubble');
+                if (!img || !bubble || !img.isConnected) return;
+                this._updatingMediaBubble = true;
+                try {
+                    const linkedA = img.closest('a');
+                    const mode = img.dataset.pmPosMode || 'free';
+                    const btnCls = (on) => `px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-colors ${on ? 'bg-brand-600 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'}`;
+
+                    bubble.innerHTML = `
+                        <span data-pm-v71-bubble="1" class="contents">
+                            <button type="button" onclick="app.setEditorImagePresetSize(200)" class="${btnCls(false)}">Small</button>
+                            <button type="button" onclick="app.setEditorImagePresetSize(360)" class="${btnCls(false)}">Medium</button>
+                            <button type="button" onclick="app.setEditorImagePresetSize(540)" class="${btnCls(false)}">Large</button>
+                            <button type="button" onclick="app.setEditorImagePresetSize(0)" class="${btnCls(false)}">Original</button>
+                            <span class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></span>
+                            <button type="button" onclick="app.setEditorImagePositionMode('left')" class="${btnCls(mode === 'left')}" title="Align Left">Left</button>
+                            <button type="button" onclick="app.setEditorImagePositionMode('center')" class="${btnCls(mode === 'center')}" title="Align Center">Center</button>
+                            <button type="button" onclick="app.setEditorImagePositionMode('right')" class="${btnCls(mode === 'right')}" title="Align Right">Right</button>
+                            <button type="button" onclick="app.setEditorImagePositionMode('wrapLeft')" class="${btnCls(mode === 'wrapLeft')}" title="Wrap text around right side">Wrap L</button>
+                            <button type="button" onclick="app.setEditorImagePositionMode('wrapRight')" class="${btnCls(mode === 'wrapRight')}" title="Wrap text around left side">Wrap R</button>
+                            <span class="h-3.5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></span>
+                            <button type="button" onclick="app.openLinkModal('${esc(this.activeEditorId)}')" class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-brand-600 dark:text-emerald-300 font-semibold text-[11px] inline-flex items-center gap-1"><i class="ph-bold ph-link"></i><span>${linkedA ? 'Edit Link' : 'Link'}</span></button>
+                            <button type="button" onclick="app.removeSelectedEditorImage()" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15" title="Remove picture"><i class="ph-bold ph-trash"></i></button>
+                        </span>
+                    `;
+                    bubble.classList.remove('hidden');
+                } finally {
+                    this._updatingMediaBubble = false;
+                }
+            },
+
+            syncImageResizeOverlay() {
+                const img = this.selectedImg;
+                const ov = document.getElementById('editorImgResizeOverlay');
+                const bubble = document.getElementById('editorMediaBubble');
+                if (!img || !ov || !img.isConnected) {
+                    ov?.classList.add('hidden');
+                    return;
+                }
+                const ed = img.closest('.rich-editor');
+                const scrollParent = img.closest('#composeScrollArea, #readerScroll') || ed;
+                const r = img.getBoundingClientRect();
+                if (r.width < 8 || r.height < 8) {
+                    ov.classList.add('hidden');
+                    return;
+                }
+                if (scrollParent) {
+                    const sr = scrollParent.getBoundingClientRect();
+                    if (r.bottom < sr.top + 8 || r.top > sr.bottom - 8) {
+                        ov.classList.add('hidden');
+                        bubble?.classList.add('hidden');
+                        return;
+                    }
+                }
+                ov.classList.remove('hidden');
+                ov.style.left = `${Math.round(r.left)}px`;
+                ov.style.top = `${Math.round(r.top)}px`;
+                ov.style.width = `${Math.round(r.width)}px`;
+                ov.style.height = `${Math.round(r.height)}px`;
+
+                if (bubble && !bubble.classList.contains('hidden')) {
+                    const bw = bubble.offsetWidth || 430;
+                    const bh = bubble.offsetHeight || 38;
+                    const left = Math.max(8, Math.min(r.left, window.innerWidth - bw - 8));
+                    const top = (r.bottom + bh + 16 < window.innerHeight) ? (r.bottom + 10) : Math.max(8, r.top - bh - 34);
+                    bubble.style.left = `${Math.round(left)}px`;
+                    bubble.style.top = `${Math.round(top)}px`;
+                }
+            },
+
+            setEditorImagePresetSize(pxWidth) {
+                const img = this.selectedImg;
+                if (!img) return;
+                if (!pxWidth) {
+                    img.style.width = '';
+                    img.style.height = '';
+                    img.removeAttribute('width');
+                    img.removeAttribute('height');
+                    delete img.dataset.pmCustomH;
+                } else {
+                    img.style.width = `${pxWidth}px`;
+                    img.style.height = 'auto';
+                    img.setAttribute('width', String(pxWidth));
+                    img.removeAttribute('height');
+                    delete img.dataset.pmCustomH;
+                }
+                this.syncImageResizeOverlay();
+                this.syncEditorContentBuffer(this.activeEditorId);
+                this.syncActiveComposeSessionFromDOM();
+            },
+
+            setEditorImagePositionMode(mode) {
+                const img = this.selectedImg;
+                if (!img) return;
+                const ed = img.closest('.rich-editor');
+                const unit = (img.parentElement?.tagName === 'A' && ed?.contains(img.parentElement)) ? img.parentElement : img;
+                img.dataset.pmPosMode = mode;
+
+                if (mode === 'wrapLeft' || mode === 'wrapRight') {
+                    const slotBox = unit.closest('[data-pm-img-slot="1"]');
+                    if (slotBox && slotBox.children.length === 1) {
+                        slotBox.insertAdjacentElement('beforebegin', unit);
+                        slotBox.remove();
+                    }
+                    unit.style.display = 'inline-block';
+                    unit.style.float = mode === 'wrapLeft' ? 'left' : 'right';
+                    unit.style.margin = mode === 'wrapLeft' ? '4px 16px 10px 0' : '4px 0 10px 16px';
+                    img.setAttribute('align', mode === 'wrapLeft' ? 'left' : 'right');
+                } else {
+                    unit.style.float = 'none';
+                    unit.style.margin = '0';
+                    unit.style.display = 'inline-block';
+                    img.removeAttribute('align');
+                    const { box } = this.getOrCreateImageLayoutBox(img, ed);
+                    box.style.paddingLeft = '0px';
+                    box.style.boxSizing = 'border-box';
+                    box.style.width = '100%';
+                    box.style.textAlign = mode === 'center' ? 'center' : (mode === 'right' ? 'right' : 'left');
+                }
+                this.renderEnhancedMediaBubble();
+                this.syncImageResizeOverlay();
+                this.syncEditorContentBuffer(this.activeEditorId);
+                this.syncActiveComposeSessionFromDOM();
+            },
+
+            removeSelectedEditorImage() {
+                const img = this.selectedImg;
+                if (!img) return;
+                const edId = img.closest('.rich-editor')?.id || this.activeEditorId;
+                const unit = (img.parentElement?.tagName === 'A' && img.parentElement.children.length === 1) ? img.parentElement : img;
+                const slot = unit.closest('[data-pm-img-slot="1"]');
+                if (slot && slot.querySelectorAll('img').length <= 1 && !(slot.textContent || '').trim()) slot.remove();
+                else unit.remove();
+                this.clearSelectedImage();
+                this.hideMediaBubble();
+                this.syncEditorContentBuffer(edId);
+                this.syncActiveComposeSessionFromDOM();
+            },
+
+            startImageSideResize(ev, dir) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const img = this.selectedImg;
+                if (!img) return;
+                const ed = img.closest('.rich-editor');
+                const unit = (img.parentElement?.tagName === 'A' && ed?.contains(img.parentElement)) ? img.parentElement : img;
+                const startRect = img.getBoundingClientRect();
+                const edStyle = ed ? getComputedStyle(ed) : null;
+                const padL = edStyle ? (parseFloat(edStyle.paddingLeft) || 0) : 0;
+                const padR = edStyle ? (parseFloat(edStyle.paddingRight) || 0) : 0;
+                const maxW = ed ? Math.max(100, ed.clientWidth - padL - padR) : 800;
+                const startW = startRect.width;
+                const startH = startRect.height;
+                const aspect = startW / Math.max(1, startH);
+                const startX = ev.clientX;
+                const startY = ev.clientY;
+                const edLeft = ed ? (ed.getBoundingClientRect().left + padL) : 0;
+                const startLeftPx = ed ? Math.max(0, startRect.left - edLeft) : 0;
+                const isCorner = dir.length === 2;
+                const badge = document.getElementById('editorImgDimBadge');
+                badge?.classList.remove('hidden');
+
+                const onMove = (me) => {
+                    const dx = me.clientX - startX;
+                    const dy = me.clientY - startY;
+                    let nextW = startW;
+                    let nextH = startH;
+
+                    if (dir.includes('e')) nextW = Math.max(36, Math.min(maxW, startW + dx));
+                    if (dir.includes('w')) {
+                        nextW = Math.max(36, Math.min(maxW, startW - dx));
+                        if (ed && unit.style.float !== 'left' && unit.style.float !== 'right') {
+                            const { box } = this.getOrCreateImageLayoutBox(img, ed);
+                            const shiftedLeft = Math.max(0, Math.min(maxW - nextW, startLeftPx + (startW - nextW)));
+                            const pct = ((shiftedLeft / maxW) * 100).toFixed(2);
+                            box.style.width = '100%';
+                            box.style.boxSizing = 'border-box';
+                            box.style.textAlign = 'left';
+                            box.style.paddingLeft = shiftedLeft < 3 ? '0px' : `${pct}%`;
+                        }
+                    }
+                    if (dir.includes('s')) nextH = Math.max(28, Math.min(1800, startH + dy));
+                    if (dir.includes('n')) nextH = Math.max(28, Math.min(1800, startH - dy));
+
+                    if (isCorner && !me.shiftKey) {
+                        nextH = Math.max(28, Math.round(nextW / aspect));
+                    }
+
+                    const wInt = Math.round(nextW);
+                    const hInt = Math.round(nextH);
+                    img.style.width = `${wInt}px`;
+                    img.setAttribute('width', String(wInt));
+
+                    if (!isCorner && (dir === 'n' || dir === 's')) {
+                        img.style.height = `${hInt}px`;
+                        img.setAttribute('height', String(hInt));
+                        img.dataset.pmCustomH = '1';
+                    } else if (img.dataset.pmCustomH === '1' || (isCorner && me.shiftKey)) {
+                        img.style.height = `${hInt}px`;
+                        img.setAttribute('height', String(hInt));
+                        img.dataset.pmCustomH = '1';
+                    } else {
+                        img.style.height = 'auto';
+                        img.removeAttribute('height');
+                    }
+
+                    if (badge) badge.textContent = `${wInt} × ${Math.round(img.getBoundingClientRect().height)} px`;
+                    this.syncImageResizeOverlay();
+                };
+
+                const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                    badge?.classList.add('hidden');
+                    this.syncImageResizeOverlay();
+                    this.syncEditorContentBuffer(this.activeEditorId);
+                    this.syncActiveComposeSessionFromDOM();
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+            },
+
+            startImageFreeMove(ev, directImg = null, requireThreshold = false) {
+                const img = directImg || this.selectedImg;
+                if (!img) return;
+                const ed = img.closest('.rich-editor');
+                if (!ed) return;
+                if (!requireThreshold) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                }
+
+                const startX = ev.clientX;
+                const startY = ev.clientY;
+                const initRect = img.getBoundingClientRect();
+                const grabOffsetX = Math.max(0, Math.min(initRect.width, ev.clientX - initRect.left));
+                const grabOffsetY = Math.max(0, Math.min(initRect.height, ev.clientY - initRect.top));
+                let dragging = !requireThreshold;
+                let ghost = null;
+
+                const ensureGhost = () => {
+                    if (ghost) return;
+                    ghost = document.createElement('img');
+                    ghost.src = img.src;
+                    ghost.style.cssText = `position:fixed;left:${Math.round(initRect.left)}px;top:${Math.round(initRect.top)}px;z-index:120;width:${Math.round(initRect.width)}px;height:${Math.round(initRect.height)}px;opacity:0.82;pointer-events:none;border-radius:8px;outline:2px dashed #10b981;box-shadow:0 14px 30px rgba(15,23,42,0.3);`;
+                    document.body.appendChild(ghost);
+                    img.style.opacity = '0.28';
+                    document.getElementById('editorImgResizeOverlay')?.classList.add('hidden');
+                };
+                if (dragging) ensureGhost();
+
+                const onMove = (me) => {
+                    if (!dragging) {
+                        if (Math.hypot(me.clientX - startX, me.clientY - startY) < 6) return;
+                        dragging = true;
+                        ensureGhost();
+                    }
+                    me.preventDefault();
+                    if (ghost) {
+                        ghost.style.left = `${Math.round(me.clientX - grabOffsetX)}px`;
+                        ghost.style.top = `${Math.round(me.clientY - grabOffsetY)}px`;
+                    }
+                    const scroller = ed.closest('#composeScrollArea, #readerScroll') || ed;
+                    const sr = scroller.getBoundingClientRect();
+                    if (me.clientY < sr.top + 36) scroller.scrollTop -= 12;
+                    else if (me.clientY > sr.bottom - 36) scroller.scrollTop += 12;
+                };
+
+                const onUp = (ue) => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                    if (ghost) ghost.remove();
+                    img.style.opacity = '';
+                    if (!dragging) return;
+
+                    const edRect = ed.getBoundingClientRect();
+                    const edStyle = getComputedStyle(ed);
+                    const padL = parseFloat(edStyle.paddingLeft) || 16;
+                    const padR = parseFloat(edStyle.paddingRight) || 16;
+                    const contentW = Math.max(120, ed.clientWidth - padL - padR);
+                    const imgW = Math.min(initRect.width, contentW);
+
+                    const rawLeft = Math.round(ue.clientX - grabOffsetX - (edRect.left + padL));
+                    const clampedLeft = Math.max(0, Math.min(rawLeft, Math.max(0, Math.round(contentW - imgW))));
+                    const pctLeft = ((clampedLeft / contentW) * 100).toFixed(2);
+
+                    const { unit, box } = this.getOrCreateImageLayoutBox(img, ed);
+                    unit.style.float = 'none';
+                    unit.style.margin = '0';
+                    unit.style.display = 'inline-block';
+                    img.style.float = 'none';
+                    img.removeAttribute('align');
+                    img.dataset.pmPosMode = 'free';
+
+                    box.style.width = '100%';
+                    box.style.boxSizing = 'border-box';
+                    box.style.marginBottom = '8px';
+                    if (clampedLeft <= 4) {
+                        box.style.paddingLeft = '0px';
+                        box.style.textAlign = 'left';
+                    } else if (clampedLeft >= contentW - imgW - 4 && clampedLeft > 12) {
+                        box.style.paddingLeft = '0px';
+                        box.style.textAlign = 'right';
+                    } else {
+                        box.style.textAlign = 'left';
+                        box.style.paddingLeft = `${pctLeft}%`;
+                    }
+
+                    if (Math.abs(ue.clientY - startY) >= 12) {
+                        const sigBoundary = ed.querySelector('[data-pm-sig], .pm-fwd-history');
+                        const bodyBlocks = [...ed.children].filter(ch =>
+                            ch !== box &&
+                            ch !== sigBoundary &&
+                            !ch.hasAttribute('data-pm-sig') &&
+                            !ch.classList.contains('pm-fwd-history')
+                        );
+                        const targetTopY = ue.clientY - grabOffsetY;
+                        let placed = false;
+                        for (const blk of bodyBlocks) {
+                            const br = blk.getBoundingClientRect();
+                            if (targetTopY < br.top + br.height * 0.5) {
+                                blk.insertAdjacentElement('beforebegin', box);
+                                box.style.marginTop = '8px';
+                                placed = true;
+                                break;
+                            }
+                        }
+                        if (!placed) {
+                            const lastBlk = bodyBlocks[bodyBlocks.length - 1];
+                            const extraGap = lastBlk ? Math.round(targetTopY - lastBlk.getBoundingClientRect().bottom) : Math.round(targetTopY - edRect.top);
+                            box.style.marginTop = extraGap > 12 ? `${Math.min(260, extraGap)}px` : '8px';
+                            if (sigBoundary) sigBoundary.insertAdjacentElement('beforebegin', box);
+                            else ed.appendChild(box);
+                        }
+                    }
+
+                    this.selectEditorImage(img, ed.id);
+                    this.syncEditorContentBuffer(ed.id);
+                    this.syncActiveComposeSessionFromDOM();
+                };
+
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+            },
+
+            serializeEditorHtmlForDelivery(rawHtml) {
+                if (!rawHtml) return '';
+                try {
+                    const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+                    doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
+                    doc.querySelectorAll('#editorImgResizeOverlay').forEach(el => el.remove());
+                    let hasFloatedImg = false;
+                    doc.querySelectorAll('img').forEach(img => {
+                        img.style.opacity = '';
+                        const w = parseFloat(img.style.width) || parseFloat(img.getAttribute('width') || '');
+                        const h = parseFloat(img.style.height) || parseFloat(img.getAttribute('height') || '');
+                        if (w > 0) {
+                            img.setAttribute('width', String(Math.round(w)));
+                            img.style.width = `${Math.round(w)}px`;
+                        }
+                        if (img.dataset.pmCustomH === '1' && h > 0) {
+                            img.setAttribute('height', String(Math.round(h)));
+                            img.style.height = `${Math.round(h)}px`;
+                        }
+                        if (!img.style.maxWidth) img.style.maxWidth = '100%';
+                        const unit = img.parentElement?.tagName === 'A' ? img.parentElement : img;
+                        if (unit.style.float === 'left' || unit.style.float === 'right') hasFloatedImg = true;
+                    });
+                    if (hasFloatedImg) {
+                        const clearDiv = doc.createElement('div');
+                        clearDiv.setAttribute('style', 'clear:both;');
+                        const boundary = doc.querySelector('[data-pm-sig], .pm-fwd-history');
+                        if (boundary) boundary.insertAdjacentElement('beforebegin', clearDiv);
+                        else doc.body.appendChild(clearDiv);
+                    }
+                    return doc.body.innerHTML.trim();
+                } catch (_) {
+                    return rawHtml;
+                }
             },
 
             closeCompose() {
@@ -898,7 +1782,7 @@ export const signaturesComposeMethods = {
                 const ccVal = this.getRecipientFieldValue('compCc');
                 const bccVal = this.getRecipientFieldValue('compBcc');
                 const subjVal = document.getElementById('compSubject').value.trim();
-                const bodyHtmlVal = document.getElementById('composeEditor').innerHTML.trim();
+                const bodyHtmlVal = this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor').innerHTML.trim());
                 const rawAttsCopy = [...this.composeAtts];
                 const metaSnap = { ...(this.composeReplyMeta || {}) };
 
@@ -1177,7 +2061,7 @@ export const signaturesComposeMethods = {
                     cc: this.getRecipientFieldValue('compCc'),
                     bcc: this.getRecipientFieldValue('compBcc'),
                     subject: document.getElementById('compSubject').value.trim() || '(No Subject)',
-                    htmlBody: document.getElementById('composeEditor').innerHTML.trim(),
+                    htmlBody: this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor').innerHTML.trim()),
                     attachments: [...this.composeAtts],
                     threadId: this.composeReplyMeta?.threadId || null,
                     draftId: this.composeReplyMeta?.draftId || null,

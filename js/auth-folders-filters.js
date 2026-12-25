@@ -1086,8 +1086,18 @@ export const authFoldersFiltersMethods = {
                 document.getElementById('frQuickFolderWrap')?.classList.add('hidden');
             },
 
+            syncFilterEditModeUI() {
+                const isEditing = Boolean(this.editingFilterRuleId);
+                document.getElementById('frEditModeBanner')?.classList.toggle('hidden', !isEditing);
+                document.getElementById('frCancelEditBtn')?.classList.toggle('hidden', !isEditing);
+                const subBtn = document.getElementById('frSubmitBtn');
+                if (subBtn) subBtn.textContent = isEditing ? 'Update Filter Rule' : 'Create & Save Filter';
+            },
+
             openFilterModal(prefill = {}) {
                 this.closeAllPopovers();
+                this.editingFilterRuleId = null;
+                this.syncFilterEditModeUI();
                 this.populateFilterFolderDropdown();
                 this.setRecipientFieldValue('frFrom', prefill.from || '');
                 this.setRecipientFieldValue('frTo', prefill.to || '');
@@ -1102,6 +1112,57 @@ export const authFoldersFiltersMethods = {
                 document.getElementById('frImportant').checked = false;
                 this.renderActiveFiltersList();
                 this.openModal('filterModal');
+            },
+
+            editFilterRule(id) {
+                const r = (this.meta.filterRules || []).find(x => x.id === id);
+                if (!r) return;
+                this.editingFilterRuleId = r.id;
+                this.populateFilterFolderDropdown();
+                const folderSel = document.getElementById('frFolderSelect');
+                if (r.folderId && folderSel && ![...folderSel.options].some(o => o.value === r.folderId)) {
+                    const fObj = (this.meta.customFolders || []).find(f => f.id === r.folderId);
+                    if (fObj) {
+                        const opt = document.createElement('option');
+                        opt.value = fObj.id;
+                        opt.textContent = `Folder: ${fObj.name}`;
+                        folderSel.insertBefore(opt, folderSel.lastElementChild);
+                    }
+                }
+                this.setRecipientFieldValue('frFrom', r.from || '');
+                this.setRecipientFieldValue('frTo', r.to || '');
+                document.getElementById('frSubject').value = r.subject || '';
+                document.getElementById('frHas').value = r.has || '';
+                document.getElementById('frNot').value = r.not || '';
+                document.getElementById('frHasAtt').checked = Boolean(r.hasAtt);
+                if (folderSel) folderSel.value = r.folderId || '';
+                document.getElementById('frQuickFolderWrap')?.classList.add('hidden');
+                document.getElementById('frCategorySelect').value = r.category || '';
+                document.getElementById('frSkipInbox').checked = Boolean(r.skipInbox);
+                document.getElementById('frStar').checked = Boolean(r.star);
+                document.getElementById('frMarkRead').checked = Boolean(r.markRead);
+                document.getElementById('frImportant').checked = Boolean(r.important);
+                this.syncFilterEditModeUI();
+                this.renderActiveFiltersList();
+                document.getElementById('filterModalScrollBody')?.scrollTo({ top: 0, behavior: 'smooth' });
+            },
+
+            cancelEditFilterRule() {
+                this.editingFilterRuleId = null;
+                this.syncFilterEditModeUI();
+                this.populateFilterFolderDropdown();
+                this.setRecipientFieldValue('frFrom', '');
+                this.setRecipientFieldValue('frTo', '');
+                document.getElementById('frSubject').value = '';
+                document.getElementById('frHas').value = '';
+                document.getElementById('frNot').value = '';
+                document.getElementById('frHasAtt').checked = false;
+                document.getElementById('frCategorySelect').value = '';
+                document.getElementById('frSkipInbox').checked = false;
+                document.getElementById('frStar').checked = false;
+                document.getElementById('frMarkRead').checked = false;
+                document.getElementById('frImportant').checked = false;
+                this.renderActiveFiltersList();
             },
 
             openFilterModalFromSearch() {
@@ -1134,7 +1195,19 @@ export const authFoldersFiltersMethods = {
                 if (!raw) return [];
                 const chunks = String(raw).split(/[,;]+|\s+or\s+/i).map(s => s.trim()).filter(Boolean);
                 const tokens = [];
+                const groups = this.meta?.contactGroups || [];
+                const contacts = this.meta?.contacts || [];
                 chunks.forEach(ch => {
+                    const cleanRaw = ch.replace(/^group:/i, '').trim().toLowerCase();
+                    const matchedGrp = groups.find(g => g?.name?.toLowerCase() === cleanRaw);
+                    if (matchedGrp) {
+                        contacts.forEach(c => {
+                            if (c?.email && Array.isArray(c.groups) && c.groups.includes(matchedGrp.id)) {
+                                tokens.push(c.email.toLowerCase().trim());
+                            }
+                        });
+                        return;
+                    }
                     const extracted = extractEmailsFromHeader(ch);
                     if (extracted.length > 0) {
                         extracted.forEach(ex => {
@@ -1193,6 +1266,8 @@ export const authFoldersFiltersMethods = {
                 let mutated = false;
                 let skippedInbox = false;
                 let folderToEnsure = null;
+                const wasAlreadyInTargetFolder = Boolean(r.folderId && this.getThreadCustomFolderIds(t).includes(r.folderId));
+                const wasInInboxBeforeRule = (t.labelIds || []).includes('INBOX');
 
                 if (r.folderId) {
                     this._suppressedFolderTags?.delete(`${ck}::${r.folderId}`);
@@ -1286,13 +1361,9 @@ export const authFoldersFiltersMethods = {
 
                 if (r.folderId) {
                     const fObj = this.meta.customFolders.find(f => f.id === r.folderId);
-                    if (fObj && t.unread && skippedInbox) {
+                    if (fObj && t.unread && (!wasAlreadyInTargetFolder || (wasInInboxBeforeRule && skippedInbox))) {
                         fObj.serverUnreadByAcc = fObj.serverUnreadByAcc || {};
-                        const cachedPrev = this.threadCache.get(ck);
-                        const alreadyCountedInFolder = Boolean(cachedPrev?.unread && (this.meta.threadFolders[ck] || []).includes(r.folderId) && !(cachedPrev.labelIds || []).includes('INBOX'));
-                        if (!alreadyCountedInFolder) {
-                            fObj.serverUnreadByAcc[t.accountEmail] = Number(fObj.serverUnreadByAcc[t.accountEmail] || 0) + 1;
-                        }
+                        fObj.serverUnreadByAcc[t.accountEmail] = Number(fObj.serverUnreadByAcc[t.accountEmail] || 0) + 1;
                     }
                     ['ALL', t.accountEmail].forEach(sc => {
                         const fVk = this.getViewCacheKey(sc, r.folderId, 'ALL', '');
@@ -1420,11 +1491,18 @@ export const authFoldersFiltersMethods = {
                 }
 
                 const applyNow = document.getElementById('frApplyNow').checked;
+                const editIdx = this.editingFilterRuleId
+                    ? (this.meta.filterRules || []).findIndex(x => x.id === this.editingFilterRuleId)
+                    : -1;
+                const wasEditing = editIdx >= 0;
+                const prevRule = wasEditing ? this.meta.filterRules[editIdx] : null;
+
                 const rule = {
-                    id: 'rule_' + Date.now(),
-                    createdAt: Date.now(),
+                    id: prevRule ? prevRule.id : ('rule_' + Date.now()),
+                    createdAt: prevRule?.createdAt || Date.now(),
+                    updatedAt: Date.now(),
                     applyToExisting: Boolean(applyNow),
-                    accountEmail: (this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : 'ALL',
+                    accountEmail: prevRule?.accountEmail || ((this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : 'ALL'),
                     from, to, subject, has, not, hasAtt,
                     folderId,
                     category: document.getElementById('frCategorySelect').value,
@@ -1434,18 +1512,24 @@ export const authFoldersFiltersMethods = {
                     important: document.getElementById('frImportant').checked
                 };
 
-                this.meta.filterRules.unshift(rule);
-                this.saveMeta();
+                if (wasEditing) {
+                    this.meta.filterRules[editIdx] = rule;
+                } else {
+                    this.meta.filterRules.unshift(rule);
+                }
+                this.editingFilterRuleId = null;
+                this.syncFilterEditModeUI();
+                this.saveMeta(true);
                 this.renderActiveFiltersList();
                 this.renderSidebar();
                 this.closeModal('filterModal');
 
                 if (!applyNow) {
-                    this.toast('Filter rule saved for incoming mail');
+                    this.toast(wasEditing ? 'Filter rule updated' : 'Filter rule saved for incoming mail');
                     return;
                 }
 
-                this.toast('Filter saved — applying to matching conversations…');
+                this.toast(wasEditing ? 'Filter updated — applying to matching conversations…' : 'Filter saved — applying to matching conversations…');
                 (async () => {
                     let matchCount = 0;
                     const q = this.buildRuleGmailQuery(rule);
@@ -1478,8 +1562,12 @@ export const authFoldersFiltersMethods = {
             },
 
             deleteFilterRule(id) {
+                if (this.editingFilterRuleId === id) {
+                    this.cancelEditFilterRule();
+                }
                 this.meta.filterRules = this.meta.filterRules.filter(r => r.id !== id);
-                this.saveMeta();
+                this.meta.deletedRuleIds = [...new Set([...(this.meta.deletedRuleIds || []), id])].slice(-300);
+                this.saveMeta(true);
                 this.renderActiveFiltersList();
                 this.renderSidebar();
             },
@@ -1493,28 +1581,34 @@ export const authFoldersFiltersMethods = {
                     return;
                 }
                 el.innerHTML = rules.map(r => {
+                    const isEditingThis = this.editingFilterRuleId === r.id;
                     const folderName = this.meta.customFolders.find(f => f.id === r.folderId)?.name;
                     const conds = [
                         r.from ? `from:${r.from}` : '',
                         r.to ? `to:${r.to}` : '',
                         r.subject ? `subject:${r.subject}` : '',
                         r.has ? `"${r.has}"` : '',
+                        r.not ? `-${r.not}` : '',
                         r.hasAtt ? 'has:attachment' : ''
                     ].filter(Boolean).join(' • ');
                     const acts = [
                         folderName ? `Move → ${folderName}` : '',
                         r.category ? `Tab → ${r.category}` : '',
-                        r.skipInbox ? 'Archive' : '',
+                        r.skipInbox ? 'Skip Inbox' : '',
                         r.star ? 'Star' : '',
-                        r.markRead ? 'Mark Read' : ''
+                        r.markRead ? 'Mark Read' : '',
+                        r.important ? 'Important' : ''
                     ].filter(Boolean).join(', ');
                     return `
-                        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-                            <div class="min-w-0">
+                        <div class="p-2.5 rounded-xl ${isEditingThis ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/50' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'} border flex items-center justify-between gap-2 transition-colors">
+                            <div class="min-w-0 flex-1">
                                 <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">If: ${esc(conds)}</div>
                                 <div class="text-[11px] text-brand-600 dark:text-brand-400 truncate">Then: ${esc(acts || 'Keep in Inbox')}</div>
                             </div>
-                            <button onclick="app.deleteFilterRule('${esc(r.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i class="ph-bold ph-trash"></i></button>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="app.editFilterRule('${esc(r.id)}')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-brand-600 font-semibold inline-flex items-center gap-1 transition-colors" title="Edit this filter rule"><i class="ph-bold ph-pencil-simple text-xs"></i><span>Edit</span></button>
+                                <button type="button" onclick="app.deleteFilterRule('${esc(r.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 transition-colors" title="Delete filter rule"><i class="ph-bold ph-trash"></i></button>
+                            </div>
                         </div>
                     `;
                 }).join('');

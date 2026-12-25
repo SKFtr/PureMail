@@ -1905,6 +1905,7 @@ export const uiReaderMethods = {
                 }
                 this.updateComposeSigButtonLabel();
                 this.updateComposeTitle();
+                this.renderSnippetBars?.();
                 this.renderCompAtts();
                 this.renderForwardChainBar('composeEditor');
                 this.syncComposeModalLayout();
@@ -1989,8 +1990,29 @@ export const uiReaderMethods = {
                 this.setMaximizeCompose(!this.composeMaximized);
             },
 
+            clearComposeSubject() {
+                const subEl = document.getElementById('compSubject');
+                if (!subEl) return;
+                subEl.value = '';
+                this.updateComposeTitle();
+                subEl.focus();
+            },
+
+            focusComposeBodyStart() {
+                const ed = document.getElementById('composeEditor');
+                if (!ed) return;
+                const range = this.ensureEditableBodyRange(ed);
+                const sel = window.getSelection();
+                if (range && sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+                ed.focus();
+            },
+
             updateComposeTitle() {
                 const sub = document.getElementById('compSubject')?.value?.trim();
+                document.getElementById('compSubjectClearBtn')?.classList.toggle('hidden', !Boolean(sub));
                 const isEditingExistingDraft = Boolean(this.composeReplyMeta?.draftId || this.composeReplyMeta?.draftMessageId);
                 const prefix = isEditingExistingDraft ? 'Editing Draft' : 'New Message';
                 document.getElementById('composeHeaderTitle').innerHTML = `<i class="ph-bold ph-pencil-simple text-brand-400"></i> ${esc(sub ? (isEditingExistingDraft ? `Draft: ${sub}` : sub) : prefix)}`;
@@ -2207,7 +2229,7 @@ export const uiReaderMethods = {
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex flex-wrap items-center gap-1">
                                 <span class="font-bold text-sm text-slate-900 dark:text-white break-words">${esc(info.name)}</span>
-                                ${info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0" title="Saved Contact"></i>' : ''}
+                                ${info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0"></i>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2.5 py-1">
                                 <span class="font-sans text-xs font-medium text-brand-600 dark:text-brand-400 break-all select-all flex-1">${esc(info.email)}</span>
@@ -2357,6 +2379,8 @@ export const uiReaderMethods = {
                         document.getElementById('customFolderOptionsMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
                         document.getElementById('editorSizePopover')?.classList.add('hidden');
+                        document.getElementById('savedSnippetsPopover')?.classList.add('hidden');
+                        document.getElementById('editorTablePopover')?.classList.add('hidden');
                     }, { passive: true });
                 });
 
@@ -2364,7 +2388,7 @@ export const uiReaderMethods = {
                     const sel = window.getSelection();
                     if (!sel || sel.rangeCount === 0) return;
                     const r = sel.getRangeAt(0);
-                    for (const eid of ['composeEditor', 'inlineReplyEditor', 'sigEditor']) {
+                    for (const eid of ['composeEditor', 'inlineReplyEditor', 'sigEditor', 'snippetEditor']) {
                         const ed = document.getElementById(eid);
                         if (ed && !ed.closest('.hidden') && ed.contains(r.commonAncestorContainer)) {
                             this.activeEditorId = eid;
@@ -2634,8 +2658,8 @@ export const uiReaderMethods = {
                                             ${isDraftMsg ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">Draft</span>' : ''}
                                             <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1.5 hover:underline">
                                                 <span class="inline-flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white break-words">
-                                                    <span>${esc(m.senderName)}</span>
-                                                    ${savedContact ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0" title="Saved Contact"></i>' : ''}
+                                                    <span class="break-words">${esc(m.senderName)}</span>
+                                                    ${savedContact ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0"></i>' : ''}
                                                 </span>
                                                 <span class="text-xs text-slate-400 dark:text-slate-400 break-all">&lt;${esc(m.senderEmail)}&gt;</span>
                                             </span>

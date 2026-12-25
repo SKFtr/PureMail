@@ -802,12 +802,17 @@ export const tasksSettingsMethods = {
                                 ? mergeById(this.meta.customFolders, data.customFolders)
                                 : mergeById(data.customFolders, this.meta.customFolders)
                             ).filter(cf => cf && !delFolderSet.has(cf.id)),
-                            filterRules: localNewer
+                            deletedRuleIds: [...new Set([...(this.meta.deletedRuleIds || []), ...(data.deletedRuleIds || [])])].slice(-300),
+                            deletedSnippetIds: [...new Set([...(this.meta.deletedSnippetIds || []), ...(data.deletedSnippetIds || [])])].slice(-300),
+                            snippetsSeededV71: Boolean(this.meta.snippetsSeededV71 || data.snippetsSeededV71),
+                            filterRules: (localNewer
                                 ? mergeById(this.meta.filterRules, data.filterRules)
-                                : mergeById(data.filterRules, this.meta.filterRules),
-                            snippets: localNewer
+                                : mergeById(data.filterRules, this.meta.filterRules)
+                            ).filter(r => r && ![...(this.meta.deletedRuleIds || []), ...(data.deletedRuleIds || [])].includes(r.id)),
+                            snippets: (localNewer
                                 ? mergeById(this.meta.snippets, data.snippets)
-                                : mergeById(data.snippets, this.meta.snippets),
+                                : mergeById(data.snippets, this.meta.snippets)
+                            ).filter(s => s && ![...(this.meta.deletedSnippetIds || []), ...(data.deletedSnippetIds || [])].includes(s.id)),
                             contactGroups: localNewer
                                 ? mergeById(this.meta.contactGroups, cloudGroups)
                                 : mergeById(cloudGroups, this.meta.contactGroups),
@@ -881,6 +886,9 @@ export const tasksSettingsMethods = {
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),
                             deletedFolderIds: (this.meta.deletedFolderIds || []).slice(-300),
                             deletedScheduledIds: (this.meta.deletedScheduledIds || []).slice(-400),
+                            deletedRuleIds: (this.meta.deletedRuleIds || []).slice(-300),
+                            deletedSnippetIds: (this.meta.deletedSnippetIds || []).slice(-300),
+                            snippetsSeededV71: Boolean(this.meta.snippetsSeededV71),
                             signatureDefaults: this.meta.signatureDefaults || {},
                             sigPrefs: this.meta.sigPrefs || { autoNew: true, autoReply: true },
                             snippets: this.meta.snippets || [],
@@ -1279,7 +1287,7 @@ export const tasksSettingsMethods = {
                     if (!inContactCard && !e.target.closest('[data-contact-email]')) {
                         this.hideContactHoverCardNow();
                     }
-                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#linkModal') && !e.target.closest('#imgUrlModal') && !e.target.closest('#pasteModePill') && !e.target.closest('[onclick*="openLinkModal"]')) {
+                    if (!e.target.closest('.rich-editor') && !e.target.closest('#editorMediaBubble') && !e.target.closest('#editorImgResizeOverlay') && !e.target.closest('#editorTablePopover') && !e.target.closest('#linkModal') && !e.target.closest('#imgUrlModal') && !e.target.closest('#pasteModePill') && !e.target.closest('[onclick*="openLinkModal"]')) {
                         this.clearSelectedImage();
                         this.hideMediaBubble();
                         this.hidePasteModePill();
@@ -1313,7 +1321,7 @@ export const tasksSettingsMethods = {
                         }
                         this.clearSelectedImage();
                         let closedAnyModal = false;
-                        ['contactsModal', 'filterModal', 'newFolderModal', 'folderAccountsModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal'].forEach(id => {
+                        ['contactsModal', 'snippetModal', 'filterModal', 'newFolderModal', 'folderAccountsModal', 'sigModal', 'setupModal', 'scheduleModal', 'pinTaskModal'].forEach(id => {
                             const mEl = document.getElementById(id);
                             if (mEl && !mEl.classList.contains('hidden')) {
                                 this.closeModal(id);
