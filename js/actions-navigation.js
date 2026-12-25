@@ -155,6 +155,9 @@ export const actionsNavigationMethods = {
                 const wasInInbox = lbls.includes('INBOX');
                 const wasActive = this.activeKey === ck;
 
+                const lastMsgId = t.messages?.[t.messages.length - 1]?.id || t.id;
+                this.meta.manualInboxMsgIds = this.meta.manualInboxMsgIds || {};
+                this.meta.manualInboxMsgIds[ck] = lastMsgId;
                 t.inTrash = false;
                 t.inSpam = false;
                 delete t._archivedLocally;

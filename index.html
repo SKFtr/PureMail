@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v68)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v69)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=68">
+    <link rel="stylesheet" href="./css/styles.css?v=69">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -1112,7 +1112,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Move to Custom Folder</label>
-                            <select id="frFolderSelect" onchange="document.getElementById('frQuickFolderWrap').classList.toggle('hidden', this.value !== '__NEW__')" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none"></select>
+                            <select id="frFolderSelect" onchange="app.onFilterFolderSelectChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none"></select>
                             <div id="frQuickFolderWrap" class="hidden mt-1.5 flex gap-1.5">
                                 <input id="frNewFolderName" type="text" placeholder="New folder name..." class="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-brand-400 outline-none">
                             </div>
@@ -1130,7 +1130,7 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-4 pt-1">
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="frSkipInbox" type="checkbox" class="rounded text-brand-600"><span>Skip the Inbox (Archive into folder)</span></label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="frSkipInbox" type="checkbox" class="rounded text-brand-600"><span>Move from Inbox (Skip the Inbox)</span></label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="frStar" type="checkbox" class="rounded text-brand-600"><span>Star it</span></label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="frMarkRead" type="checkbox" class="rounded text-brand-600"><span>Mark as read</span></label>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="frImportant" type="checkbox" class="rounded text-brand-600"><span>Mark Important</span></label>
@@ -1518,6 +1518,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=68"></script>
+    <script type="module" src="./js/main.js?v=69"></script>
 </body>
 </html>

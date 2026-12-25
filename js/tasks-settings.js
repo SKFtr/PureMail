@@ -816,6 +816,7 @@ export const tasksSettingsMethods = {
                             threadCategories: { ...(data.threadCategories || {}), ...(this.meta.threadCategories || {}) },
                             snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
                             archivedIds: [...new Set([...(this.meta.archivedIds || []), ...(data.archivedIds || [])])].slice(-1000),
+                            manualInboxMsgIds: localNewer ? { ...(data.manualInboxMsgIds || {}), ...(this.meta.manualInboxMsgIds || {}) } : { ...(this.meta.manualInboxMsgIds || {}), ...(data.manualInboxMsgIds || {}) },
                             scheduled: (localNewer
                                 ? mergeById(this.meta.scheduled, data.scheduled)
                                 : mergeById(data.scheduled, this.meta.scheduled)
@@ -874,6 +875,7 @@ export const tasksSettingsMethods = {
                             filterRules: this.meta.filterRules || [],
                             snoozed: this.meta.snoozed || {},
                             archivedIds: (this.meta.archivedIds || []).slice(-1000),
+                            manualInboxMsgIds: this.meta.manualInboxMsgIds || {},
                             scheduled: this.meta.scheduled || [],
                             tasks: this.meta.tasks || [],
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),

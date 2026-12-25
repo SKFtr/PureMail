@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Account Auth, Gmail API Client, Custom Folders & Filter Rules
-import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup } from './shared.js?v=58';
+import { GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, KEYS, GMAIL_BASE, SCOPES, SYSTEM_FOLDERS, CATEGORIES, FOLDER_COLORS, PALETTE, esc, sleep, batchRun, renderAvatar, normalizePhotoUrl, getCookieBackup, extractEmailsFromHeader } from './shared.js?v=58';
 
 export const authFoldersFiltersMethods = {
             // =====================================================================
@@ -493,6 +493,36 @@ export const authFoldersFiltersMethods = {
                 this.renderSidebar();
                 this.renderThreadList();
                 if (this.activeKey) this.renderReader();
+                this.refreshCustomFolderUnreadCounts().catch(() => {});
+            },
+
+            async refreshCustomFolderUnreadCounts(onlyEmail = '') {
+                const targetAccs = onlyEmail
+                    ? this.accounts.filter(a => a.email === onlyEmail)
+                    : this.accounts;
+                if (!targetAccs.length || !(this.meta.customFolders || []).length) return;
+                let anyUpdated = false;
+                for (const acc of targetAccs) {
+                    const linkedFolders = (this.meta.customFolders || []).filter(cf => {
+                        const gid = cf?.gmailLabelIds?.[acc.email];
+                        return gid && gid !== '__pending__' && !cf._deleted;
+                    });
+                    await batchRun(linkedFolders, 6, async (cf) => {
+                        try {
+                            const gid = cf.gmailLabelIds[acc.email];
+                            const det = await this.gmailReq(acc.email, `/labels/${encodeURIComponent(gid)}`);
+                            const nextUnread = Number(det?.threadsUnread || 0);
+                            cf.serverUnreadByAcc = cf.serverUnreadByAcc || {};
+                            if (cf.serverUnreadByAcc[acc.email] !== nextUnread) {
+                                cf.serverUnreadByAcc[acc.email] = nextUnread;
+                                anyUpdated = true;
+                            }
+                        } catch (_) {}
+                    });
+                }
+                if (anyUpdated) {
+                    this.renderSidebar();
+                }
             },
 
             async ensureGmailLabelForFolder(folderObj, email) {
@@ -915,6 +945,9 @@ export const authFoldersFiltersMethods = {
             async restoreThreadToInboxKeepFolders(compositeKey) {
                 const t = this.threads.find(x => x.compositeKey === compositeKey) || this.threadCache.get(compositeKey);
                 if (!t) return;
+                const lastMsgId = t.messages?.[t.messages.length - 1]?.id || t.id;
+                this.meta.manualInboxMsgIds = this.meta.manualInboxMsgIds || {};
+                this.meta.manualInboxMsgIds[compositeKey] = lastMsgId;
                 delete t._archivedLocally;
                 if (Array.isArray(this.meta.archivedIds) && this.meta.archivedIds.includes(compositeKey)) {
                     this.meta.archivedIds = this.meta.archivedIds.filter(k => k !== compositeKey);
@@ -1082,6 +1115,14 @@ export const authFoldersFiltersMethods = {
                 });
             },
 
+            onFilterFolderSelectChange(val) {
+                document.getElementById('frQuickFolderWrap')?.classList.toggle('hidden', val !== '__NEW__');
+                const skipCb = document.getElementById('frSkipInbox');
+                if (skipCb && val) {
+                    skipCb.checked = true;
+                }
+            },
+
             openFilterFromActiveThread() {
                 const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
                 if (!t) return;
@@ -1089,21 +1130,41 @@ export const authFoldersFiltersMethods = {
                 this.openFilterModal({ from: last?.senderEmail || '' });
             },
 
-            threadMatchesRule(t, r) {
-                const haySender = t.messages.map(m => `${m.senderName} ${m.senderEmail}`).join(' ').toLowerCase();
-                const hayTo = t.messages.map(m => `${m.to} ${m.cc || ''}`).join(' ').toLowerCase();
-                const haySub = (t.subject || '').toLowerCase();
-                const hayAll = `${haySub} ${t.snippet || ''} ${haySender}`.toLowerCase();
+            parseRuleAddressTokens(raw) {
+                if (!raw) return [];
+                const chunks = String(raw).split(/[,;]+|\s+or\s+/i).map(s => s.trim()).filter(Boolean);
+                const tokens = [];
+                chunks.forEach(ch => {
+                    const extracted = extractEmailsFromHeader(ch);
+                    if (extracted.length > 0) {
+                        extracted.forEach(ex => {
+                            if (ex.email) tokens.push(ex.email.toLowerCase().trim());
+                            else if (ex.name) tokens.push(ex.name.toLowerCase().trim());
+                        });
+                    } else {
+                        const clean = ch.replace(/[<>"']/g, '').toLowerCase().trim();
+                        if (clean) tokens.push(clean);
+                    }
+                });
+                return [...new Set(tokens)];
+            },
 
-                const splitAddrs = (raw) => String(raw || '').toLowerCase().split(/[,;]+|\s+or\s+/i).map(s => s.trim()).filter(Boolean);
-                const fromList = splitAddrs(r.from);
-                const toList = splitAddrs(r.to);
+            threadMatchesRule(t, r) {
+                if (!t || !r) return false;
+                const msgs = Array.isArray(t.messages) ? t.messages : [];
+                const haySender = msgs.map(m => `${m.senderName || ''} ${m.senderEmail || ''}`).join(' ').toLowerCase();
+                const hayTo = msgs.map(m => `${m.to || ''} ${m.cc || ''} ${m.bcc || ''}`).join(' ').toLowerCase();
+                const haySub = `${t.subject || ''} ${msgs.map(m => m.subject || '').join(' ')}`.toLowerCase();
+                const hayAll = `${haySub} ${t.snippet || ''} ${haySender} ${msgs.map(m => m.snippet || m.plainBodyText || '').join(' ')}`.toLowerCase();
+
+                const fromList = this.parseRuleAddressTokens(r.from);
+                const toList = this.parseRuleAddressTokens(r.to);
 
                 if (fromList.length && !fromList.some(addr => haySender.includes(addr))) return false;
                 if (toList.length && !toList.some(addr => hayTo.includes(addr))) return false;
-                if (r.subject && !haySub.includes(r.subject.toLowerCase())) return false;
-                if (r.has && !r.has.toLowerCase().split(/\s+/).every(w => hayAll.includes(w))) return false;
-                if (r.not && r.not.toLowerCase().split(/\s+/).some(w => w && hayAll.includes(w))) return false;
+                if (r.subject && !haySub.includes(r.subject.toLowerCase().trim())) return false;
+                if (r.has && !r.has.toLowerCase().split(/\s+/).filter(Boolean).every(w => hayAll.includes(w))) return false;
+                if (r.not && r.not.toLowerCase().split(/\s+/).filter(Boolean).some(w => hayAll.includes(w))) return false;
                 if (r.hasAtt && !t.hasAttachment) return false;
                 return true;
             },
@@ -1111,7 +1172,7 @@ export const authFoldersFiltersMethods = {
             buildRuleGmailQuery(r) {
                 const q = [];
                 const fmtMulti = (op, raw) => {
-                    const list = String(raw || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+                    const list = this.parseRuleAddressTokens(raw);
                     if (!list.length) return '';
                     return list.length === 1 ? `${op}:(${list[0]})` : `${op}:(${list.join(' OR ')})`;
                 };
@@ -1124,37 +1185,213 @@ export const authFoldersFiltersMethods = {
                 return q.join(' ');
             },
 
-            async applyRuleActionsToThread(t, r) {
+            applyRuleMutationsLocally(t, r) {
+                if (!t || !r) return { mutated: false, skippedInbox: false, addLabelIds: [], removeLabelIds: [], folderToEnsure: null };
+                const ck = t.compositeKey;
                 const addLabelIds = [];
                 const removeLabelIds = [];
+                let mutated = false;
+                let skippedInbox = false;
+                let folderToEnsure = null;
+
                 if (r.folderId) {
-                    const cur = new Set(this.meta.threadFolders[t.compositeKey] || []);
+                    this._suppressedFolderTags?.delete(`${ck}::${r.folderId}`);
+                    const cur = new Set(this.getThreadCustomFolderIds(t));
+                    if (!cur.has(r.folderId)) mutated = true;
                     cur.add(r.folderId);
-                    this.meta.threadFolders[t.compositeKey] = [...cur];
+                    this.meta.threadFolders[ck] = [...cur];
                     const fObj = this.meta.customFolders.find(f => f.id === r.folderId);
                     if (fObj) {
-                        const gid = await this.ensureGmailLabelForFolder(fObj, t.accountEmail);
-                        if (gid) addLabelIds.push(gid);
+                        const knownGid = fObj.gmailLabelIds?.[t.accountEmail];
+                        if (knownGid && knownGid !== '__pending__') {
+                            addLabelIds.push(knownGid);
+                            if (!(t.labelIds || []).includes(knownGid)) {
+                                t.labelIds = [...(t.labelIds || []), knownGid];
+                                mutated = true;
+                            }
+                        } else {
+                            folderToEnsure = fObj;
+                        }
                     }
                 }
+
                 if (r.category) {
-                    this.meta.threadCategories[t.compositeKey] = r.category;
+                    this.meta.threadCategories[ck] = r.category;
                     t.category = r.category;
                     const cMeta = CATEGORIES.find(c => c.id === r.category);
-                    if (cMeta?.gmailLabel) addLabelIds.push(cMeta.gmailLabel);
+                    if (cMeta?.gmailLabel) {
+                        addLabelIds.push(cMeta.gmailLabel);
+                        if (!(t.labelIds || []).includes(cMeta.gmailLabel)) {
+                            t.labelIds = [...(t.labelIds || []), cMeta.gmailLabel];
+                        }
+                    }
+                    mutated = true;
                 }
-                if (r.skipInbox) removeLabelIds.push('INBOX');
-                if (r.star) { t.starred = true; addLabelIds.push('STARRED'); }
-                if (r.markRead) { t.unread = false; removeLabelIds.push('UNREAD'); }
-                if (r.important) { t.important = true; addLabelIds.push('IMPORTANT'); }
 
+                if (r.star) {
+                    t.starred = true;
+                    addLabelIds.push('STARRED');
+                    if (!(t.labelIds || []).includes('STARRED')) t.labelIds = [...(t.labelIds || []), 'STARRED'];
+                    mutated = true;
+                }
+                if (r.important) {
+                    t.important = true;
+                    addLabelIds.push('IMPORTANT');
+                    if (!(t.labelIds || []).includes('IMPORTANT')) t.labelIds = [...(t.labelIds || []), 'IMPORTANT'];
+                    mutated = true;
+                }
+                if (r.markRead) {
+                    if (t.unread && (t.labelIds || []).includes('INBOX')) {
+                        const acc = this.accounts.find(a => a.email === t.accountEmail);
+                        if (acc && acc.unread > 0) acc.unread--;
+                    }
+                    t.unread = false;
+                    removeLabelIds.push('UNREAD');
+                    t.labelIds = (t.labelIds || []).filter(l => l !== 'UNREAD');
+                    (t.messages || []).forEach(m => { m.labelIds = (m.labelIds || []).filter(l => l !== 'UNREAD'); });
+                    mutated = true;
+                }
+
+                if (r.skipInbox) {
+                    const hadInbox = (t.labelIds || []).includes('INBOX');
+                    removeLabelIds.push('INBOX');
+                    if (hadInbox) {
+                        skippedInbox = true;
+                        mutated = true;
+                        if (t.unread) {
+                            const acc = this.accounts.find(a => a.email === t.accountEmail);
+                            if (acc && acc.unread > 0) acc.unread--;
+                        }
+                    }
+                    t.labelIds = (t.labelIds || []).filter(l => l !== 'INBOX');
+                    (t.messages || []).forEach(m => { m.labelIds = (m.labelIds || []).filter(l => l !== 'INBOX'); });
+
+                    if (r.folderId) {
+                        delete t._archivedLocally;
+                        if (Array.isArray(this.meta.archivedIds) && this.meta.archivedIds.includes(ck)) {
+                            this.meta.archivedIds = this.meta.archivedIds.filter(k => k !== ck);
+                        }
+                        this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::') || vk.includes('::archived::'));
+                    } else {
+                        t._archivedLocally = true;
+                        const archSet = new Set(this.meta.archivedIds || []);
+                        archSet.add(ck);
+                        this.meta.archivedIds = [...archSet].slice(-1000);
+                        this.removeThreadFromSessionViews(ck, vk => vk.includes('::inbox::'));
+                    }
+                    if (this.currentFolder === 'inbox' && !this.searchQuery && this.activeKey !== ck) {
+                        this.threads = this.threads.filter(x => x.compositeKey !== ck);
+                    }
+                }
+
+                if (r.folderId) {
+                    const fObj = this.meta.customFolders.find(f => f.id === r.folderId);
+                    if (fObj && t.unread && skippedInbox) {
+                        fObj.serverUnreadByAcc = fObj.serverUnreadByAcc || {};
+                        const cachedPrev = this.threadCache.get(ck);
+                        const alreadyCountedInFolder = Boolean(cachedPrev?.unread && (this.meta.threadFolders[ck] || []).includes(r.folderId) && !(cachedPrev.labelIds || []).includes('INBOX'));
+                        if (!alreadyCountedInFolder) {
+                            fObj.serverUnreadByAcc[t.accountEmail] = Number(fObj.serverUnreadByAcc[t.accountEmail] || 0) + 1;
+                        }
+                    }
+                    ['ALL', t.accountEmail].forEach(sc => {
+                        const fVk = this.getViewCacheKey(sc, r.folderId, 'ALL', '');
+                        if (this.viewMap.has(fVk)) this.upsertThreadIntoViewCache(fVk, t);
+                        else this.completedViews.delete(fVk);
+                    });
+                }
+
+                this.threadCache.set(ck, t);
+                return { mutated, skippedInbox, addLabelIds, removeLabelIds, folderToEnsure };
+            },
+
+            async applyRuleActionsToThread(t, r) {
+                const { mutated, addLabelIds, removeLabelIds, folderToEnsure } = this.applyRuleMutationsLocally(t, r);
+                if (folderToEnsure) {
+                    const gid = await this.ensureGmailLabelForFolder(folderToEnsure, t.accountEmail);
+                    if (gid) {
+                        addLabelIds.push(gid);
+                        if (!(t.labelIds || []).includes(gid)) {
+                            t.labelIds = [...(t.labelIds || []), gid];
+                        }
+                    }
+                }
+                if (mutated) {
+                    if (this._ruleMetaSaveTimer) clearTimeout(this._ruleMetaSaveTimer);
+                    this._ruleMetaSaveTimer = setTimeout(() => this.saveMeta(true), 250);
+                }
                 if (addLabelIds.length || removeLabelIds.length) {
                     try {
                         await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
                             method: 'POST',
-                            body: JSON.stringify({ addLabelIds, removeLabelIds })
+                            body: JSON.stringify({ addLabelIds: [...new Set(addLabelIds)], removeLabelIds: [...new Set(removeLabelIds)] })
                         });
                     } catch (_) {}
+                }
+            },
+
+            enforceFilterRulesOnInboxThread(t, { isCurrentlyOpen = false } = {}) {
+                if (!t || t._isScheduled || !(t.labelIds || []).includes('INBOX')) return false;
+                const rules = this.getScopedFilterRules(t.accountEmail);
+                if (!rules.length) return false;
+
+                const lastMsgId = t.messages?.[t.messages.length - 1]?.id || t.id;
+                if (this.meta.manualInboxMsgIds?.[t.compositeKey] === lastMsgId) {
+                    return false;
+                }
+
+                let anySkippedInbox = false;
+                let anyMatched = false;
+                for (const rule of rules) {
+                    if (rule.applyToExisting === false && rule.createdAt && Number(t.lastDate || 0) < (Number(rule.createdAt) - 60000)) {
+                        continue;
+                    }
+                    if (!this.threadMatchesRule(t, rule)) continue;
+                    anyMatched = true;
+                    const effRule = isCurrentlyOpen ? { ...rule, skipInbox: false } : rule;
+                    const res = this.applyRuleMutationsLocally(t, effRule);
+                    if (res.skippedInbox) anySkippedInbox = true;
+
+                    // Sync label modification to Gmail asynchronously without blocking list rendering
+                    (async () => {
+                        const addIds = [...res.addLabelIds];
+                        const remIds = [...res.removeLabelIds];
+                        if (res.folderToEnsure) {
+                            const gid = await this.ensureGmailLabelForFolder(res.folderToEnsure, t.accountEmail);
+                            if (gid) {
+                                addIds.push(gid);
+                                if (!(t.labelIds || []).includes(gid)) t.labelIds = [...(t.labelIds || []), gid];
+                            }
+                        }
+                        if (addIds.length || remIds.length) {
+                            await this.gmailReq(t.accountEmail, `/threads/${t.id}/modify`, {
+                                method: 'POST',
+                                body: JSON.stringify({ addLabelIds: [...new Set(addIds)], removeLabelIds: [...new Set(remIds)] })
+                            }).catch(() => {});
+                        }
+                    })();
+                }
+
+                if (anyMatched) {
+                    if (this._ruleMetaSaveTimer) clearTimeout(this._ruleMetaSaveTimer);
+                    this._ruleMetaSaveTimer = setTimeout(() => this.saveMeta(true), 250);
+                }
+                return anySkippedInbox;
+            },
+
+            enforceActiveFiltersAcrossLoadedThreads() {
+                let anyMoved = false;
+                this.threadCache.forEach((th) => {
+                    if ((th.labelIds || []).includes('INBOX')) {
+                        const skipped = this.enforceFilterRulesOnInboxThread(th, { isCurrentlyOpen: this.activeKey === th.compositeKey });
+                        if (skipped) anyMoved = true;
+                    }
+                });
+                if (anyMoved) {
+                    this.updateDocTitle();
+                    this.renderAccountControls();
+                    this.renderSidebar();
+                    this.renderThreadList();
                 }
             },
 
@@ -1182,8 +1419,11 @@ export const authFoldersFiltersMethods = {
                     folderId = createdF.id;
                 }
 
+                const applyNow = document.getElementById('frApplyNow').checked;
                 const rule = {
                     id: 'rule_' + Date.now(),
+                    createdAt: Date.now(),
+                    applyToExisting: Boolean(applyNow),
                     accountEmail: (this.accountScope && this.accountScope !== 'ALL') ? this.accountScope : 'ALL',
                     from, to, subject, has, not, hasAtt,
                     folderId,
@@ -1195,7 +1435,6 @@ export const authFoldersFiltersMethods = {
                 };
 
                 this.meta.filterRules.unshift(rule);
-                const applyNow = document.getElementById('frApplyNow').checked;
                 this.saveMeta();
                 this.renderActiveFiltersList();
                 this.renderSidebar();
@@ -1228,9 +1467,12 @@ export const authFoldersFiltersMethods = {
                             matchCount++;
                         });
                     }
-                    this.saveMeta();
+                    this.saveMeta(true);
+                    this.updateDocTitle();
+                    this.renderAccountControls();
                     this.renderSidebar();
                     this.renderThreadList();
+                    this.refreshCustomFolderUnreadCounts().catch(() => {});
                     this.toast(`Filter applied to ${matchCount} conversation(s)`);
                 })();
             },

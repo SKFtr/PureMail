@@ -1482,10 +1482,21 @@ export const mailboxSyncMethods = {
                         const ids = pr.items.map(x => x.id);
                         const stubHistoryMap = new Map(pr.items.map(x => [x.id, String(x.historyId || '')]));
                         const fetched = await this.fetchThreadsBatchMetadata(pr.email, ids, refreshTopSlice, stubHistoryMap);
+                        let anyFilteredFromInbox = false;
                         fetched.forEach(th => {
+                            if ((th.labelIds || []).includes('INBOX')) {
+                                const skipped = this.enforceFilterRulesOnInboxThread?.(th, { isCurrentlyOpen: this.activeKey === th.compositeKey });
+                                if (skipped) anyFilteredFromInbox = true;
+                            }
+                            if (this.currentFolder === 'inbox' && !this.searchQuery && !(th.labelIds || []).includes('INBOX') && this.activeKey !== th.compositeKey) {
+                                return;
+                            }
                             if (this.currentFolder === 'archived' && !this.isThreadArchived(th)) return;
                             collectedMap.set(th.compositeKey, th);
                         });
+                        if (anyFilteredFromInbox) {
+                            this.renderSidebar();
+                        }
 
                         if (isFastDeltaRefresh) {
                             minFreshWindowDateByAcc[pr.email] = pr.hadNext
@@ -1841,15 +1852,24 @@ export const mailboxSyncMethods = {
                             anyMailboxChanged = true;
                             const isCurrentlyOpen = this.activeKey === summary.compositeKey;
 
-                            if (isNewOrReply) {
+                            const lastMsg = summary.messages[summary.messages.length - 1];
+                            const lastMsgId = lastMsg?.id || summary.id;
+                            const manuallyKeptInInbox = this.meta.manualInboxMsgIds?.[summary.compositeKey] === lastMsgId;
+
+                            if (!manuallyKeptInInbox && (isNewOrReply || (summary.labelIds || []).includes('INBOX'))) {
                                 for (const rule of this.getScopedFilterRules(acc.email)) {
+                                    if (!isNewOrReply && rule.applyToExisting === false && rule.createdAt && Number(summary.lastDate || 0) < (Number(rule.createdAt) - 60000)) {
+                                        continue;
+                                    }
                                     if (this.threadMatchesRule(summary, rule)) {
                                         const safeRule = isCurrentlyOpen ? { ...rule, skipInbox: false } : rule;
                                         await this.applyRuleActionsToThread(summary, safeRule);
                                     }
                                 }
-                                const lastMsg = summary.messages[summary.messages.length - 1];
-                                const msgUniqueKey = `${acc.email}::${lastMsg?.id || summary.id}`;
+                            }
+
+                            if (isNewOrReply) {
+                                const msgUniqueKey = `${acc.email}::${lastMsgId}`;
                                 const fromOther = (lastMsg?.senderEmail || '').toLowerCase() !== acc.email.toLowerCase();
                                 if (summary.unread && fromOther && !this.notifiedMsgIds.has(msgUniqueKey)) {
                                     this.notifiedMsgIds.add(msgUniqueKey);
@@ -1900,6 +1920,19 @@ export const mailboxSyncMethods = {
                                     this.viewMap.set(allVk, curAll);
                                     this.folderCache.set(allVk, curAll.map(x => x.compositeKey));
                                 }
+
+                                (this.getThreadCustomFolderIds(summary) || []).forEach(fid => {
+                                    const fVk = this.getViewCacheKey(sc, fid, 'ALL', '');
+                                    if (this.viewMap.has(fVk)) {
+                                        const curF = this.viewMap.get(fVk).filter(x => x.compositeKey !== summary.compositeKey);
+                                        if (!inTrashOrSpam) curF.unshift(summary);
+                                        curF.sort((a, b) => b.lastDate - a.lastDate);
+                                        this.viewMap.set(fVk, curF);
+                                        this.folderCache.set(fVk, curF.map(x => x.compositeKey));
+                                    } else {
+                                        this.completedViews.delete(fVk);
+                                    }
+                                });
                             });
 
                             // Update live visible list without EVER evicting the currently open conversation!
@@ -1919,6 +1952,9 @@ export const mailboxSyncMethods = {
                                     const filtered = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
                                     filtered.unshift(entryToUse);
                                     this.threads = filtered.sort((a, b) => b.lastDate - a.lastDate);
+                                    this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
+                                } else if (this.threads.some(x => x.compositeKey === summary.compositeKey)) {
+                                    this.threads = this.threads.filter(x => x.compositeKey !== summary.compositeKey);
                                     this.saveQuickSnapshot(this.getViewCacheKey(), this.threads);
                                 }
                             }

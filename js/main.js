@@ -3,13 +3,13 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=68';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=68';
-import { uiReaderMethods } from './ui-reader.js?v=68';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=69';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=69';
+import { uiReaderMethods } from './ui-reader.js?v=69';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=68';
-import { actionsNavigationMethods } from './actions-navigation.js?v=68';
+import { actionsNavigationMethods } from './actions-navigation.js?v=69';
 import { signaturesComposeMethods } from './signatures-compose.js?v=66';
-import { tasksSettingsMethods } from './tasks-settings.js?v=68';
+import { tasksSettingsMethods } from './tasks-settings.js?v=69';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
@@ -145,6 +145,7 @@ export const app = {
                 filterRules: [],
                 snoozed: {},
                 archivedIds: [],
+                manualInboxMsgIds: {},
                 tasks: [],
                 deletedTaskIds: [],
                 deletedFolderIds: [],
@@ -254,6 +255,7 @@ export const app = {
                     this.fetchUserPhotos();
                     this.loadCloudMeta().then(() => {
                         this.syncGmailLabelsWithCustomFolders();
+                        this.enforceActiveFiltersAcrossLoadedThreads?.();
                         this.armScheduledSendTimer();
                         this.dispatchDueScheduled();
                         this.renderSidebar();
@@ -344,6 +346,7 @@ export const app = {
                             ...this.meta,
                             ...parsedM,
                             archivedIds: Array.isArray(parsedM.archivedIds) ? parsedM.archivedIds : (this.meta.archivedIds || []),
+                            manualInboxMsgIds: (parsedM.manualInboxMsgIds && typeof parsedM.manualInboxMsgIds === 'object') ? parsedM.manualInboxMsgIds : (this.meta.manualInboxMsgIds || {}),
                             tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
                             deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],

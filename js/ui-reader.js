@@ -141,14 +141,21 @@ export const uiReaderMethods = {
                 this.setHtmlIfChanged(document.getElementById('systemFolderList'), sysFoldersHtml);
 
                 const folderCountMap = {};
+                const folderMemUnreadByAcc = {};
                 const countedPairs = new Set();
                 this.threadCache.forEach(th => {
                     if (this.accountScope !== 'ALL' && th.accountEmail !== this.accountScope) return;
+                    const inTrashOrSpam = Boolean(th.inTrash || th.inSpam || (th.labelIds || []).includes('TRASH') || (th.labelIds || []).includes('SPAM'));
+                    if (inTrashOrSpam) return;
                     this.getThreadCustomFolderIds(th).forEach(fid => {
                         const pair = `${th.compositeKey}::${fid}`;
                         if (!countedPairs.has(pair)) {
                             countedPairs.add(pair);
                             folderCountMap[fid] = (folderCountMap[fid] || 0) + 1;
+                            if (th.unread) {
+                                if (!folderMemUnreadByAcc[fid]) folderMemUnreadByAcc[fid] = {};
+                                folderMemUnreadByAcc[fid][th.accountEmail] = (folderMemUnreadByAcc[fid][th.accountEmail] || 0) + 1;
+                            }
                         }
                     });
                 });
@@ -164,7 +171,19 @@ export const uiReaderMethods = {
                         });
                     }
                 });
+                const targetSidebarAccs = this.getTargetAccounts();
+                const folderUnreadMap = {};
                 const scopedFolders = this.getScopedCustomFolders();
+                scopedFolders.forEach(cf => {
+                    let unreadTotal = 0;
+                    targetSidebarAccs.forEach(acc => {
+                        const memU = Number(folderMemUnreadByAcc[cf.id]?.[acc.email] || 0);
+                        const srvU = Number(cf.serverUnreadByAcc?.[acc.email] || 0);
+                        const folderVk = this.getViewCacheKey(acc.email, cf.id, 'ALL', '');
+                        unreadTotal += this.completedViews.has(folderVk) ? memU : Math.max(memU, srvU);
+                    });
+                    folderUnreadMap[cf.id] = unreadTotal;
+                });
                 const openMenuFid = (!document.getElementById('customFolderOptionsMenu')?.classList.contains('hidden'))
                     ? this._activeCustomFolderMenuId
                     : null;
@@ -172,18 +191,22 @@ export const uiReaderMethods = {
                     const active = this.currentFolder === cf.id;
                     const menuOpen = openMenuFid === cf.id;
                     const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
-                    const count = folderCountMap[cf.id] || 0;
+                    const unreadCnt = folderUnreadMap[cf.id] || 0;
+                    const count = Math.max(folderCountMap[cf.id] || 0, unreadCnt);
                     const linkedAccs = Object.keys(cf.gmailLabelIds || {}).filter(k => cf.gmailLabelIds[k] && cf.gmailLabelIds[k] !== '__pending__');
                     const accTag = (this.accountScope === 'ALL' && this.accounts.length > 1 && linkedAccs.length > 0)
                         ? `<span class="text-[9px] px-1 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 truncate max-w-[62px]" title="${esc(linkedAccs.join(', '))}">${esc(linkedAccs[0].split('@')[0])}${linkedAccs.length > 1 ? `+${linkedAccs.length - 1}` : ''}</span>`
                         : '';
+                    const rightBadgeHtml = unreadCnt > 0
+                        ? `<span class="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-2xs shrink-0" title="${unreadCnt} new unread message(s) in ${esc(cf.name)}"><i class="ph-fill ph-envelope-simple text-[10px]"></i><span>${unreadCnt}</span></span>`
+                        : (count > 0 ? `<span class="ml-auto text-[10px] text-slate-400 pl-1">${count}</span>` : '');
                     return `
                         <li class="pm-sidebar-row group relative flex items-center rounded-xl transition-colors ${active ? 'bg-slate-200/80 dark:bg-slate-800' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                            <button type="button" onclick="app.selectFolder('${esc(cf.id)}')" class="pm-row-main-btn flex-1 min-w-0 flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl text-xs font-medium ${active ? 'text-slate-900 dark:text-white font-semibold' : 'text-slate-600 dark:text-slate-300'}">
-                                <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0"></span>
+                            <button type="button" onclick="app.selectFolder('${esc(cf.id)}')" class="pm-row-main-btn flex-1 min-w-0 flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl text-xs ${active || unreadCnt > 0 ? 'text-slate-900 dark:text-white font-bold' : 'text-slate-600 dark:text-slate-300 font-medium'}">
+                                <span class="w-2.5 h-2.5 rounded-full ${col.dot} shrink-0 ${unreadCnt > 0 ? 'ring-2 ring-emerald-400/60' : ''}"></span>
                                 <span class="truncate">${esc(cf.name)}</span>
                                 ${accTag}
-                                ${count > 0 ? `<span class="ml-auto text-[10px] text-slate-400 pl-1">${count}</span>` : ''}
+                                ${rightBadgeHtml}
                             </button>
                             <button type="button" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();app.toggleCustomFolderMenu('${esc(cf.id)}', this)" class="pm-row-act-btn dropdown-root ${menuOpen ? 'opacity-100 text-brand-600 dark:text-white bg-slate-200/80 dark:bg-slate-700' : 'opacity-75 group-hover:opacity-100 focus:opacity-100 text-slate-400'} p-1.5 mr-1 rounded-lg hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0 transition-colors" title="Folder options">
                                 <i class="ph-bold ph-dots-three-vertical text-xs pointer-events-none"></i>
@@ -245,9 +268,14 @@ export const uiReaderMethods = {
                     const cfIcons = scopedFolders.map(cf => {
                         const active = this.currentFolder === cf.id;
                         const col = FOLDER_COLORS.find(c => c.id === cf.color) || FOLDER_COLORS[0];
+                        const unreadCnt = folderUnreadMap[cf.id] || 0;
+                        const unreadBadge = unreadCnt > 0
+                            ? `<span class="absolute -top-1 -right-1 px-1 min-w-[15px] h-3.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center shadow-2xs">${unreadCnt > 99 ? '99+' : unreadCnt}</span>`
+                            : '';
                         return `
-                            <button onclick="app.selectFolder('${esc(cf.id)}')" title="Folder: ${esc(cf.name)}" class="w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-slate-200 dark:bg-slate-800 ring-1 ring-brand-500' : 'hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+                            <button onclick="app.selectFolder('${esc(cf.id)}')" title="Folder: ${esc(cf.name)}${unreadCnt > 0 ? ` (${unreadCnt} new)` : ''}" class="relative w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${active ? 'bg-slate-200 dark:bg-slate-800 ring-1 ring-brand-500' : 'hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
                                 <span class="w-3 h-3 rounded-full ${col.dot}"></span>
+                                ${unreadBadge}
                             </button>
                         `;
                     }).join('');
@@ -681,7 +709,7 @@ export const uiReaderMethods = {
                                             <span data-row-unread-dot="1" class="${t.unread ? '' : 'hidden '}w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
                                             ${rowIsScheduled ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 shrink-0"><i class="ph-bold ph-clock text-[10px]"></i>Scheduled</span>' : ''}
                                             ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
-                                            <span data-row-sender="1" title="${esc(senderRawLabel)}" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
+                                            <span data-row-sender="1" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
@@ -1286,6 +1314,14 @@ export const uiReaderMethods = {
                         } else if (wasInInbox) {
                             acc.unread = Math.max(0, (Number(acc.unread) || 0) + (targetUnread ? 1 : -1));
                         }
+                    }
+                    if (bestRef) {
+                        (this.getThreadCustomFolderIds(bestRef) || []).forEach(fid => {
+                            const cf = (this.meta.customFolders || []).find(f => f.id === fid);
+                            if (cf?.serverUnreadByAcc && typeof cf.serverUnreadByAcc[accountEmail] === 'number') {
+                                cf.serverUnreadByAcc[accountEmail] = Math.max(0, cf.serverUnreadByAcc[accountEmail] + (targetUnread ? 1 : -1));
+                            }
+                        });
                     }
                 }
 
@@ -2142,12 +2178,12 @@ export const uiReaderMethods = {
                 const chipsHtml = parsed.map((rec) => {
                     const info = this.resolveContactDetails(rec.email, rec.name);
                     const hasDistinctName = info.name && info.name.toLowerCase() !== info.email.toLowerCase();
-                    const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10px] shrink-0" title="Saved Contact"></i>' : '';
+                    const tickHtml = info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[10px] shrink-0"></i>' : '';
                     const displayLabel = hasDistinctName ? info.name : info.email;
                     const subEmail = (hasDistinctName && parsed.length <= 2)
-                        ? `<span class="text-slate-400 dark:text-slate-400 text-[10.5px] truncate max-w-[165px]">&lt;${esc(info.email)}&gt;</span>`
+                        ? `<span class="text-slate-400 dark:text-slate-400 text-[10.5px] break-all">&lt;${esc(info.email)}&gt;</span>`
                         : '';
-                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" title="${esc(hasDistinctName ? `${info.name} <${info.email}>` : info.email)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/85 dark:hover:bg-brand-500/20 border border-slate-200/75 dark:border-slate-700/75 text-[11px] leading-snug text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-[240px]"><span class="font-medium truncate">${esc(displayLabel)}</span>${tickHtml}${subEmail}</span>`;
+                    return `<span data-contact-email="${esc(info.email)}" data-contact-name="${esc(info.name)}" onclick="event.stopPropagation()" class="pm-reader-recip-pill inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded bg-slate-100/90 hover:bg-brand-50 dark:bg-slate-800/85 dark:hover:bg-brand-500/20 border border-slate-200/75 dark:border-slate-700/75 text-[11px] leading-snug text-slate-700 dark:text-slate-200 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer max-w-full"><span class="font-medium break-words">${esc(displayLabel)}</span>${tickHtml}${subEmail}</span>`;
                 }).join('');
                 return `<div class="flex items-start gap-1.5 text-[11px] leading-tight"><span class="w-7 pt-0.5 font-semibold uppercase text-[9.5px] tracking-wider text-slate-400 dark:text-slate-500 shrink-0">${esc(label)}:</span><div class="flex-1 min-w-0 flex flex-wrap items-center gap-1">${chipsHtml}</div></div>`;
             },
@@ -2173,8 +2209,8 @@ export const uiReaderMethods = {
                                 <span class="font-bold text-sm text-slate-900 dark:text-white break-words">${esc(info.name)}</span>
                                 ${info.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0" title="Saved Contact"></i>' : ''}
                             </div>
-                            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2 py-1">
-                                <span class="font-mono text-[11px] font-semibold text-brand-600 dark:text-brand-400 break-all select-all flex-1">${esc(info.email)}</span>
+                            <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 rounded-lg px-2.5 py-1">
+                                <span class="font-sans text-xs font-medium text-brand-600 dark:text-brand-400 break-all select-all flex-1">${esc(info.email)}</span>
                                 <button type="button" onclick="app.copyContactEmail('${esc(info.email)}')" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-brand-600 shrink-0" title="Copy full email address">
                                     <i class="ph-bold ph-copy text-xs"></i>
                                 </button>
@@ -2274,6 +2310,17 @@ export const uiReaderMethods = {
                 document.addEventListener('mouseover', (e) => {
                     const trigger = e.target.closest('[data-contact-email], .gmail-html-body a[href^="mailto:"]');
                     if (!trigger) return;
+                    // Suppress native OS / browser tooltip so it never overlaps PureMail's Contact Hover Card
+                    let curNode = e.target;
+                    while (curNode && curNode !== document.body) {
+                        if (curNode.nodeType === 1 && curNode.hasAttribute?.('title')) {
+                            curNode.removeAttribute('title');
+                        }
+                        if (curNode === trigger) break;
+                        curNode = curNode.parentElement;
+                    }
+                    if (trigger.hasAttribute?.('title')) trigger.removeAttribute('title');
+                    trigger.querySelectorAll?.('[title]').forEach(el => el.removeAttribute('title'));
                     let email = trigger.dataset.contactEmail || '';
                     let name = trigger.dataset.contactName || '';
                     if (!email && trigger.tagName === 'A') {
