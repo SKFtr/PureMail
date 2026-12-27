@@ -5,10 +5,10 @@ import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=71';
 import { mailboxSyncMethods } from './mailbox-sync.js?v=70';
-import { uiReaderMethods } from './ui-reader.js?v=71';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=71';
+import { uiReaderMethods } from './ui-reader.js?v=72';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=72';
 import { actionsNavigationMethods } from './actions-navigation.js?v=70';
-import { signaturesComposeMethods } from './signatures-compose.js?v=71';
+import { signaturesComposeMethods } from './signatures-compose.js?v=72';
 import { tasksSettingsMethods } from './tasks-settings.js?v=71';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
@@ -80,6 +80,7 @@ export const app = {
             inlineAtts: [],
             inlineFwdAtts: [],
             composeAtts: [],
+            composeRemovedAttKeys: new Set(),
             composeReplyMeta: {},
             activeComposeSigId: null,
             activeInlineSigId: null,
@@ -102,7 +103,7 @@ export const app = {
             nfSelectedColor: 'indigo',
             scheduleTarget: 'compose',
             pinTaskState: { editTaskId: null, threadKey: null, msgId: null, senderLabel: '', snippetPreview: '' },
-            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, searchIncludeAttachments: true, searchIncludeAttachmentsV2: true },
+            prefs: { intervalSec: 15, notifications: true, desktopAlerts: true, sound: true, listPaneWidth: 390, sidebarMinimized: false, sysFoldersCollapsed: false, customFoldersCollapsed: false, readerFoldersCollapsed: false, readerCatsCollapsed: false, searchIncludeAttachments: true, searchIncludeAttachmentsV2: true },
             syncTimer: null,
             syncWorker: null,
             swReg: null,
@@ -179,6 +180,8 @@ export const app = {
                 });
                 this.bindPaneResizer();
                 this.bindEmailAutocompleteInputs();
+                this.bindSnippetRecipientAutocomplete?.();
+                this.bindPastePlainTextPositionFix?.();
                 this.renderColorPicker();
 
                 const handlePageExit = () => {

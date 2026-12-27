@@ -243,8 +243,11 @@ export const replyForwardExportMethods = {
                     });
                     this.renderInlineFwdAtts();
                 } else if (editorId === 'composeEditor') {
+                    const removedSet = this.composeRemovedAttKeys instanceof Set ? this.composeRemovedAttKeys : new Set();
+                    const chainAcc = chain.threadKey?.includes('::') ? chain.threadKey.split('::')[0] : '';
                     this.composeAtts = this.composeAtts.filter(a => {
                         const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                        if (removedSet.has(key) || (a._attUid && removedSet.has(a._attUid))) return false;
                         return !allChainAttKeys.has(key) || keptAttKeys.has(key);
                     });
                     const existingCompKeys = new Set(this.composeAtts.map(a => `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`));
@@ -252,9 +255,13 @@ export const replyForwardExportMethods = {
                         if (!chain.removedIds.has(it.id)) {
                             (it.attachments || []).forEach(a => {
                                 const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
-                                if (!existingCompKeys.has(key)) {
+                                if (!existingCompKeys.has(key) && !removedSet.has(key) && !(a._attUid && removedSet.has(a._attUid))) {
                                     existingCompKeys.add(key);
-                                    this.composeAtts.push(a);
+                                    this.composeAtts.push({
+                                        ...a,
+                                        _attUid: a._attUid || `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                                        sourceAccountEmail: a.sourceAccountEmail || chainAcc || document.getElementById('compFrom')?.value || ''
+                                    });
                                 }
                             });
                         }
@@ -565,13 +572,27 @@ export const replyForwardExportMethods = {
                 };
                 if (att.base64Data) return { ...att, base64Data: normalizeB64(att.base64Data) };
                 if (att.inlineData) return { ...att, base64Data: normalizeB64(att.inlineData) };
-                const ownerEmail = att.sourceAccountEmail || email;
-                if (att.attachmentId && att.messageId && ownerEmail) {
-                    const d = await this.gmailReq(ownerEmail, `/messages/${att.messageId}/attachments/${att.attachmentId}`);
-                    return { ...att, sourceAccountEmail: ownerEmail, base64Data: normalizeB64(d?.data || '') };
+                const primaryOwner = att.sourceAccountEmail || email || this.accounts[0]?.email || '';
+                const candidateEmails = [...new Set([primaryOwner, email, ...(this.accounts || []).map(a => a.email)].filter(Boolean))];
+
+                if (att.attachmentId && att.messageId && candidateEmails.length) {
+                    const msgEnc = encodeURIComponent(att.messageId);
+                    const attEnc = encodeURIComponent(att.attachmentId);
+                    let lastErr = null;
+                    for (const accEm of candidateEmails) {
+                        try {
+                            const d = await this.gmailReq(accEm, `/messages/${msgEnc}/attachments/${attEnc}`, { timeoutMs: 45000 });
+                            if (d?.data) {
+                                return { ...att, sourceAccountEmail: accEm, base64Data: normalizeB64(d.data) };
+                            }
+                        } catch (err) {
+                            lastErr = err;
+                        }
+                    }
+                    if (lastErr) throw lastErr;
                 }
                 if (att.rfc822Part) {
-                    // Hydrate any nested sub-parts inside message/rfc822 that store their payload behind an attachmentId
+                    const ownerEmail = candidateEmails[0] || '';
                     if (att.messageId && ownerEmail) {
                         const subRequests = [];
                         const collectMissing = (node) => {
@@ -581,9 +602,10 @@ export const replyForwardExportMethods = {
                         };
                         collectMissing(att.rfc822Part);
                         if (subRequests.length) {
+                            const msgEnc = encodeURIComponent(att.messageId);
                             await Promise.all(subRequests.map(async (node) => {
                                 try {
-                                    const d = await this.gmailReq(ownerEmail, `/messages/${att.messageId}/attachments/${node.body.attachmentId}`);
+                                    const d = await this.gmailReq(ownerEmail, `/messages/${msgEnc}/attachments/${encodeURIComponent(node.body.attachmentId)}`, { timeoutMs: 45000 });
                                     if (d?.data) node.body.data = d.data;
                                 } catch (_) {}
                             }));
@@ -2589,16 +2611,20 @@ export const replyForwardExportMethods = {
                 const htmlBody = this.serializeEditorHtmlForDelivery ? this.serializeEditorHtmlForDelivery(rawInlineHtml) : rawInlineHtml;
 
                 if (this.replyMode === 'forward') {
+                    ['inlineFwdTo', 'inlineFwdCc', 'inlineFwdBcc'].forEach(fid => this.commitPendingRecipientInput?.(fid));
                     const to = this.getRecipientFieldValue('inlineFwdTo');
                     const cc = this.getRecipientFieldValue('inlineFwdCc');
                     const bcc = this.getRecipientFieldValue('inlineFwdBcc');
                     if (!to && !cc && !bcc) { this.toast('Enter a recipient in To, Cc, or Bcc to forward'); return null; }
-                    const hydratedAtts = await Promise.all(this.inlineFwdAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a)));
+                    const hydratedAtts = (await Promise.all(this.inlineFwdAtts.map(a =>
+                        this.hydrateAttachmentBase64(t.accountEmail, a).catch(() => (a?.base64Data ? a : null))
+                    ))).filter(a => a && a.base64Data);
+                    const cleanAtts = [...hydratedAtts, ...this.inlineAtts].map(a => this.sanitizeAttachmentForMime ? this.sanitizeAttachmentForMime(a) : a).filter(Boolean);
                     const baseSub = targetMsg.subject || t.subject || '';
                     return {
                         fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc,
                         subject: baseSub.toLowerCase().startsWith('fwd:') ? baseSub : `Fwd: ${baseSub}`,
-                        htmlBody, attachments: [...hydratedAtts, ...this.inlineAtts], threadId: null
+                        htmlBody, attachments: cleanAtts, threadId: null
                     };
                 }
 
@@ -2644,38 +2670,51 @@ export const replyForwardExportMethods = {
                 if (!t) return;
                 const mode = this.replyMode;
 
-                if (mode === 'forward' && (!t.fullLoaded || t.schemaV !== 2)) {
+                if (!t.fullLoaded || t.schemaV !== 2) {
                     const fullT = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => null);
                     if (fullT) {
                         this.replaceThreadEverywhere(fullT);
                         t = fullT;
-                        this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                        if (mode === 'forward') {
+                            this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
+                        }
                     }
                 }
 
                 const targetMsg = this.getInlineTargetMessage(t);
-                const edHtml = document.getElementById('inlineReplyEditor').innerHTML;
+                const rawEdHtml = document.getElementById('inlineReplyEditor').innerHTML;
+                const edHtml = this.serializeEditorHtmlForDelivery ? this.serializeEditorHtmlForDelivery(rawEdHtml) : rawEdHtml;
+                const stampAtt = (a) => ({
+                    ...a,
+                    _attUid: a._attUid || `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    sourceAccountEmail: a.sourceAccountEmail || t.accountEmail
+                });
+
                 const rawCarriedAtts = [
-                    ...this.inlineFwdAtts.map(a => ({ ...a, sourceAccountEmail: a.sourceAccountEmail || t.accountEmail })),
-                    ...this.inlineAtts
+                    ...this.inlineFwdAtts.map(stampAtt),
+                    ...this.inlineAtts.map(stampAtt)
                 ];
-                if (mode === 'forward' && rawCarriedAtts.length === 0) {
+                if (mode === 'forward' && rawCarriedAtts.length === 0 && (!this.inlineFwdChain || !this.inlineFwdChain.items?.length)) {
                     const srcMsgs = (this.inlineReplyState?.scope === 'msg' && targetMsg?.id) ? [targetMsg] : (t.messages || []);
                     srcMsgs.forEach(m => {
                         (m.attachments || []).forEach(a => {
                             if (!a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/'))) {
-                                rawCarriedAtts.push({ ...a, sourceAccountEmail: t.accountEmail });
+                                rawCarriedAtts.push(stampAtt(a));
                             }
                         });
                     });
                 }
 
+                ['inlineFwdTo', 'inlineFwdCc', 'inlineFwdBcc'].forEach(fid => this.commitPendingRecipientInput?.(fid));
                 const fwdToVal = this.getRecipientFieldValue('inlineFwdTo');
                 const fwdCcVal = this.getRecipientFieldValue('inlineFwdCc');
                 const fwdBccVal = this.getRecipientFieldValue('inlineFwdBcc');
                 const carriedFwdChain = (mode === 'forward' && this.inlineFwdChain) ? {
                     threadKey: this.inlineFwdChain.threadKey,
-                    items: this.inlineFwdChain.items.map(it => ({ ...it })),
+                    items: this.inlineFwdChain.items.map(it => ({
+                        ...it,
+                        attachments: (it.attachments || []).map(stampAtt)
+                    })),
                     removedIds: [...this.inlineFwdChain.removedIds],
                     cachedHtml: { ...this.inlineFwdChain.cachedHtml }
                 } : null;
@@ -2708,6 +2747,7 @@ export const replyForwardExportMethods = {
                     attachments: rawCarriedAtts,
                     fwdChain: carriedFwdChain,
                     threadId: mode === 'forward' ? null : t.id,
+                    sourceThreadAccount: t.accountEmail,
                     inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
                     references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
                     quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg, t.subject || '')
@@ -2715,13 +2755,23 @@ export const replyForwardExportMethods = {
 
                 const openedSessId = this.activeComposeId;
                 if (rawCarriedAtts.some(a => !a.base64Data)) {
-                    Promise.all(rawCarriedAtts.map(a => this.hydrateAttachmentBase64(t.accountEmail, a))).then(hydrated => {
-                        const valid = hydrated.filter(Boolean);
+                    Promise.all(rawCarriedAtts.map(a =>
+                        this.hydrateAttachmentBase64(t.accountEmail, a).catch(() => null)
+                    )).then(hydrated => {
+                        const byUid = new Map();
+                        hydrated.filter(Boolean).forEach(h => {
+                            if (h._attUid && h.base64Data) byUid.set(h._attUid, h);
+                        });
+                        if (!byUid.size) return;
+                        const mergeWithoutOverwritingEdits = (arr = []) => arr.map(cur => {
+                            const full = cur?._attUid ? byUid.get(cur._attUid) : null;
+                            return full ? { ...cur, base64Data: full.base64Data, sourceAccountEmail: full.sourceAccountEmail || cur.sourceAccountEmail } : cur;
+                        });
                         const sess = this.composeSessions.find(s => s.id === openedSessId);
-                        if (sess) sess.attachments = valid;
+                        if (sess) sess.attachments = mergeWithoutOverwritingEdits(sess.attachments || []);
                         if (this.activeComposeId === openedSessId) {
-                            this.composeAtts = valid;
-                            this.renderCompAtts();
+                            this.composeAtts = mergeWithoutOverwritingEdits(this.composeAtts || []);
+                            this.syncActiveComposeSessionFromDOM();
                         }
                     }).catch(() => {});
                 }

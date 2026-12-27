@@ -138,7 +138,16 @@ export const uiReaderMethods = {
                         </li>
                     `;
                 }).join('');
-                this.setHtmlIfChanged(document.getElementById('systemFolderList'), sysFoldersHtml);
+                const sysListEl = document.getElementById('systemFolderList');
+                this.setHtmlIfChanged(sysListEl, sysFoldersHtml);
+                const sysCollapsed = Boolean(this.prefs.sysFoldersCollapsed);
+                sysListEl?.classList.toggle('hidden', sysCollapsed);
+                const sysIcon = document.getElementById('sysFoldersCollapseIcon');
+                if (sysIcon) {
+                    sysIcon.classList.toggle('ph-caret-right', sysCollapsed);
+                    sysIcon.classList.toggle('ph-caret-down', !sysCollapsed);
+                }
+                document.getElementById('sysFoldersCollapsedHint')?.classList.toggle('hidden', !sysCollapsed);
 
                 const folderCountMap = {};
                 const folderMemUnreadByAcc = {};
@@ -214,7 +223,21 @@ export const uiReaderMethods = {
                         </li>
                     `;
                 }).join('');
-                this.setHtmlIfChanged(document.getElementById('customFolderList'), customFoldersHtml);
+                const cfListEl = document.getElementById('customFolderList');
+                this.setHtmlIfChanged(cfListEl, customFoldersHtml);
+                const cfCollapsed = Boolean(this.prefs.customFoldersCollapsed);
+                cfListEl?.classList.toggle('hidden', cfCollapsed);
+                const cfIcon = document.getElementById('customFoldersCollapseIcon');
+                if (cfIcon) {
+                    cfIcon.classList.toggle('ph-caret-right', cfCollapsed);
+                    cfIcon.classList.toggle('ph-caret-down', !cfCollapsed);
+                }
+                const cfColBadge = document.getElementById('customFoldersCollapsedCount');
+                if (cfColBadge) {
+                    const totalFolderUnread = Object.values(folderUnreadMap).reduce((s, n) => s + (Number(n) || 0), 0);
+                    cfColBadge.textContent = totalFolderUnread > 0 ? `${totalFolderUnread} new` : `${scopedFolders.length}`;
+                    cfColBadge.classList.toggle('hidden', !cfCollapsed);
+                }
 
                 // Contacts & Mail Groups in Sidebar (O(1) fast count — no 5,000-contact sort on click!)
                 const allContactsCount = this.getUnifiedContactsCount();
@@ -283,11 +306,17 @@ export const uiReaderMethods = {
                     this.setHtmlIfChanged(colNav, `
                         ${sysIcons}
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
-                        ${cfIcons}
+                        <button onclick="app.toggleFolderSectionCollapse('custom')" title="${cfCollapsed ? 'Expand Custom Folders' : 'Minimize Custom Folders'}" class="w-9 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-brand-600 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                            <i class="ph-bold ${cfCollapsed ? 'ph-caret-right' : 'ph-caret-down'} text-xs"></i>
+                        </button>
+                        ${cfCollapsed ? '' : cfIcons}
                         <button onclick="app.openNewFolderModal()" title="New Custom Folder" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-600 hover:bg-slate-200/70 dark:hover:bg-slate-800">
                             <i class="ph-bold ph-folder-plus text-base"></i>
                         </button>
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
+                        <button onclick="app.quickOpenSaveSnippetFromWorkspace()" title="+ Save Snippet" class="w-10 h-10 rounded-xl flex items-center justify-center text-brand-600 dark:text-emerald-400 hover:bg-brand-50 dark:hover:bg-emerald-500/15">
+                            <i class="ph-bold ph-file-text text-lg"></i>
+                        </button>
                         <button onclick="app.openContactsModal(null, null, 'ALL')" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
                             <i class="ph-bold ph-address-book text-lg"></i>
                         </button>
@@ -807,27 +836,63 @@ export const uiReaderMethods = {
                     }).join('')
                     : `<div class="px-3 py-2 text-[11px] text-slate-400 italic">No custom folders yet.</div>`;
 
+                const rFoldersCollapsed = Boolean(this.prefs.readerFoldersCollapsed);
+                const rCatsCollapsed = Boolean(this.prefs.readerCatsCollapsed);
                 const catsSection = includeCategories ? `
                     <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">Gmail Category Tab</div>
-                    ${CATEGORIES.filter(c => c.id !== 'ALL').map(c => `
-                        <button type="button" onclick="app.setThreadCategory('${esc(t.compositeKey)}','${c.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between">
-                            <span>${c.name}</span>
-                            ${t.category === c.id ? '<i class="ph-bold ph-check text-brand-600"></i>' : ''}
-                        </button>
-                    `).join('')}
+                    <button type="button" onclick="app.toggleFolderSectionCollapse('readerCats')" class="w-full px-3 py-1 flex items-center justify-between text-[10px] font-bold uppercase text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+                        <span>Gmail Category Tab</span>
+                        <i class="ph-bold ${rCatsCollapsed ? 'ph-caret-right' : 'ph-caret-down'} text-[10px]"></i>
+                    </button>
+                    <div class="${rCatsCollapsed ? 'hidden' : ''}">
+                        ${CATEGORIES.filter(c => c.id !== 'ALL').map(c => `
+                            <button type="button" onclick="app.setThreadCategory('${esc(t.compositeKey)}','${c.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-between">
+                                <span>${c.name}</span>
+                                ${t.category === c.id ? '<i class="ph-bold ph-check text-brand-600"></i>' : ''}
+                            </button>
+                        `).join('')}
+                    </div>
                 ` : '';
 
                 return `
-                    <div class="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tag (Keep in Inbox) or Move</span>
-                    </div>
-                    <div class="py-1">${rows}</div>
+                    <button type="button" onclick="app.toggleFolderSectionCollapse('reader')" class="w-full px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Folders — Tag or Move (${scoped.length})</span>
+                        <i class="ph-bold ${rFoldersCollapsed ? 'ph-caret-right' : 'ph-caret-down'} text-[10px] text-slate-400"></i>
+                    </button>
+                    <div class="${rFoldersCollapsed ? 'hidden' : 'py-1'}">${rows}</div>
                     <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
                         <button type="button" onclick="app.closeAllPopovers();app.openNewFolderModal()" class="w-full px-3 py-1.5 text-left text-brand-600 dark:text-brand-400 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700">+ New Custom Folder</button>
                     </div>
                     ${catsSection}
                 `;
+            },
+
+            toggleFolderSectionCollapse(section = 'custom') {
+                if (section === 'system') {
+                    this.prefs.sysFoldersCollapsed = !Boolean(this.prefs.sysFoldersCollapsed);
+                    this.savePrefs();
+                    this.renderSidebar();
+                    return;
+                }
+                if (section === 'reader' || section === 'readerCats') {
+                    if (section === 'reader') this.prefs.readerFoldersCollapsed = !Boolean(this.prefs.readerFoldersCollapsed);
+                    else this.prefs.readerCatsCollapsed = !Boolean(this.prefs.readerCatsCollapsed);
+                    this.savePrefs();
+                    const rMenu = document.getElementById('readerFolderMenu');
+                    const rowMenu = document.getElementById('rowFolderMenu');
+                    if (rMenu && !rMenu.classList.contains('hidden') && this.activeKey) {
+                        const t = this.threads.find(x => x.compositeKey === this.activeKey) || this.threadCache.get(this.activeKey);
+                        if (t) rMenu.innerHTML = this.buildThreadFolderMenuHtml(t, true);
+                    }
+                    if (rowMenu && !rowMenu.classList.contains('hidden') && this._activeRowFolderCk) {
+                        const rt = this.threads.find(x => x.compositeKey === this._activeRowFolderCk) || this.threadCache.get(this._activeRowFolderCk);
+                        if (rt) rowMenu.innerHTML = this.buildThreadFolderMenuHtml(rt, false);
+                    }
+                    return;
+                }
+                this.prefs.customFoldersCollapsed = !Boolean(this.prefs.customFoldersCollapsed);
+                this.savePrefs();
+                this.renderSidebar();
             },
 
             toggleCustomFolderMenu(folderId, btnEl) {
@@ -1810,6 +1875,7 @@ export const uiReaderMethods = {
                 const attEl = document.getElementById('compAttList');
                 if (attEl) attEl.innerHTML = '';
                 this.composeAtts = [];
+                this.composeRemovedAttKeys = new Set();
                 this.composeReplyMeta = {};
                 this.composeFwdChain = null;
                 const cFwdBar = document.getElementById('compFwdChainBar');
@@ -1856,6 +1922,7 @@ export const uiReaderMethods = {
                 sess.bodyHtml = document.getElementById('composeEditor')?.innerHTML || '<p><br></p>';
                 sess.sigId = this.activeComposeSigId;
                 sess.attachments = [...this.composeAtts];
+                sess.removedAttKeys = [...(this.composeRemovedAttKeys || [])];
                 sess.replyMeta = { ...this.composeReplyMeta };
                 sess.fwdChain = this.composeFwdChain ? {
                     threadKey: this.composeFwdChain.threadKey,
@@ -1888,6 +1955,7 @@ export const uiReaderMethods = {
                 this.syncAddrToggleBtnStates();
                 document.getElementById('compSubject').value = sess.subject || '';
                 this.composeAtts = sess.attachments ? [...sess.attachments] : [];
+                this.composeRemovedAttKeys = new Set(sess.removedAttKeys || []);
                 this.composeReplyMeta = { ...(sess.replyMeta || {}) };
                 this.composeFwdChain = sess.fwdChain ? {
                     threadKey: sess.fwdChain.threadKey,

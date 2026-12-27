@@ -1,5 +1,5 @@
 // PureMail v45 — Multi-Signatures, Snippets, Multi-Compose Dock, Drafts & Send Queue
-import { doc, KEYS, GMAIL_BASE, FastDB, esc, formatInboxDateTime, formatEmailsOnly, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml, safeSetLocalStorage } from './shared.js?v=58';
+import { doc, KEYS, GMAIL_BASE, PALETTE, FastDB, esc, formatInboxDateTime, extractEmailsFromHeader, formatEmailsOnly, renderAvatar, compressImg, prepareEmailHtmlForSend, buildMimeRaw, extractPlainVisibleTextFromHtml, safeSetLocalStorage } from './shared.js?v=58';
 
 export const signaturesComposeMethods = {
             // =====================================================================
@@ -566,15 +566,41 @@ export const signaturesComposeMethods = {
                 if (!rawHtml) return '';
                 try {
                     const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
-                    doc.querySelectorAll('[data-pm-sig], .pm-fwd-history, #editorImgResizeOverlay').forEach(el => el.remove());
+                    doc.querySelectorAll('[data-pm-sig], .pm-fwd-history, #editorImgResizeOverlay, [data-pm-paste-start], [data-pm-paste-end]').forEach(el => el.remove());
                     doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
-                    while (doc.body.lastElementChild && (doc.body.lastElementChild.tagName === 'BR' || (!(doc.body.lastElementChild.textContent || '').replace(/\u00a0/g, '').trim() && !doc.body.lastElementChild.querySelector('img, table, hr')))) {
-                        doc.body.lastElementChild.remove();
+
+                    const isVisuallyBlank = (nd) => {
+                        if (!nd) return false;
+                        if (nd.nodeType === 3) return !nd.textContent.replace(/[\s\u00a0\u200B-\u200D\u2060\uFEFF]+/g, '');
+                        if (nd.nodeType !== 1) return true;
+                        if (nd.tagName === 'BR') return true;
+                        if (nd.querySelector?.('img, table, hr, svg, iframe')) return false;
+                        return !(nd.textContent || '').replace(/[\s\u00a0\u200B-\u200D\u2060\uFEFF]+/g, '');
+                    };
+
+                    while (doc.body.firstChild && isVisuallyBlank(doc.body.firstChild)) {
+                        doc.body.firstChild.remove();
+                    }
+                    while (doc.body.lastChild && isVisuallyBlank(doc.body.lastChild)) {
+                        doc.body.lastChild.remove();
+                    }
+                    const firstEl = doc.body.firstElementChild;
+                    if (firstEl) {
+                        while (firstEl.firstChild && (firstEl.firstChild.nodeName === 'BR' || (firstEl.firstChild.nodeType === 3 && !firstEl.firstChild.textContent.replace(/[\s\u00a0]+/g, '')))) {
+                            firstEl.firstChild.remove();
+                        }
+                        firstEl.style.marginTop = '0px';
+                        firstEl.style.paddingTop = '0px';
                     }
                     return doc.body.innerHTML.trim();
                 } catch (_) {
                     return String(rawHtml).trim();
                 }
+            },
+
+            quickOpenSaveSnippetFromWorkspace() {
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                this.openSnippetEditorModal(null, Boolean(composeOpen));
             },
 
             saveSnippetFromSigModal() {
@@ -640,11 +666,12 @@ export const signaturesComposeMethods = {
 
                 document.getElementById('snTitleIn').value = existing ? (existing.title || '') : (initSub ? initSub.slice(0, 38) : '');
                 document.getElementById('snSubjectIn').value = initSub;
-                this.setRecipientFieldValue('snTo', initTo);
-                this.setRecipientFieldValue('snCc', initCc);
-                this.setRecipientFieldValue('snBcc', initBcc);
+                this.setSnippetRecipientFieldValue('snTo', initTo);
+                this.setSnippetRecipientFieldValue('snCc', initCc);
+                this.setSnippetRecipientFieldValue('snBcc', initBcc);
                 const snEd = document.getElementById('snippetEditor');
-                if (snEd) snEd.innerHTML = initHtml || '<p><br></p>';
+                if (snEd) snEd.innerHTML = initHtml || '';
+                this.bindSnippetRecipientAutocomplete?.();
                 this.openModal('snippetModal');
                 setTimeout(() => document.getElementById('snTitleIn')?.focus(), 40);
             },
@@ -655,9 +682,10 @@ export const signaturesComposeMethods = {
                 const title = document.getElementById('snTitleIn').value.trim();
                 if (!title) return;
                 const subject = document.getElementById('snSubjectIn').value.trim();
-                const to = this.getRecipientFieldValue('snTo');
-                const cc = this.getRecipientFieldValue('snCc');
-                const bcc = this.getRecipientFieldValue('snBcc');
+                ['snTo', 'snCc', 'snBcc'].forEach(fid => this.commitPendingRecipientInput(fid));
+                const to = this.getSnippetRecipientFieldValue('snTo');
+                const cc = this.getSnippetRecipientFieldValue('snCc');
+                const bcc = this.getSnippetRecipientFieldValue('snBcc');
                 const html = this.extractCleanSnippetBodyWithoutSignature(this.serializeEditorHtmlForDelivery(document.getElementById('snippetEditor')?.innerHTML || ''));
                 const accScope = document.getElementById('compFrom')?.value || (this.accountScope !== 'ALL' ? this.accountScope : 'ALL');
 
@@ -767,6 +795,38 @@ export const signaturesComposeMethods = {
                 this.positionFloatingPopover(menu, anchor, targetKind !== 'compose', 310);
             },
 
+            stripLeadingBlankNodesInEditor(ed) {
+                if (!ed) return;
+                while (ed.firstChild) {
+                    const fc = ed.firstChild;
+                    if (fc.nodeType === 1 && (fc.hasAttribute('data-pm-sig') || fc.classList.contains('pm-fwd-history'))) break;
+                    if (fc.nodeType === 3) {
+                        if (!fc.textContent.replace(/[\s\u00a0\u200B-\u200D\u2060\uFEFF]+/g, '')) {
+                            fc.remove();
+                            continue;
+                        }
+                        fc.textContent = fc.textContent.replace(/^[\s\u00a0]+/, '');
+                        break;
+                    }
+                    if (fc.nodeType === 1) {
+                        if (fc.tagName === 'BR') {
+                            fc.remove();
+                            continue;
+                        }
+                        if (!fc.querySelector('img, table, hr, svg, iframe') && !(fc.textContent || '').replace(/[\s\u00a0\u200B-\u200D\u2060\uFEFF]+/g, '')) {
+                            fc.remove();
+                            continue;
+                        }
+                        while (fc.firstChild && (fc.firstChild.nodeName === 'BR' || (fc.firstChild.nodeType === 3 && !fc.firstChild.textContent.replace(/[\s\u00a0]+/g, '')))) {
+                            fc.firstChild.remove();
+                        }
+                        fc.style.marginTop = '0px';
+                        fc.style.paddingTop = '0px';
+                    }
+                    break;
+                }
+            },
+
             applySavedSnippet(id, targetKind = 'compose') {
                 const sn = (this.meta.snippets || []).find(s => s.id === id);
                 if (!sn) return;
@@ -792,7 +852,8 @@ export const signaturesComposeMethods = {
                     const existingSig = ed.querySelector('[data-pm-sig]')?.outerHTML
                         || (this.activeComposeSigId === 'NONE' ? '' : this.getSignatureBlockHtml(fromEmail, 'new', this.activeComposeSigId));
                     const existingFwd = ed.querySelector('.pm-fwd-history')?.outerHTML || '';
-                    ed.innerHTML = `${cleanBody || '<p><br></p>'}${existingSig ? `<p><br></p>${existingSig}` : ''}${existingFwd}`;
+                    ed.innerHTML = `${cleanBody}${existingSig || ''}${existingFwd}`;
+                    this.stripLeadingBlankNodesInEditor(ed);
                     this.updateComposeTitle();
                     this.syncActiveComposeSessionFromDOM();
                     ed.focus();
@@ -810,12 +871,14 @@ export const signaturesComposeMethods = {
                         this.syncAddrToggleBtnStates();
                     }
                     const ed = document.getElementById('inlineReplyEditor');
+                    this.stripLeadingBlankNodesInEditor(ed);
                     const anchor = ed.querySelector('[data-pm-sig], .pm-fwd-history');
                     if (anchor && cleanBody) {
                         anchor.insertAdjacentHTML('beforebegin', cleanBody);
                     } else if (cleanBody) {
                         ed.insertAdjacentHTML('afterbegin', cleanBody);
                     }
+                    this.stripLeadingBlankNodesInEditor(ed);
                     ed.focus();
                 }
                 this.toast(`Applied snippet "${sn.title}"`);
@@ -957,6 +1020,7 @@ export const signaturesComposeMethods = {
                     ? ''
                     : (resolvedDefaultSig && resolvedDefaultSig.id !== 'NONE' ? this.wrapSignatureHtmlBlock(resolvedDefaultSig.html, resolvedDefaultSig.id, resolvedDefaultSig.name) : '');
                 const newId = 'cmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                this.composeRemovedAttKeys = new Set();
                 const newSession = {
                     id: newId,
                     fromEmail: defaultFrom,
@@ -966,10 +1030,12 @@ export const signaturesComposeMethods = {
                     subject: prefill.subject || '',
                     sigId: resolvedDefaultSig?.id || null,
                     bodyHtml: prefill.bodyHtml ?? `<p><br></p>${freshSigHtml}`,
-                    attachments: prefill.attachments ? [...prefill.attachments] : [],
+                    attachments: prefill.attachments ? prefill.attachments.map(a => ({ ...a })) : [],
+                    removedAttKeys: [],
                     fwdChain: prefill.fwdChain || null,
                     replyMeta: {
                         threadId: prefill.threadId || null,
+                        sourceThreadAccount: prefill.sourceThreadAccount || defaultFrom || null,
                         draftId: prefill.draftId || null,
                         draftMessageId: prefill.draftMessageId || null,
                         compositeKey: prefill.compositeKey || null,
@@ -1023,6 +1089,20 @@ export const signaturesComposeMethods = {
                 event.target.value = '';
             },
 
+            removeComposeAttachment(idx) {
+                const removed = this.composeAtts[idx];
+                if (!removed) return;
+                if (!(this.composeRemovedAttKeys instanceof Set)) {
+                    this.composeRemovedAttKeys = new Set();
+                }
+                if (removed._attUid) this.composeRemovedAttKeys.add(removed._attUid);
+                if (removed.messageId || removed.attachmentId || removed.name) {
+                    this.composeRemovedAttKeys.add(`${removed.messageId || ''}::${removed.attachmentId || ''}::${removed.name || ''}`);
+                }
+                this.composeAtts.splice(idx, 1);
+                this.renderCompAtts();
+            },
+
             renderCompAtts(opts = {}) {
                 const listEl = document.getElementById('compAttList');
                 if (!listEl) return;
@@ -1033,7 +1113,7 @@ export const signaturesComposeMethods = {
                         <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="truncate max-w-[150px] font-medium hover:underline text-left">${esc(a.name)}</button>
                         <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
                         <button type="button" onclick="app.previewDraftAttachment('compose', ${i})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">Show</button>
-                        <button type="button" onclick="app.composeAtts.splice(${i},1);app.renderCompAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        <button type="button" onclick="app.removeComposeAttachment(${i})" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
                 this.syncActiveComposeSessionFromDOM();
@@ -1661,7 +1741,7 @@ export const signaturesComposeMethods = {
                 try {
                     const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
                     doc.querySelectorAll('.pm-selected-img').forEach(el => el.classList.remove('pm-selected-img'));
-                    doc.querySelectorAll('#editorImgResizeOverlay').forEach(el => el.remove());
+                    doc.querySelectorAll('#editorImgResizeOverlay, [data-pm-paste-start], [data-pm-paste-end]').forEach(el => el.remove());
                     let hasFloatedImg = false;
                     doc.querySelectorAll('img').forEach(img => {
                         img.style.opacity = '';
@@ -1768,10 +1848,30 @@ export const signaturesComposeMethods = {
                 });
             },
 
+            sanitizeAttachmentForMime(att) {
+                if (!att || !att.base64Data) return null;
+                const rawMime = String(att.mimeType || 'application/octet-stream').split(';')[0].trim();
+                const cleanName = String(att.name || 'attachment').replace(/[\r\n]+/g, ' ').trim() || 'attachment';
+                return {
+                    name: cleanName,
+                    size: att.size || '',
+                    mimeType: rawMime || 'application/octet-stream',
+                    base64Data: att.base64Data
+                };
+            },
+
             async hydrateAttachmentsList(atts, fallbackEmail) {
                 if (!Array.isArray(atts) || !atts.length) return [];
-                const hydrated = await Promise.all(atts.map(a => this.hydrateAttachmentBase64(a?.sourceAccountEmail || fallbackEmail, a)));
-                return hydrated.filter(a => a && a.base64Data);
+                const hydrated = await Promise.all(atts.map(async (a) => {
+                    if (!a) return null;
+                    try {
+                        const full = await this.hydrateAttachmentBase64(a.sourceAccountEmail || fallbackEmail, a);
+                        return this.sanitizeAttachmentForMime(full);
+                    } catch (_) {
+                        return this.sanitizeAttachmentForMime(a);
+                    }
+                }));
+                return hydrated.filter(Boolean);
             },
 
             async saveComposeAsDraft() {
@@ -1906,23 +2006,41 @@ export const signaturesComposeMethods = {
                         try {
                             const fullA = await this.hydrateAttachmentBase64(t.accountEmail, a);
                             return fullA?.base64Data
-                                ? { name: fullA.name, size: fullA.size, mimeType: fullA.mimeType, base64Data: fullA.base64Data }
+                                ? {
+                                    _attUid: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                                    messageId: a.messageId || '',
+                                    attachmentId: a.attachmentId || '',
+                                    sourceAccountEmail: t.accountEmail,
+                                    name: fullA.name,
+                                    size: fullA.size,
+                                    mimeType: fullA.mimeType,
+                                    base64Data: fullA.base64Data
+                                }
                                 : null;
                         } catch (_) { return null; }
                     }));
-                    const validAtts = hydratedAtts.filter(Boolean);
+                    const removedNow = this.composeRemovedAttKeys instanceof Set ? this.composeRemovedAttKeys : new Set();
+                    const validAtts = hydratedAtts.filter(a => a && !removedNow.has(`${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`));
                     const fullCleanBody = this.unwrapDraftBodyForEditor(fullMsg.bodyHtml);
 
                     const sess = this.composeSessions.find(s => s.id === openedSessId);
                     if (!sess) return;
                     sess.replyMeta = {
                         ...sess.replyMeta,
+                        sourceThreadAccount: t.accountEmail,
                         draftId: finalDraftId,
                         draftMessageId: fullMsg.id || sess.replyMeta?.draftMessageId || null,
                         inReplyTo: fullMsg.inReplyToHeader || sess.replyMeta?.inReplyTo || '',
                         references: fullMsg.referencesHeader || sess.replyMeta?.references || ''
                     };
-                    if (validAtts.length && !sess.attachments?.length) sess.attachments = validAtts;
+                    if (!sess._draftAttsLoaded) {
+                        sess._draftAttsLoaded = true;
+                        if (validAtts.length && !sess.attachments?.length) sess.attachments = validAtts;
+                        if (this.activeComposeId === openedSessId && validAtts.length && !this.composeAtts.length) {
+                            this.composeAtts = validAtts;
+                            this.renderCompAtts();
+                        }
+                    }
 
                     if (this.activeComposeId === openedSessId) {
                         this.composeReplyMeta = { ...sess.replyMeta };
@@ -1932,10 +2050,6 @@ export const signaturesComposeMethods = {
                                 ed.innerHTML = fullCleanBody;
                                 sess.bodyHtml = fullCleanBody;
                             }
-                        }
-                        if (validAtts.length && !this.composeAtts.length) {
-                            this.composeAtts = validAtts;
-                            this.renderCompAtts();
                         }
                         this.updateComposeTitle();
                     } else {
@@ -2049,27 +2163,461 @@ export const signaturesComposeMethods = {
                 this.toast('Draft discarded');
             },
 
+            commitPendingRecipientInput(fieldId) {
+                const inp = document.getElementById(fieldId);
+                if (!inp) return;
+                const rawTyped = (inp.value || '').replace(/[,;]+$/g, '').trim();
+                if (!rawTyped) return;
+                const isSnippetField = fieldId === 'snTo' || fieldId === 'snCc' || fieldId === 'snBcc';
+                const existing = isSnippetField
+                    ? this.getSnippetRecipientFieldValue(fieldId)
+                    : this.getRecipientFieldValue(fieldId);
+                const parsedEmails = extractEmailsFromHeader(rawTyped).map(x => x.email).filter(Boolean);
+                const tokenToAdd = parsedEmails.length ? parsedEmails.join(', ') : rawTyped;
+                const combined = [existing, tokenToAdd].filter(Boolean).join(', ');
+                inp.value = '';
+                if (isSnippetField) this.setSnippetRecipientFieldValue(fieldId, combined);
+                else this.setRecipientFieldValue(fieldId, combined);
+            },
+
+            setSnippetRecipientFieldValue(fieldId, rawVal = '') {
+                const parsed = extractEmailsFromHeader(String(rawVal || ''));
+                const seen = new Set();
+                const chips = [];
+                parsed.forEach(p => {
+                    const em = (p.email || '').toLowerCase().trim();
+                    if (!em || seen.has(em)) return;
+                    seen.add(em);
+                    const info = this.resolveContactDetails ? this.resolveContactDetails(em, p.name || '') : { name: p.name || em.split('@')[0], email: em };
+                    chips.push({ name: info.name || em, email: em });
+                });
+                if (!this.recipChips) this.recipChips = {};
+                this.recipChips[fieldId] = chips;
+                try {
+                    this.setRecipientFieldValue?.(fieldId, chips.map(c => c.email).join(', '));
+                } catch (_) {}
+                this.renderSnippetFieldChipsDOM(fieldId);
+                const inp = document.getElementById(fieldId);
+                if (inp) inp.value = '';
+            },
+
+            getSnippetRecipientFieldValue(fieldId) {
+                const chips = Array.isArray(this.recipChips?.[fieldId]) ? this.recipChips[fieldId] : [];
+                const chipEmails = chips.map(c => (typeof c === 'string' ? c : c?.email) || '').filter(Boolean);
+                const inpVal = (document.getElementById(fieldId)?.value || '').replace(/[,;]+$/g, '').trim();
+                const fromBase = (() => {
+                    try { return this.getRecipientFieldValue?.(fieldId) || ''; } catch (_) { return ''; }
+                })();
+                const merged = [...new Set([
+                    ...extractEmailsFromHeader(fromBase).map(x => x.email),
+                    ...chipEmails,
+                    ...extractEmailsFromHeader(inpVal).map(x => x.email)
+                ].map(s => (s || '').toLowerCase().trim()).filter(Boolean))];
+                return merged.join(', ');
+            },
+
+            removeSnippetFieldChip(fieldId, email) {
+                const target = String(email || '').toLowerCase().trim();
+                const cur = Array.isArray(this.recipChips?.[fieldId]) ? this.recipChips[fieldId] : [];
+                const next = cur.filter(c => ((typeof c === 'string' ? c : c?.email) || '').toLowerCase().trim() !== target);
+                this.setSnippetRecipientFieldValue(fieldId, next.map(c => typeof c === 'string' ? c : c.email).join(', '));
+            },
+
+            renderSnippetFieldChipsDOM(fieldId) {
+                const wrap = document.getElementById(`${fieldId}Chips`);
+                if (!wrap) return;
+                const chips = Array.isArray(this.recipChips?.[fieldId]) ? this.recipChips[fieldId] : [];
+                if (wrap.children.length === chips.length && chips.length > 0) return;
+                wrap.innerHTML = chips.map(c => {
+                    const em = (typeof c === 'string' ? c : c?.email) || '';
+                    const nm = (typeof c === 'object' && c?.name && c.name.toLowerCase() !== em.toLowerCase()) ? c.name : em;
+                    return `<span class="inline-flex items-center gap-1 mr-1 my-0.5 px-2 py-0.5 rounded-full bg-brand-50 dark:bg-slate-800 border border-brand-200 dark:border-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-100 max-w-full"><span class="truncate max-w-[180px]">${esc(nm)}</span><button type="button" onclick="event.stopPropagation();app.removeSnippetFieldChip('${esc(fieldId)}','${esc(em)}')" class="text-slate-400 hover:text-rose-500 inline-flex items-center"><i class="ph-bold ph-x text-[9px]"></i></button></span>`;
+                }).join('');
+            },
+
+            bindSnippetRecipientAutocomplete() {
+                if (this._snippetAcBound) return;
+                this._snippetAcBound = true;
+                const fieldIds = ['snTo', 'snCc', 'snBcc'];
+
+                const closeSnAc = () => {
+                    const dd = document.getElementById('acDropdown');
+                    if (dd && fieldIds.includes(this._activeSnAcField)) {
+                        dd.classList.add('hidden');
+                        this._activeSnAcField = null;
+                    }
+                };
+
+                const showSuggestionsFor = (inp) => {
+                    const dd = document.getElementById('acDropdown');
+                    if (!dd || !inp) return;
+                    const rawQ = (inp.value || '').split(/[,;]/).pop().trim().toLowerCase();
+                    if (!rawQ) {
+                        closeSnAc();
+                        return;
+                    }
+
+                    const existingSet = new Set(
+                        extractEmailsFromHeader(this.getSnippetRecipientFieldValue(inp.id)).map(x => (x.email || '').toLowerCase())
+                    );
+                    const groups = (this.getScopedContactGroups?.() || []).filter(g => {
+                        if (!g?.name) return false;
+                        return g.name.toLowerCase().includes(rawQ);
+                    }).map(g => {
+                        const members = (this.meta.contacts || []).filter(c => c?.email && Array.isArray(c.groups) && c.groups.includes(g.id));
+                        return { kind: 'group', id: g.id, name: g.name, count: members.length, emails: members.map(m => m.email) };
+                    }).filter(g => g.count > 0);
+
+                    let pool = this.getUnifiedContacts?.() || [];
+                    if (!pool.length && this.threadCache?.size) {
+                        this.threadCache.forEach(th => this.harvestContactsFromThread?.(th));
+                        pool = this.getUnifiedContacts?.() || [];
+                    }
+
+                    const matchedContacts = pool
+                        .filter(c => c?.email && !existingSet.has(c.email.toLowerCase()) && (
+                            c.email.toLowerCase().includes(rawQ) || (c.name || '').toLowerCase().includes(rawQ)
+                        ))
+                        .slice(0, 8)
+                        .map(c => ({
+                            kind: 'contact',
+                            name: c.name || c.email.split('@')[0],
+                            email: c.email,
+                            saved: Boolean(c.saved),
+                            photoURL: c.photoURL || this.getPhotoForEmail?.(c.email) || ''
+                        }));
+
+                    const items = [...groups, ...matchedContacts];
+                    if (!items.length) {
+                        closeSnAc();
+                        return;
+                    }
+
+                    this._activeSnAcField = inp.id;
+                    this._snAcItems = items;
+                    this._snAcIdx = 0;
+
+                    const selectIdx = (idx) => {
+                        const item = this._snAcItems?.[idx];
+                        if (!item) return;
+                        const currentEmails = this.getSnippetRecipientFieldValue(inp.id);
+                        const addStr = item.kind === 'group' ? item.emails.join(', ') : item.email;
+                        inp.value = '';
+                        this.setSnippetRecipientFieldValue(inp.id, [currentEmails, addStr].filter(Boolean).join(', '));
+                        closeSnAc();
+                        inp.focus();
+                    };
+
+                    const paintDropdown = () => {
+                        dd.innerHTML = this._snAcItems.map((it, idx) => {
+                            const active = idx === this._snAcIdx;
+                            const rowCls = active
+                                ? 'bg-brand-50 dark:bg-slate-800 text-brand-700 dark:text-white'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200';
+                            if (it.kind === 'group') {
+                                return `
+                                    <button type="button" data-sn-ac-row="${idx}" class="w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${rowCls}">
+                                        <span class="flex items-center gap-2.5 min-w-0">
+                                            <span class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center shrink-0"><i class="ph-bold ph-users-three text-xs"></i></span>
+                                            <span class="min-w-0">
+                                                <span class="block font-semibold truncate">${esc(it.name)}</span>
+                                                <span class="block text-[10.5px] text-slate-400 truncate">${it.count} member${it.count === 1 ? '' : 's'}</span>
+                                            </span>
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold shrink-0">Mail Group</span>
+                                    </button>
+                                `;
+                            }
+                            const av = renderAvatar(it.photoURL, it.name, it.email, PALETTE[it.email.charCodeAt(0) % PALETTE.length], 'w-7 h-7 text-[10px]', 'rounded-full');
+                            return `
+                                <button type="button" data-sn-ac-row="${idx}" class="w-full px-3 py-2 text-left flex items-center gap-2.5 transition-colors ${rowCls}">
+                                    ${av}
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-1 font-semibold text-slate-900 dark:text-white truncate">
+                                            <span class="truncate">${esc(it.name)}</span>
+                                            ${it.saved ? '<i class="ph-fill ph-check-circle text-emerald-500 text-[11px] shrink-0"></i>' : ''}
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 truncate">${esc(it.email)}</div>
+                                    </div>
+                                </button>
+                            `;
+                        }).join('');
+
+                        dd.querySelectorAll('[data-sn-ac-row]').forEach(btn => {
+                            btn.addEventListener('mouseenter', () => {
+                                this._snAcIdx = Number(btn.dataset.snAcRow);
+                            });
+                            btn.addEventListener('mousedown', (ev) => {
+                                ev.preventDefault();
+                                ev.stopPropagation();
+                                selectIdx(Number(btn.dataset.snAcRow));
+                            });
+                        });
+                    };
+
+                    this._snAcSelect = selectIdx;
+                    this._snAcPaint = paintDropdown;
+                    paintDropdown();
+
+                    const box = document.getElementById(`${inp.id}Box`) || inp;
+                    const rect = box.getBoundingClientRect();
+                    const w = Math.max(260, Math.min(380, Math.round(rect.width)));
+                    dd.style.width = `${w}px`;
+                    dd.style.left = `${Math.max(10, Math.min(Math.round(rect.left), window.innerWidth - w - 10))}px`;
+                    const spaceBelow = window.innerHeight - rect.bottom;
+                    dd.style.top = spaceBelow < 210 && rect.top > 230
+                        ? `${Math.max(10, Math.round(rect.top - Math.min(240, items.length * 46) - 6))}px`
+                        : `${Math.round(rect.bottom + 4)}px`;
+                    dd.classList.remove('hidden');
+                };
+
+                fieldIds.forEach(fid => {
+                    const inp = document.getElementById(fid);
+                    if (!inp || inp._pmSnAcWired) return;
+                    inp._pmSnAcWired = true;
+
+                    inp.addEventListener('input', () => showSuggestionsFor(inp));
+                    inp.addEventListener('focus', () => {
+                        this.renderSnippetFieldChipsDOM(fid);
+                        if (inp.value.trim()) showSuggestionsFor(inp);
+                    });
+                    inp.addEventListener('keydown', (ev) => {
+                        const dd = document.getElementById('acDropdown');
+                        const isOpen = Boolean(dd && !dd.classList.contains('hidden') && this._activeSnAcField === fid);
+                        if (isOpen && ev.key === 'ArrowDown') {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            this._snAcIdx = (this._snAcIdx + 1) % this._snAcItems.length;
+                            this._snAcPaint?.();
+                            return;
+                        }
+                        if (isOpen && ev.key === 'ArrowUp') {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            this._snAcIdx = (this._snAcIdx - 1 + this._snAcItems.length) % this._snAcItems.length;
+                            this._snAcPaint?.();
+                            return;
+                        }
+                        if (isOpen && (ev.key === 'Enter' || ev.key === 'Tab')) {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            this._snAcSelect?.(this._snAcIdx);
+                            return;
+                        }
+                        if (isOpen && ev.key === 'Escape') {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            closeSnAc();
+                            return;
+                        }
+                        if (ev.key === 'Enter' || ev.key === ',' || ev.key === ';') {
+                            if (inp.value.trim()) {
+                                ev.preventDefault();
+                                ev.stopPropagation();
+                                this.commitPendingRecipientInput(fid);
+                                closeSnAc();
+                            }
+                            return;
+                        }
+                        if (ev.key === 'Backspace' && !inp.value) {
+                            const chips = this.recipChips?.[fid] || [];
+                            if (chips.length > 0) {
+                                ev.preventDefault();
+                                const last = chips[chips.length - 1];
+                                this.removeSnippetFieldChip(fid, typeof last === 'string' ? last : last.email);
+                            }
+                        }
+                    }, true);
+                    inp.addEventListener('blur', () => {
+                        setTimeout(() => {
+                            if (document.activeElement !== inp) {
+                                this.commitPendingRecipientInput(fid);
+                                closeSnAc();
+                            }
+                        }, 160);
+                    });
+                });
+            },
+
+            bindPastePlainTextPositionFix() {
+                if (this._pastePlainPosBound) return;
+                this._pastePlainPosBound = true;
+
+                const clearMarkers = (ed) => {
+                    ed?.querySelectorAll?.('[data-pm-paste-start], [data-pm-paste-end]').forEach(el => el.remove());
+                };
+
+                ['composeEditor', 'inlineReplyEditor', 'sigEditor', 'snippetEditor'].forEach(eid => {
+                    const ed = document.getElementById(eid);
+                    if (!ed) return;
+
+                    ed.addEventListener('paste', (ev) => {
+                        const plain = ev.clipboardData?.getData?.('text/plain') || '';
+                        if (!plain) return;
+                        clearMarkers(ed);
+
+                        const sel = window.getSelection();
+                        let range = (sel && sel.rangeCount && ed.contains(sel.anchorNode))
+                            ? sel.getRangeAt(0)
+                            : this.restoreEditorSelection(eid);
+                        if (!range || !ed.contains(range.commonAncestorContainer)) return;
+
+                        if (!range.collapsed) {
+                            range.deleteContents();
+                        }
+
+                        const startMark = document.createElement('span');
+                        startMark.setAttribute('data-pm-paste-start', '1');
+                        startMark.style.cssText = 'display:inline-block;width:0;height:0;overflow:hidden;line-height:0;pointer-events:none;';
+                        range.insertNode(startMark);
+
+                        const afterStart = document.createRange();
+                        afterStart.setStartAfter(startMark);
+                        afterStart.collapse(true);
+                        if (sel) {
+                            sel.removeAllRanges();
+                            sel.addRange(afterStart);
+                        }
+                        this.saveEditorSelection(eid);
+                        this._lastPasteContext = { editorId: eid, plainText: plain };
+
+                        setTimeout(() => {
+                            if (!startMark.isConnected) return;
+                            const postSel = window.getSelection();
+                            const endMark = document.createElement('span');
+                            endMark.setAttribute('data-pm-paste-end', '1');
+                            endMark.style.cssText = 'display:inline-block;width:0;height:0;overflow:hidden;line-height:0;pointer-events:none;';
+                            if (postSel && postSel.rangeCount && ed.contains(postSel.focusNode)) {
+                                const endR = postSel.getRangeAt(0).cloneRange();
+                                endR.collapse(false);
+                                endR.insertNode(endMark);
+                                const caret = document.createRange();
+                                caret.setStartAfter(endMark);
+                                caret.collapse(true);
+                                postSel.removeAllRanges();
+                                postSel.addRange(caret);
+                            } else {
+                                startMark.insertAdjacentElement('afterend', endMark);
+                            }
+                            this.saveEditorSelection(eid);
+                        }, 0);
+                    }, true);
+                });
+
+                const pill = document.getElementById('pasteModePill');
+                if (pill) {
+                    pill.addEventListener('mousedown', (ev) => {
+                        if (ev.target.closest('button, [role="button"]')) {
+                            ev.preventDefault();
+                        }
+                    }, true);
+
+                    pill.addEventListener('click', (ev) => {
+                        const btn = ev.target.closest('button, [role="button"], span[onclick]');
+                        if (!btn) return;
+                        const txt = (btn.textContent || '').trim().toLowerCase();
+                        const ctx = this._lastPasteContext;
+                        const ed = ctx?.editorId ? document.getElementById(ctx.editorId) : null;
+                        if (!ed) return;
+
+                        if (txt.includes('plain') || txt.includes('match')) {
+                            const startMark = ed.querySelector('[data-pm-paste-start="1"]');
+                            const endMark = ed.querySelector('[data-pm-paste-end="1"]');
+                            if (startMark && endMark && (startMark.compareDocumentPosition(endMark) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+                                ev.preventDefault();
+                                ev.stopPropagation();
+                                ev.stopImmediatePropagation();
+
+                                const repRange = document.createRange();
+                                repRange.setStartAfter(startMark);
+                                repRange.setEndBefore(endMark);
+                                repRange.deleteContents();
+
+                                const insertRange = document.createRange();
+                                insertRange.setStartAfter(startMark);
+                                insertRange.collapse(true);
+
+                                const frag = document.createDocumentFragment();
+                                const lines = String(ctx.plainText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+                                let lastNode = null;
+                                lines.forEach((line, idx) => {
+                                    if (idx > 0) {
+                                        const br = document.createElement('br');
+                                        frag.appendChild(br);
+                                        lastNode = br;
+                                    }
+                                    if (line.length > 0) {
+                                        const tn = document.createTextNode(line);
+                                        frag.appendChild(tn);
+                                        lastNode = tn;
+                                    }
+                                });
+                                insertRange.insertNode(frag);
+
+                                ed.focus({ preventScroll: true });
+                                const sel = window.getSelection();
+                                if (sel && lastNode && lastNode.isConnected) {
+                                    const caret = document.createRange();
+                                    if (lastNode.nodeType === 3) {
+                                        caret.setStart(lastNode, lastNode.textContent.length);
+                                    } else {
+                                        caret.setStartAfter(lastNode);
+                                    }
+                                    caret.collapse(true);
+                                    sel.removeAllRanges();
+                                    sel.addRange(caret);
+                                }
+                                clearMarkers(ed);
+                                this.hidePasteModePill();
+                                this.saveEditorSelection(ctx.editorId);
+                                this.syncEditorContentBuffer(ctx.editorId);
+                                this.syncActiveComposeSessionFromDOM();
+                                return;
+                            }
+                        }
+                        clearMarkers(ed);
+                    }, true);
+                }
+            },
+
             buildComposePayload() {
                 const fromEmail = document.getElementById('compFrom').value;
                 const acc = this.accounts.find(a => a.email === fromEmail) || this.accounts[0];
+                if (!acc) {
+                    this.toast('No connected sender account found');
+                    return null;
+                }
+
+                ['compTo', 'compCc', 'compBcc'].forEach(fid => this.commitPendingRecipientInput(fid));
                 const to = this.getRecipientFieldValue('compTo');
-                if (!to) { this.toast('Add at least one recipient in To'); return null; }
+                const cc = this.getRecipientFieldValue('compCc');
+                const bcc = this.getRecipientFieldValue('compBcc');
+                if (!to && !cc && !bcc) {
+                    this.toast('Add at least one recipient in To, Cc, or Bcc');
+                    return null;
+                }
+
+                const isForwardCompose = Boolean(this.composeFwdChain);
+                const origAcc = this.composeReplyMeta?.sourceThreadAccount
+                    || (this.composeReplyMeta?.compositeKey?.includes('::') ? this.composeReplyMeta.compositeKey.split('::')[0] : acc.email);
+                const sameAccAsThread = !origAcc || origAcc.toLowerCase() === acc.email.toLowerCase();
+
                 return {
                     fromEmail: acc.email,
                     fromName: acc.displayName,
-                    to,
-                    cc: this.getRecipientFieldValue('compCc'),
-                    bcc: this.getRecipientFieldValue('compBcc'),
+                    to: to || cc || bcc,
+                    cc: to ? cc : (cc ? '' : ''),
+                    bcc: (!to && !cc) ? '' : bcc,
                     subject: document.getElementById('compSubject').value.trim() || '(No Subject)',
                     htmlBody: this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor').innerHTML.trim()),
-                    attachments: [...this.composeAtts],
-                    threadId: this.composeReplyMeta?.threadId || null,
-                    draftId: this.composeReplyMeta?.draftId || null,
-                    draftMessageId: this.composeReplyMeta?.draftMessageId || null,
-                    compositeKey: this.composeReplyMeta?.compositeKey || null,
-                    inReplyTo: this.composeReplyMeta?.inReplyTo || '',
-                    references: this.composeReplyMeta?.references || '',
-                    quotedReplyHtml: this.composeReplyMeta?.quotedReplyHtml || ''
+                    attachments: this.composeAtts.map(a => ({ ...a })),
+                    threadId: (!isForwardCompose && sameAccAsThread) ? (this.composeReplyMeta?.threadId || null) : null,
+                    draftId: sameAccAsThread ? (this.composeReplyMeta?.draftId || null) : null,
+                    draftMessageId: sameAccAsThread ? (this.composeReplyMeta?.draftMessageId || null) : null,
+                    compositeKey: sameAccAsThread ? (this.composeReplyMeta?.compositeKey || null) : null,
+                    inReplyTo: isForwardCompose ? '' : (this.composeReplyMeta?.inReplyTo || ''),
+                    references: isForwardCompose ? '' : (this.composeReplyMeta?.references || ''),
+                    quotedReplyHtml: isForwardCompose ? '' : (this.composeReplyMeta?.quotedReplyHtml || '')
                 };
             },
 
@@ -2077,8 +2625,12 @@ export const signaturesComposeMethods = {
                 const payload = this.buildComposePayload();
                 if (!payload) return;
                 this.closeCompose();
-                if (payload.attachments?.some(a => !a.base64Data)) {
-                    payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
+                try {
+                    if (payload.attachments?.length) {
+                        payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
+                    }
+                } catch (_) {
+                    payload.attachments = (payload.attachments || []).map(a => this.sanitizeAttachmentForMime(a)).filter(Boolean);
                 }
                 this.queueSendWithUndo(payload);
             },
@@ -2339,43 +2891,97 @@ export const signaturesComposeMethods = {
                 });
             },
 
+            async sendGmailMimePayload(email, rawBase64Url, threadId = null) {
+                const sendViaMultipartUpload = async (useThreadId) => {
+                    const acc = this.accounts.find(a => a.email === email);
+                    if (!acc) throw new Error('Account missing');
+                    const rfc822Text = (() => {
+                        const stdB64 = String(rawBase64Url || '').replace(/-/g, '+').replace(/_/g, '/');
+                        const pad = (4 - (stdB64.length % 4)) % 4;
+                        return atob(stdB64 + '='.repeat(pad));
+                    })();
+                    const bytes = new Uint8Array(rfc822Text.length);
+                    for (let i = 0; i < rfc822Text.length; i++) bytes[i] = rfc822Text.charCodeAt(i);
+
+                    const boundary = 'pm_upload_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+                    const metaJson = JSON.stringify(useThreadId ? { threadId: useThreadId } : {});
+                    const enc = new TextEncoder();
+                    const headBytes = enc.encode(
+                        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metaJson}\r\n--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n`
+                    );
+                    const tailBytes = enc.encode(`\r\n--${boundary}--`);
+                    const bodyBlob = new Blob([headBytes, bytes, tailBytes], { type: `multipart/related; boundary=${boundary}` });
+
+                    const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart', {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${acc.accessToken}`,
+                            'Content-Type': `multipart/related; boundary=${boundary}`
+                        },
+                        body: bodyBlob
+                    });
+                    const txt = await res.text();
+                    if (!res.ok) throw new Error(txt || `Upload HTTP ${res.status}`);
+                    return txt ? JSON.parse(txt) : {};
+                };
+
+                // Use Gmail 25MB multipart upload endpoint automatically whenever MIME exceeds 3.8MB base64url
+                if (rawBase64Url.length > 3800000) {
+                    try {
+                        return await sendViaMultipartUpload(threadId);
+                    } catch (err) {
+                        if (threadId) return await sendViaMultipartUpload(null);
+                        throw err;
+                    }
+                }
+
+                const msgBody = threadId ? { raw: rawBase64Url, threadId } : { raw: rawBase64Url };
+                try {
+                    return await this.gmailReq(email, '/messages/send', {
+                        method: 'POST',
+                        timeoutMs: 60000,
+                        body: JSON.stringify(msgBody)
+                    });
+                } catch (err) {
+                    // Retry without threadId or via multipart upload if standard JSON endpoint rejected threadId or payload size
+                    if (threadId) {
+                        try {
+                            return await this.gmailReq(email, '/messages/send', {
+                                method: 'POST',
+                                timeoutMs: 60000,
+                                body: JSON.stringify({ raw: rawBase64Url })
+                            });
+                        } catch (_) {}
+                    }
+                    return await sendViaMultipartUpload(threadId).catch(async () => {
+                        if (threadId) return await sendViaMultipartUpload(null);
+                        throw err;
+                    });
+                }
+            },
+
             async dispatchRawEmail(payload, optHandle = null, opts = {}) {
                 try {
-                    if (payload.attachments?.some(a => !a.base64Data)) {
+                    if (payload.attachments?.length) {
                         payload.attachments = await this.hydrateAttachmentsList(payload.attachments, payload.fromEmail);
                     }
                     const raw = buildMimeRaw(payload);
-                    const msgBody = payload.threadId ? { raw, threadId: payload.threadId } : { raw };
 
                     let resolvedDraftId = payload.draftId || null;
                     if (!resolvedDraftId && payload.draftMessageId) {
                         resolvedDraftId = await this.resolveGmailDraftId(payload.fromEmail, payload.draftMessageId, payload.threadId);
                     }
 
-                    let sentRes = null;
+                    // Always transmit our freshly built MIME (so edited/removed attachments are 100% honored) and clean up any old Gmail draft afterward
+                    const sentRes = await this.sendGmailMimePayload(payload.fromEmail, raw, payload.threadId || null);
+
                     if (resolvedDraftId) {
-                        // Send draft via /drafts/send so Gmail atomically removes it from Drafts & places it in Sent
-                        try {
-                            const draftResp = await this.gmailReq(payload.fromEmail, '/drafts/send', {
-                                method: 'POST',
-                                body: JSON.stringify({ id: resolvedDraftId, message: msgBody })
-                            });
-                            sentRes = draftResp?.message || draftResp;
-                        } catch (_) {
-                            sentRes = await this.gmailReq(payload.fromEmail, '/messages/send', {
-                                method: 'POST', body: JSON.stringify(msgBody)
-                            });
-                            await this.gmailReq(payload.fromEmail, `/drafts/${encodeURIComponent(resolvedDraftId)}`, { method: 'DELETE' }).catch(() => {});
-                        }
+                        this.gmailReq(payload.fromEmail, `/drafts/${encodeURIComponent(resolvedDraftId)}`, { method: 'DELETE' }).catch(() => {});
                         this.invalidateDraftCaches(payload.fromEmail);
                         if (payload.compositeKey && this.currentFolder === 'drafts') {
                             this.purgeThreadLocally(payload.compositeKey);
                             this.renderAll();
                         }
-                    } else {
-                        sentRes = await this.gmailReq(payload.fromEmail, '/messages/send', {
-                            method: 'POST', body: JSON.stringify(msgBody)
-                        });
                     }
 
                     if (optHandle) {
