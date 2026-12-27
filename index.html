@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v71)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v72)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=71">
+    <link rel="stylesheet" href="./css/styles.css?v=72">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -302,6 +302,10 @@
                     </div>
                 </div>
 
+                <button type="button" onclick="app.quickOpenSaveSnippetFromWorkspace()" class="px-2.5 py-1.5 rounded-xl bg-brand-50/90 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors" title="Create or Save Snippet Format">
+                    <i class="ph-bold ph-plus text-[11px]"></i><span class="hidden sm:inline">Save Snippet</span>
+                </button>
+
                 <button onclick="app.openContactsModal()" class="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Contacts &amp; Mail Groups">
                     <i class="ph ph-address-book text-lg"></i>
                 </button>
@@ -388,20 +392,34 @@
                 </div>
 
                 <!-- Expanded Sidebar Navigation -->
-                <nav id="sidebarExpandedNav" class="flex-1 overflow-y-auto px-2.5 space-y-4 pb-4">
+                <nav id="sidebarExpandedNav" class="flex-1 overflow-y-auto px-2.5 space-y-3.5 pb-4">
                     <div>
-                        <div class="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Mailboxes</div>
+                        <button type="button" onclick="app.toggleFolderSectionCollapse('system')" class="w-full px-2.5 py-0.5 mb-1 rounded-lg flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors" title="Minimize or expand Mailboxes list">
+                            <span class="flex items-center gap-1.5"><i id="sysFoldersCollapseIcon" class="ph-bold ph-caret-down text-[10px]"></i><span>Mailboxes</span></span>
+                            <span id="sysFoldersCollapsedHint" class="hidden text-[9.5px] font-semibold text-slate-400">Hidden</span>
+                        </button>
                         <ul id="systemFolderList" class="space-y-0.5"></ul>
                     </div>
 
                     <div>
-                        <div class="px-2.5 mb-1.5 flex items-center justify-between">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Custom Folders</span>
-                            <button onclick="app.openNewFolderModal()" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-slate-800 flex items-center gap-1 transition-colors">
+                        <div class="px-2.5 mb-1.5 flex items-center justify-between gap-1">
+                            <button type="button" onclick="app.toggleFolderSectionCollapse('custom')" class="py-0.5 pr-1.5 rounded-lg flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors" title="Minimize or expand Custom Folders list">
+                                <i id="customFoldersCollapseIcon" class="ph-bold ph-caret-down text-[10px]"></i>
+                                <span>Custom Folders</span>
+                                <span id="customFoldersCollapsedCount" class="hidden px-1.5 py-0.1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[9.5px] font-bold text-slate-500 dark:text-slate-300">0</span>
+                            </button>
+                            <button type="button" onclick="app.openNewFolderModal()" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-slate-800 flex items-center gap-1 transition-colors">
                                 <i class="ph-bold ph-plus text-[10px]"></i><span>New</span>
                             </button>
                         </div>
                         <ul id="customFolderList" class="space-y-0.5"></ul>
+                    </div>
+
+                    <!-- + Save Snippet Action Before Contacts Section -->
+                    <div class="px-1">
+                        <button type="button" onclick="app.quickOpenSaveSnippetFromWorkspace()" class="w-full py-1.5 px-2.5 rounded-xl bg-brand-50/90 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors" title="Create or Save Snippet Format">
+                            <i class="ph-bold ph-plus text-xs"></i><span>Save Snippet</span>
+                        </button>
                     </div>
 
                     <!-- Contacts & Mail Groups Sidebar Section -->
@@ -888,7 +906,7 @@
                 <div id="composeFooterBar" class="shrink-0 px-4 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
                         <div class="inline-flex rounded-xl overflow-hidden shadow-sm">
-                            <button onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                            <button type="button" onclick="app.sendCompose()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5">
                                 <i class="ph-bold ph-paper-plane-right"></i><span>Send</span>
                             </button>
                             <button onclick="app.openScheduleModal('compose')" class="px-2.5 py-2 bg-brand-700 hover:bg-brand-800 text-white border-l border-brand-500/40 text-xs" title="Schedule Send">
@@ -1057,6 +1075,7 @@
                                 <div id="snCcChips" class="contents"></div>
                                 <input id="snCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
                             </div>
+                            <button type="button" onclick="app.openContactsModal('snCc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Cc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                         </div>
                         <div class="flex items-start gap-1.5">
                             <span class="w-10 pt-1.5 text-slate-400 shrink-0">Bcc</span>
@@ -1064,6 +1083,7 @@
                                 <div id="snBccChips" class="contents"></div>
                                 <input id="snBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Bcc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
                             </div>
+                            <button type="button" onclick="app.openContactsModal('snBcc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Bcc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                         </div>
                     </div>
                 </div>
@@ -1628,6 +1648,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=71"></script>
+    <script type="module" src="./js/main.js?v=72"></script>
 </body>
 </html>
