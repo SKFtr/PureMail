@@ -2162,6 +2162,18 @@ html.dark #tblHoverGrid .pm-tbl-pick-cell.pm-tbl-cell-active {
     animation: pmAttFocusPulse 1.1s ease-out 2;
 }
 
+
+/* =========================================================================
+   v72: Flush First Line in Compose / Reply Editors (No Blank Space Before Saved Snippets)
+   ========================================================================= */
+.rich-editor > :first-child {
+    margin-top: 0 !important;
+}
+.rich-editor p {
+    margin-top: 0;
+    margin-bottom: 0.35rem;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {
