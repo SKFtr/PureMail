@@ -1055,7 +1055,7 @@ export const tasksSettingsMethods = {
                     const parsed = rawFb ? JSON.parse(rawFb) : (this.fbConfig || DEFAULT_FIREBASE_CONFIG);
                     if (!parsed?.apiKey) throw new Error('Missing apiKey');
                     this.fbConfig = parsed;
-                    this.oauthClientId = (document.getElementById('oauthClientIdIn')?.value || '').trim();
+                    this.oauthClientId = (document.getElementById('oauthClientIdIn')?.value || '').trim() || (this.getEffectiveOAuthClientId ? this.getEffectiveOAuthClientId() : '');
                     const rawWUrl = (document.getElementById('workerUrlIn')?.value || '').trim();
                     this.workerUrl = this.normalizeWorkerUrl ? this.normalizeWorkerUrl(rawWUrl) : rawWUrl.replace(/\/+$/, '');
                     this.workerSecret = (document.getElementById('workerSecretIn')?.value || '').trim();
@@ -1154,7 +1154,9 @@ export const tasksSettingsMethods = {
             openModal(id) {
                 if (id === 'setupModal') {
                     if (!this.oauthClientId) {
-                        this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                        this.oauthClientId = this.getEffectiveOAuthClientId
+                            ? this.getEffectiveOAuthClientId()
+                            : (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
                     }
                     if (!this.workerUrl) {
                         this.workerUrl = (localStorage.getItem('pm_cf_worker_url_v1') || getCookieBackup('pm_wurl_bak') || '').trim().replace(/\/+$/, '');

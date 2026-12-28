@@ -3,13 +3,13 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
-import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=71';
+import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
 import { mailboxSyncMethods } from './mailbox-sync.js?v=70';
 import { uiReaderMethods } from './ui-reader.js?v=72';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=72';
 import { actionsNavigationMethods } from './actions-navigation.js?v=70';
 import { signaturesComposeMethods } from './signatures-compose.js?v=72';
-import { tasksSettingsMethods } from './tasks-settings.js?v=71';
+import { tasksSettingsMethods } from './tasks-settings.js?v=73';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
@@ -294,11 +294,22 @@ export const app = {
                 this.savePrefs(true);
             },
 
+            getEffectiveOAuthClientId() {
+                const stored = (this.oauthClientId || localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                if (stored) return stored;
+                const activeProj = this.fbConfig?.projectId || DEFAULT_FIREBASE_CONFIG.projectId;
+                const activeSender = String(this.fbConfig?.messagingSenderId || DEFAULT_FIREBASE_CONFIG.messagingSenderId || '');
+                if (activeProj === 'webmail-01' || activeSender === '801311674379') {
+                    return '801311674379-81r2b0vdh0thl2iu3q71j1qn2skcgnur.apps.googleusercontent.com';
+                }
+                return '';
+            },
+
             syncSettingsInputsUI() {
                 const fbIn = document.getElementById('firebaseJsonIn');
                 if (fbIn) fbIn.value = JSON.stringify(this.fbConfig, null, 2);
                 const cidIn = document.getElementById('oauthClientIdIn');
-                if (cidIn) cidIn.value = this.oauthClientId || '';
+                if (cidIn) cidIn.value = this.getEffectiveOAuthClientId();
                 const wUrlIn = document.getElementById('workerUrlIn');
                 if (wUrlIn) wUrlIn.value = this.workerUrl || '';
                 const wSecIn = document.getElementById('workerSecretIn');
@@ -327,7 +338,7 @@ export const app = {
                     }
                 } catch (_) {}
                 try {
-                    this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
+                    this.oauthClientId = this.getEffectiveOAuthClientId();
                     this.workerUrl = (localStorage.getItem('pm_cf_worker_url_v1') || getCookieBackup('pm_wurl_bak') || '').trim().replace(/\/+$/, '');
                     this.workerSecret = (localStorage.getItem('pm_cf_worker_sec_v1') || getCookieBackup('pm_wsec_bak') || '').trim();
                     const cachedLinked = JSON.parse(localStorage.getItem('pm_cf_worker_accs_v1') || '[]');

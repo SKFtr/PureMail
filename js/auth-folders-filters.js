@@ -31,44 +31,201 @@ export const authFoldersFiltersMethods = {
                     try {
                         const cred = GoogleAuthProvider.credential(acc.idToken || null, acc.accessToken || null);
                         await signInWithCredential(slot.auth, cred);
-                    } catch (_) {}
+                    } catch (_) {
+                        if (acc.idToken && acc.accessToken) {
+                            try {
+                                await signInWithCredential(slot.auth, GoogleAuthProvider.credential(null, acc.accessToken));
+                            } catch (_) {}
+                        }
+                    }
                 }
                 return slot.auth.currentUser ? slot : null;
             },
 
+            async ensureGoogleIdentitySdk() {
+                if (window.google?.accounts?.oauth2) return true;
+                if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+                    const s = document.createElement('script');
+                    s.src = 'https://accounts.google.com/gsi/client';
+                    s.async = true;
+                    document.head.appendChild(s);
+                }
+                const deadline = Date.now() + 8000;
+                while (Date.now() < deadline) {
+                    if (window.google?.accounts?.oauth2) return true;
+                    await sleep(80);
+                }
+                return Boolean(window.google?.accounts?.oauth2);
+            },
+
+            requestGoogleOAuthTokenDirect(clientId, hintEmail = '', promptMode = null) {
+                return new Promise((resolve, reject) => {
+                    let settled = false;
+                    const finish = (err, resp) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        if (err) reject(err);
+                        else resolve(resp);
+                    };
+                    const timer = setTimeout(() => {
+                        finish(new Error('Google sign-in timed out. Please try again.'));
+                    }, 180000);
+
+                    try {
+                        const effectivePrompt = promptMode !== null
+                            ? promptMode
+                            : (hintEmail ? '' : 'select_account');
+                        const tc = google.accounts.oauth2.initTokenClient({
+                            client_id: clientId,
+                            scope: SCOPES,
+                            ...(hintEmail ? { hint: hintEmail } : {}),
+                            prompt: effectivePrompt,
+                            error_callback: (err) => {
+                                if (err?.type === 'popup_failed_to_open') {
+                                    finish(new Error('Sign-in popup was blocked by the browser. Please allow popups for this site and click Sign in with Google again.'));
+                                } else if (err?.type === 'popup_closed') {
+                                    finish(new Error('Sign-in window was closed before completing login.'));
+                                } else {
+                                    finish(new Error(err?.message || 'Google OAuth popup could not complete.'));
+                                }
+                            },
+                            callback: (resp) => {
+                                if (resp?.error) {
+                                    finish(new Error(resp.error_description || resp.error));
+                                    return;
+                                }
+                                if (!resp?.access_token) {
+                                    finish(new Error('No Gmail OAuth access token returned.'));
+                                    return;
+                                }
+                                finish(null, resp);
+                            }
+                        });
+                        tc.requestAccessToken({
+                            prompt: effectivePrompt,
+                            ...(hintEmail ? { hint: hintEmail } : {})
+                        });
+                    } catch (e) {
+                        finish(e);
+                    }
+                });
+            },
+
+            async fetchGoogleProfileFromAccessToken(accessToken) {
+                let email = '';
+                let displayName = '';
+                let photoURL = '';
+
+                for (const ep of ['https://www.googleapis.com/oauth2/v3/userinfo', 'https://www.googleapis.com/oauth2/v2/userinfo']) {
+                    try {
+                        const r = await fetch(ep, { headers: { Authorization: `Bearer ${accessToken}` } });
+                        if (r.ok) {
+                            const d = await r.json();
+                            email = (d.email || email || '').trim();
+                            displayName = (d.name || displayName || '').trim();
+                            photoURL = normalizePhotoUrl(d.picture || photoURL || '');
+                            if (email) break;
+                        }
+                    } catch (_) {}
+                }
+
+                if (!email) {
+                    const prof = await fetch(`${GMAIL_BASE}/profile`, {
+                        headers: { Authorization: `Bearer ${accessToken}` }
+                    }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+                    if (prof?.emailAddress) email = String(prof.emailAddress).trim();
+                }
+
+                if (!email) throw new Error('Could not verify Google account email address.');
+                return {
+                    email,
+                    displayName: displayName || email.split('@')[0],
+                    photoURL
+                };
+            },
+
             async signInAccount(hintEmail = '') {
-                document.getElementById('loginBanner').classList.add('hidden');
+                const banner = document.getElementById('loginBanner');
+                banner?.classList.add('hidden');
                 this.closeAllPopovers();
                 try {
-                    const tempKey = hintEmail ? hintEmail.toLowerCase() : `new_${Date.now()}`;
-                    const popupSlot = this.getSlot(tempKey);
-                    const provider = new GoogleAuthProvider();
-                    SCOPES.split(' ').forEach(s => provider.addScope(s));
-                    provider.setCustomParameters(hintEmail ? { login_hint: hintEmail } : { prompt: 'select_account' });
+                    const clientId = (this.getEffectiveOAuthClientId
+                        ? this.getEffectiveOAuthClientId()
+                        : (this.oauthClientId || '801311674379-81r2b0vdh0thl2iu3q71j1qn2skcgnur.apps.googleusercontent.com')).trim();
 
-                    const res = await signInWithPopup(popupSlot.auth, provider);
-                    const cred = GoogleAuthProvider.credentialFromResult(res);
-                    if (!cred?.accessToken) throw new Error('No Gmail OAuth accessToken returned.');
+                    let accessToken = '';
+                    let idToken = '';
+                    let expiresInSec = 3500;
+                    let email = '';
+                    let displayName = '';
+                    let detectedPhoto = '';
 
-                    const email = res.user.email;
-                    // Permanently persist Firebase Auth session on the canonical email slot so reloads NEVER lose slot.auth.currentUser!
-                    const canonicalSlot = this.getSlot(email);
-                    if (canonicalSlot !== popupSlot) {
+                    // Keep popup invocation synchronous in the click gesture whenever GIS is already loaded
+                    const gisReadyNow = Boolean(window.google?.accounts?.oauth2);
+                    const gisAvailable = gisReadyNow || (clientId ? await this.ensureGoogleIdentitySdk() : false);
+
+                    if (clientId && gisAvailable) {
+                        const tokResp = await this.requestGoogleOAuthTokenDirect(clientId, hintEmail);
+                        accessToken = tokResp.access_token;
+                        expiresInSec = Number(tokResp.expires_in || 3500);
+
+                        const prof = await this.fetchGoogleProfileFromAccessToken(accessToken);
+                        email = prof.email;
+                        displayName = prof.displayName;
+                        detectedPhoto = prof.photoURL;
+
+                        if (!this.oauthClientId) {
+                            this.oauthClientId = clientId;
+                        }
+
+                        // Bind live Google OAuth accessToken into Firebase Auth slot for Firestore sync (uses zero client secret)
+                        const canonicalSlot = this.getSlot(email);
                         try {
-                            await signInWithCredential(canonicalSlot.auth, cred);
-                            await signOut(popupSlot.auth).catch(() => {});
+                            const fbCred = GoogleAuthProvider.credential(null, accessToken);
+                            const fbRes = await signInWithCredential(canonicalSlot.auth, fbCred);
+                            if (!detectedPhoto && fbRes?.user?.photoURL) {
+                                detectedPhoto = normalizePhotoUrl(fbRes.user.photoURL);
+                            }
+                            if ((!displayName || displayName === email.split('@')[0]) && fbRes?.user?.displayName) {
+                                displayName = fbRes.user.displayName;
+                            }
                         } catch (_) {}
+                    } else {
+                        const tempKey = hintEmail ? hintEmail.toLowerCase() : `new_${Date.now()}`;
+                        const popupSlot = this.getSlot(tempKey);
+                        const provider = new GoogleAuthProvider();
+                        SCOPES.split(' ').forEach(s => provider.addScope(s));
+                        provider.setCustomParameters(hintEmail ? { login_hint: hintEmail } : { prompt: 'select_account' });
+
+                        const res = await signInWithPopup(popupSlot.auth, provider);
+                        const cred = GoogleAuthProvider.credentialFromResult(res);
+                        if (!cred?.accessToken) throw new Error('No Gmail OAuth accessToken returned.');
+
+                        accessToken = cred.accessToken;
+                        idToken = cred.idToken || '';
+                        email = res.user.email;
+                        displayName = res.user.displayName || res.user.providerData?.[0]?.displayName || email.split('@')[0];
+                        detectedPhoto = normalizePhotoUrl(res.user.photoURL || res.user.providerData?.[0]?.photoURL || res._tokenResponse?.photoUrl || '');
+
+                        const canonicalSlot = this.getSlot(email);
+                        if (canonicalSlot !== popupSlot) {
+                            try {
+                                await signInWithCredential(canonicalSlot.auth, cred);
+                                await signOut(popupSlot.auth).catch(() => {});
+                            } catch (_) {}
+                        }
                     }
 
                     const idx = this.accounts.findIndex(a => a.email.toLowerCase() === email.toLowerCase());
-                    const detectedPhoto = normalizePhotoUrl(res.user.photoURL || res.user.providerData?.[0]?.photoURL || res._tokenResponse?.photoUrl || (idx >= 0 ? this.accounts[idx].photoURL : ''));
+                    if (!detectedPhoto && idx >= 0) detectedPhoto = this.accounts[idx].photoURL || '';
                     const accObj = {
                         email,
-                        displayName: res.user.displayName || res.user.providerData?.[0]?.displayName || email.split('@')[0],
+                        displayName: displayName || (idx >= 0 ? this.accounts[idx].displayName : email.split('@')[0]),
                         photoURL: detectedPhoto,
-                        accessToken: cred.accessToken,
-                        idToken: cred.idToken || '',
-                        expiresAt: Date.now() + 55 * 60 * 1000,
+                        accessToken,
+                        idToken,
+                        expiresAt: Date.now() + Math.max(300, expiresInSec - 60) * 1000,
                         colorIdx: idx >= 0 ? this.accounts[idx].colorIdx : this.accounts.length,
                         unread: idx >= 0 ? (this.accounts[idx].unread || 0) : 0
                     };
@@ -85,35 +242,40 @@ export const authFoldersFiltersMethods = {
                     this.savePrefs(false);
                     this.completedViews.clear();
                     this.saveAccounts(false);
-                    document.getElementById('topAlertBanner').classList.add('hidden');
+                    document.getElementById('topAlertBanner')?.classList.add('hidden');
 
-                    // Restore Tasks, Settings (prefs & theme), Google OAuth Web Client ID, Folders, Filters & Signatures from Cloud immediately upon login!
-                    await this.loadCloudMeta(email);
+                    // Restore Tasks, Settings (prefs & theme), Google OAuth Web Client ID, Cloud Worker, Folders, Filters & Signatures from Cloud immediately upon login!
+                    await this.loadCloudMeta(email).catch(() => {});
 
                     this.applySidebarState();
                     this.updateShellVisibility();
                     this.fetchUserPhotos();
                     this.syncGmailLabelsWithCustomFolders();
+                    this.enforceActiveFiltersAcrossLoadedThreads?.();
                     this.refreshAttachmentIdsIndex();
                     this.autoSyncAllMailContacts(false);
                     await this.loadCurrentMailbox(true);
                     this.toast(`Connected ${email}`);
                 } catch (err) {
-                    const msg = err.code === 'auth/unauthorized-domain'
-                        ? `Domain "${location.hostname || 'preview-iframe'}" is not authorized in Firebase Auth yet. Add this domain under Firebase Console → Authentication → Settings → Authorized domains.`
-                        : `Sign-in error: ${err.message}`;
-                    const b = document.getElementById('loginBanner');
-                    b.textContent = msg; b.classList.remove('hidden');
+                    const rawMsg = String(err?.message || err || 'Sign-in failed');
+                    const msg = err?.code === 'auth/unauthorized-domain'
+                        ? `Domain "${location.hostname || 'current host'}" is not authorized yet. Add this origin in Google Cloud Console → OAuth Web Client → Authorized JavaScript origins.`
+                        : `Sign-in error: ${rawMsg}`;
+                    if (banner) {
+                        banner.textContent = msg;
+                        banner.classList.remove('hidden');
+                    }
                     this.toast(msg);
                 }
             },
 
             silentRenewToken(acc) {
                 if (!acc?.email) return Promise.resolve(false);
-                if (!this.oauthClientId) {
-                    this.oauthClientId = (localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '').trim();
-                }
-                if (!this.oauthClientId || !window.google?.accounts?.oauth2) return Promise.resolve(false);
+                const clientId = (this.getEffectiveOAuthClientId
+                    ? this.getEffectiveOAuthClientId()
+                    : (this.oauthClientId || localStorage.getItem(KEYS.CLIENT_ID) || getCookieBackup('pm_cid_bak') || '')).trim();
+                if (!clientId || !window.google?.accounts?.oauth2) return Promise.resolve(false);
+                this.oauthClientId = clientId;
                 if (!this._renewInFlight) this._renewInFlight = new Map();
                 if (this._renewInFlight.has(acc.email)) return this._renewInFlight.get(acc.email);
 
@@ -128,7 +290,7 @@ export const authFoldersFiltersMethods = {
                     const timeoutId = setTimeout(() => finish(false), 12000);
                     try {
                         const tc = google.accounts.oauth2.initTokenClient({
-                            client_id: this.oauthClientId,
+                            client_id: clientId,
                             scope: SCOPES,
                             hint: acc.email,
                             prompt: '',

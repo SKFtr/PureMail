@@ -13,6 +13,8 @@ export const DEFAULT_FIREBASE_CONFIG = {
     measurementId: "G-SPKC4RVGTR"
 };
 
+export const DEFAULT_OAUTH_CLIENT_ID = "801311674379-81r2b0vdh0thl2iu3q71j1qn2skcgnur.apps.googleusercontent.com";
+
 export const KEYS = {
     CFG: 'pm_fb_cfg_v3',
     CLIENT_ID: 'pm_oauth_cid_v3',
