@@ -4,12 +4,12 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=70';
-import { uiReaderMethods } from './ui-reader.js?v=72';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=72';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=74';
+import { uiReaderMethods } from './ui-reader.js?v=74';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=74';
 import { actionsNavigationMethods } from './actions-navigation.js?v=70';
-import { signaturesComposeMethods } from './signatures-compose.js?v=72';
-import { tasksSettingsMethods } from './tasks-settings.js?v=73';
+import { signaturesComposeMethods } from './signatures-compose.js?v=74';
+import { tasksSettingsMethods } from './tasks-settings.js?v=74';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
 (() => {
@@ -79,6 +79,7 @@ export const app = {
             replyMode: 'reply',
             inlineAtts: [],
             inlineFwdAtts: [],
+            inlineRemovedAttKeys: new Set(),
             composeAtts: [],
             composeRemovedAttKeys: new Set(),
             composeReplyMeta: {},
@@ -149,6 +150,7 @@ export const app = {
                 snoozed: {},
                 archivedIds: [],
                 manualInboxMsgIds: {},
+                forwardedOrigins: {},
                 tasks: [],
                 deletedTaskIds: [],
                 deletedFolderIds: [],
@@ -181,7 +183,7 @@ export const app = {
                 this.bindPaneResizer();
                 this.bindEmailAutocompleteInputs();
                 this.bindSnippetRecipientAutocomplete?.();
-                this.bindPastePlainTextPositionFix?.();
+                this.bindReliableEditorPaste?.();
                 this.renderColorPicker();
 
                 const handlePageExit = () => {
@@ -368,6 +370,7 @@ export const app = {
                             ...parsedM,
                             archivedIds: Array.isArray(parsedM.archivedIds) ? parsedM.archivedIds : (this.meta.archivedIds || []),
                             manualInboxMsgIds: (parsedM.manualInboxMsgIds && typeof parsedM.manualInboxMsgIds === 'object') ? parsedM.manualInboxMsgIds : (this.meta.manualInboxMsgIds || {}),
+                            forwardedOrigins: (parsedM.forwardedOrigins && typeof parsedM.forwardedOrigins === 'object') ? parsedM.forwardedOrigins : (this.meta.forwardedOrigins || {}),
                             tasks: Array.isArray(parsedM.tasks) ? parsedM.tasks : (this.meta.tasks || []),
                             deletedTaskIds: Array.isArray(parsedM.deletedTaskIds) ? parsedM.deletedTaskIds : [],
                             deletedFolderIds: Array.isArray(parsedM.deletedFolderIds) ? parsedM.deletedFolderIds : [],
@@ -517,6 +520,7 @@ export const app = {
                                 filterRules: (baseMeta.filterRules || []).filter(r => r && !mergedDelRules.includes(r.id)),
                                 snippets: (baseMeta.snippets || []).filter(s => s && !mergedDelSnippets.includes(s.id)),
                                 snippetsSeededV71: Boolean(this.meta.snippetsSeededV71 || vault.meta.snippetsSeededV71),
+                                forwardedOrigins: { ...(vault.meta.forwardedOrigins || {}), ...(this.meta.forwardedOrigins || {}) },
                                 archivedIds: mergedArchivedIds,
                                 deletedScheduledIds: mergedDelSched,
                                 deletedRuleIds: mergedDelRules,

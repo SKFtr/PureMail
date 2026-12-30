@@ -128,6 +128,13 @@ export const replyForwardExportMethods = {
                 const headingText = isFirstInChain
                     ? '---------- Forwarded message ---------'
                     : `---------- Reply from ${senderLabel} ---------`;
+                const genuineMsgAtts = (m.attachments || []).filter(a => a && !a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/')));
+                const origAttsHtml = genuineMsgAtts.length ? `
+                    <div class="pm-fwd-orig-atts" style="margin-top:4px;line-height:1.6;">
+                        <strong style="font-weight:600;color:#64748b;">Attachments:</strong>
+                        ${genuineMsgAtts.map(a => `<span class="pm-fwd-hist-att-chip" data-pm-hist-att="${esc(a.name)}" data-pm-hist-mid="${esc(m.id)}" style="display:inline-block;margin:1px 4px 1px 0;padding:1px 7px;border-radius:6px;border:1px solid #cbd5e1;background-color:#f8fafc;color:#334155;font-size:11px;font-weight:600;">&#128206; ${esc(a.name)}${a.size ? ` <span style="font-weight:400;color:#64748b;">(${esc(a.size)})</span>` : ''}</span>`).join('')}
+                    </div>
+                ` : '';
                 const removeBtnHtml = `
                     <span class="pm-fwd-ctrl" contenteditable="false" data-pm-remove-fwd="${esc(m.id)}" title="Cross out &amp; remove this reply from the forwarded message" style="float:right;margin:0 0 4px 8px;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.35;display:inline-flex;align-items:center;gap:4px;">
                         <span style="font-size:13px;line-height:1;">&times;</span><span>Remove</span>
@@ -143,6 +150,7 @@ export const replyForwardExportMethods = {
                             Subject: ${esc(m.subject || t.subject)}<br>
                             To: ${esc(m.to || t.accountEmail)}
                             ${m.cc ? `<br>Cc: ${esc(m.cc)}` : ''}
+                            ${origAttsHtml}
                         </div>
                         <div class="pm-fwd-item-body" style="clear:both;">${cleanMsgHtml}</div>
                     </div>
@@ -224,19 +232,21 @@ export const replyForwardExportMethods = {
                     });
                 });
                 if (editorId === 'inlineReplyEditor') {
+                    const removedInlineSet = this.inlineRemovedAttKeys instanceof Set ? this.inlineRemovedAttKeys : new Set();
                     this.inlineFwdAtts = this.inlineFwdAtts.filter(a => {
                         const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
+                        if (removedInlineSet.has(key) || (a._attUid && removedInlineSet.has(a._attUid))) return false;
                         return !allChainAttKeys.has(key) || keptAttKeys.has(key);
                     });
-                    // Re-add any restored message attachments not currently in inlineFwdAtts
+                    // Re-add any restored message attachments not currently in inlineFwdAtts (unless user explicitly deleted that file)
                     const existingKeys = new Set(this.inlineFwdAtts.map(a => `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`));
                     chain.items.forEach(it => {
                         if (!chain.removedIds.has(it.id)) {
                             (it.attachments || []).forEach(a => {
                                 const key = `${a.messageId || ''}::${a.attachmentId || ''}::${a.name || ''}`;
-                                if (!existingKeys.has(key)) {
+                                if (!existingKeys.has(key) && !removedInlineSet.has(key) && !(a._attUid && removedInlineSet.has(a._attUid))) {
                                     existingKeys.add(key);
-                                    this.inlineFwdAtts.push(a);
+                                    this.inlineFwdAtts.push({ ...a });
                                 }
                             });
                         }
@@ -438,6 +448,7 @@ export const replyForwardExportMethods = {
                 document.getElementById('inlineFromHint').textContent = `From: ${t.accountEmail}`;
 
                 if (mode === 'forward') {
+                    this.inlineRemovedAttKeys = new Set();
                     fwdFields.classList.remove('hidden');
                     sendLbl.textContent = isMsgScoped ? 'Forward Message' : 'Forward Conversation';
                     if (targetHint) targetHint.textContent = isMsgScoped ? `Forwarding message from ${targetMsg.senderName || targetMsg.senderEmail}` : 'Forwarding conversation';
@@ -453,7 +464,19 @@ export const replyForwardExportMethods = {
                             if (!fullT || this.replyMode !== 'forward' || this.activeKey !== fullT.compositeKey) return;
                             this.replaceThreadEverywhere(fullT);
                             const freshTarget = this.getInlineTargetMessage(fullT);
-                            ed.innerHTML = this.buildForwardedThreadHtml(fullT, isMsgScoped ? freshTarget : null);
+                            // Preserve any intro text typed above .pm-fwd-history before full thread finished hydrating
+                            const typedLeadDoc = new DOMParser().parseFromString(ed.innerHTML, 'text/html');
+                            typedLeadDoc.querySelectorAll('[data-pm-sig], .pm-fwd-history').forEach(n => n.remove());
+                            const hasTypedIntro = Boolean(typedLeadDoc.body.textContent?.trim() || typedLeadDoc.body.querySelector('img, table'));
+                            const rebuiltHtml = this.buildForwardedThreadHtml(fullT, isMsgScoped ? freshTarget : null);
+                            if (hasTypedIntro) {
+                                const rDoc = new DOMParser().parseFromString(rebuiltHtml, 'text/html');
+                                const firstP = rDoc.body.firstElementChild;
+                                if (firstP && firstP.tagName === 'P' && !firstP.textContent.trim()) firstP.remove();
+                                ed.innerHTML = typedLeadDoc.body.innerHTML + rDoc.body.innerHTML;
+                            } else {
+                                ed.innerHTML = rebuiltHtml;
+                            }
                             this.inlineFwdAtts = [];
                             this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
                             this.inlineFwdAtts = this.inlineFwdAtts.map(a => ({ ...a, sourceAccountEmail: a.sourceAccountEmail || fullT.accountEmail }));
@@ -509,6 +532,23 @@ export const replyForwardExportMethods = {
                 event.target.value = '';
             },
 
+            removeInlineAttachment(kind, idx) {
+                if (kind === 'fwd') {
+                    const removed = this.inlineFwdAtts[idx];
+                    if (removed) {
+                        if (!(this.inlineRemovedAttKeys instanceof Set)) this.inlineRemovedAttKeys = new Set();
+                        if (removed._attUid) this.inlineRemovedAttKeys.add(removed._attUid);
+                        if (removed.messageId || removed.attachmentId || removed.name) {
+                            this.inlineRemovedAttKeys.add(`${removed.messageId || ''}::${removed.attachmentId || ''}::${removed.name || ''}`);
+                        }
+                        this.inlineFwdAtts.splice(idx, 1);
+                    }
+                } else {
+                    this.inlineAtts.splice(idx, 1);
+                }
+                this.renderInlineFwdAtts();
+            },
+
             renderInlineFwdAtts(opts = {}) {
                 const wrap = document.getElementById('inlineFwdAtts');
                 if (!wrap) return;
@@ -523,7 +563,7 @@ export const replyForwardExportMethods = {
                         <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="truncate max-w-[170px] font-medium hover:underline text-left">${esc(a.name)}</button>
                         <span class="text-[10px] text-slate-400">(${esc(a.size || '')})</span>
                         <button type="button" onclick="app.previewDraftAttachment('${kind}', ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">Show</button>
-                        <button type="button" onclick="${kind === 'fwd' ? `app.inlineFwdAtts.splice(${idx},1)` : `app.inlineAtts.splice(${idx},1)`};app.renderInlineFwdAtts()" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
+                        <button type="button" onclick="app.removeInlineAttachment('${kind}', ${idx})" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove"><i class="ph-bold ph-x text-[10px]"></i></button>
                     </span>
                 `).join('');
 
@@ -2620,11 +2660,26 @@ export const replyForwardExportMethods = {
                         this.hydrateAttachmentBase64(t.accountEmail, a).catch(() => (a?.base64Data ? a : null))
                     ))).filter(a => a && a.base64Data);
                     const cleanAtts = [...hydratedAtts, ...this.inlineAtts].map(a => this.sanitizeAttachmentForMime ? this.sanitizeAttachmentForMime(a) : a).filter(Boolean);
-                    const baseSub = targetMsg.subject || t.subject || '';
+                    const rawBaseSub = (t.subject || targetMsg.subject || '').trim();
+                    const strippedSub = rawBaseSub.replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim();
+                    const fwdSubject = (strippedSub && strippedSub !== '(No Subject)') ? `Fwd: ${strippedSub}` : (rawBaseSub.toLowerCase().startsWith('fwd:') ? rawBaseSub : `Fwd: ${rawBaseSub}`);
+                    const fallbackMsgWithId = targetMsg.messageIdHeader
+                        ? targetMsg
+                        : ([...(t.messages || [])].reverse().find(m => m.messageIdHeader) || targetMsg);
+                    const refChain = [fallbackMsgWithId.referencesHeader, fallbackMsgWithId.messageIdHeader].filter(Boolean).join(' ');
                     return {
-                        fromEmail: acc.email, fromName: acc.displayName, to, cc, bcc,
-                        subject: baseSub.toLowerCase().startsWith('fwd:') ? baseSub : `Fwd: ${baseSub}`,
-                        htmlBody, attachments: cleanAtts, threadId: null
+                        fromEmail: acc.email,
+                        fromName: acc.displayName,
+                        to: to || cc || bcc,
+                        cc: to ? cc : '',
+                        bcc: (!to && !cc) ? '' : bcc,
+                        subject: fwdSubject,
+                        htmlBody,
+                        attachments: cleanAtts,
+                        threadId: t.id,
+                        sourceCompositeKey: t.compositeKey,
+                        inReplyTo: fallbackMsgWithId.messageIdHeader || '',
+                        references: refChain
                     };
                 }
 
@@ -2670,12 +2725,29 @@ export const replyForwardExportMethods = {
                 if (!t) return;
                 const mode = this.replyMode;
 
+                const wasMsgScoped = this.inlineReplyState?.scope === 'msg';
                 if (!t.fullLoaded || t.schemaV !== 2) {
                     const fullT = await this.fetchThreadSummary(t.accountEmail, t.id, 'full', true).catch(() => null);
                     if (fullT) {
                         this.replaceThreadEverywhere(fullT);
                         t = fullT;
                         if (mode === 'forward') {
+                            const inlineEd = document.getElementById('inlineReplyEditor');
+                            const freshTarget = this.getInlineTargetMessage(fullT);
+                            if (inlineEd) {
+                                const typedDoc = new DOMParser().parseFromString(inlineEd.innerHTML, 'text/html');
+                                typedDoc.querySelectorAll('[data-pm-sig], .pm-fwd-history').forEach(n => n.remove());
+                                const hasIntro = Boolean(typedDoc.body.textContent?.trim() || typedDoc.body.querySelector('img, table'));
+                                const rebuilt = this.buildForwardedThreadHtml(fullT, wasMsgScoped ? freshTarget : null);
+                                if (hasIntro) {
+                                    const rDoc = new DOMParser().parseFromString(rebuilt, 'text/html');
+                                    const firstP = rDoc.body.firstElementChild;
+                                    if (firstP && firstP.tagName === 'P' && !firstP.textContent.trim()) firstP.remove();
+                                    inlineEd.innerHTML = typedDoc.body.innerHTML + rDoc.body.innerHTML;
+                                } else {
+                                    inlineEd.innerHTML = rebuilt;
+                                }
+                            }
                             this.syncFwdAttachmentsAfterChainChange('inlineReplyEditor');
                         }
                     }
@@ -2684,6 +2756,7 @@ export const replyForwardExportMethods = {
                 const targetMsg = this.getInlineTargetMessage(t);
                 const rawEdHtml = document.getElementById('inlineReplyEditor').innerHTML;
                 const edHtml = this.serializeEditorHtmlForDelivery ? this.serializeEditorHtmlForDelivery(rawEdHtml) : rawEdHtml;
+                const carriedInlineRemovedKeys = [...(this.inlineRemovedAttKeys || [])];
                 const stampAtt = (a) => ({
                     ...a,
                     _attUid: a._attUid || `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -2694,8 +2767,8 @@ export const replyForwardExportMethods = {
                     ...this.inlineFwdAtts.map(stampAtt),
                     ...this.inlineAtts.map(stampAtt)
                 ];
-                if (mode === 'forward' && rawCarriedAtts.length === 0 && (!this.inlineFwdChain || !this.inlineFwdChain.items?.length)) {
-                    const srcMsgs = (this.inlineReplyState?.scope === 'msg' && targetMsg?.id) ? [targetMsg] : (t.messages || []);
+                if (mode === 'forward' && rawCarriedAtts.length === 0 && carriedInlineRemovedKeys.length === 0 && (!this.inlineFwdChain || !this.inlineFwdChain.items?.length)) {
+                    const srcMsgs = (wasMsgScoped && targetMsg?.id) ? [targetMsg] : (t.messages || []);
                     srcMsgs.forEach(m => {
                         (m.attachments || []).forEach(a => {
                             if (!a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/'))) {
@@ -2732,10 +2805,14 @@ export const replyForwardExportMethods = {
                         .filter(em => em !== t.accountEmail.toLowerCase() && !extractCleanEmailList(rawReplyTo).includes(em))
                         .join(', ');
                 }
-                const baseSub = targetMsg.subject || t.subject || '';
+                const rawBaseSub = (mode === 'forward' ? (t.subject || targetMsg.subject || '') : (targetMsg.subject || t.subject || '')).trim();
+                const strippedBaseSub = rawBaseSub.replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim();
                 const cleanSub = mode === 'forward'
-                    ? (baseSub.toLowerCase().startsWith('fwd:') ? baseSub : `Fwd: ${baseSub}`)
-                    : (baseSub.toLowerCase().startsWith('re:') ? baseSub : `Re: ${baseSub}`);
+                    ? ((strippedBaseSub && strippedBaseSub !== '(No Subject)') ? `Fwd: ${strippedBaseSub}` : (rawBaseSub.toLowerCase().startsWith('fwd:') ? rawBaseSub : `Fwd: ${rawBaseSub}`))
+                    : (rawBaseSub.toLowerCase().startsWith('re:') ? rawBaseSub : `Re: ${rawBaseSub}`);
+                const fallbackMsgWithId = targetMsg.messageIdHeader
+                    ? targetMsg
+                    : ([...(t.messages || [])].reverse().find(m => m.messageIdHeader) || targetMsg);
 
                 this.openCompose({
                     fromEmail: t.accountEmail,
@@ -2745,11 +2822,14 @@ export const replyForwardExportMethods = {
                     subject: cleanSub,
                     bodyHtml: edHtml,
                     attachments: rawCarriedAtts,
+                    removedAttKeys: carriedInlineRemovedKeys,
                     fwdChain: carriedFwdChain,
-                    threadId: mode === 'forward' ? null : t.id,
+                    threadId: t.id,
+                    compositeKey: t.compositeKey,
+                    originalBaseSubject: strippedBaseSub,
                     sourceThreadAccount: t.accountEmail,
-                    inReplyTo: mode === 'forward' ? '' : (targetMsg.messageIdHeader || ''),
-                    references: mode === 'forward' ? '' : [targetMsg.referencesHeader, targetMsg.messageIdHeader].filter(Boolean).join(' '),
+                    inReplyTo: fallbackMsgWithId.messageIdHeader || '',
+                    references: [fallbackMsgWithId.referencesHeader, fallbackMsgWithId.messageIdHeader].filter(Boolean).join(' '),
                     quotedReplyHtml: mode === 'forward' ? '' : this.buildGmailReplyQuoteHtml(targetMsg, t.subject || '')
                 });
 

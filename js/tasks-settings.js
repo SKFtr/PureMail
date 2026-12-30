@@ -822,6 +822,7 @@ export const tasksSettingsMethods = {
                             snoozed: localNewer ? { ...(data.snoozed || {}), ...(this.meta.snoozed || {}) } : { ...(this.meta.snoozed || {}), ...(data.snoozed || {}) },
                             archivedIds: [...new Set([...(this.meta.archivedIds || []), ...(data.archivedIds || [])])].slice(-1000),
                             manualInboxMsgIds: localNewer ? { ...(data.manualInboxMsgIds || {}), ...(this.meta.manualInboxMsgIds || {}) } : { ...(this.meta.manualInboxMsgIds || {}), ...(data.manualInboxMsgIds || {}) },
+                            forwardedOrigins: { ...(data.forwardedOrigins || {}), ...(this.meta.forwardedOrigins || {}) },
                             scheduled: (localNewer
                                 ? mergeById(this.meta.scheduled, data.scheduled)
                                 : mergeById(data.scheduled, this.meta.scheduled)
@@ -881,6 +882,7 @@ export const tasksSettingsMethods = {
                             snoozed: this.meta.snoozed || {},
                             archivedIds: (this.meta.archivedIds || []).slice(-1000),
                             manualInboxMsgIds: this.meta.manualInboxMsgIds || {},
+                            forwardedOrigins: this.meta.forwardedOrigins || {},
                             scheduled: this.meta.scheduled || [],
                             tasks: this.meta.tasks || [],
                             deletedTaskIds: (this.meta.deletedTaskIds || []).slice(-300),

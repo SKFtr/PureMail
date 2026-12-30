@@ -1210,6 +1210,7 @@ export const uiReaderMethods = {
                 if (fwdBar) { fwdBar.innerHTML = ''; fwdBar.classList.add('hidden'); }
                 this.inlineAtts = [];
                 this.inlineFwdAtts = [];
+                this.inlineRemovedAttKeys = new Set();
                 this.renderInlineFwdAtts();
             },
 
@@ -2810,6 +2811,7 @@ export const uiReaderMethods = {
                 }).join('');
                 this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
                 this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
+                this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
                 this.fitReaderContentToPane();
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
@@ -2882,8 +2884,154 @@ export const uiReaderMethods = {
                     if (spanEl) spanEl.textContent = shown ? 'Hide attached mail history' : 'Attached mail history';
                     const t = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
                     this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
+                    this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
                     this.fitReaderContentToPane();
                 }
+            },
+
+            hydrateForwardedHistoryAttachments(msgsRoot, threadObj) {
+                if (!msgsRoot || !threadObj) return;
+                const fwdItems = msgsRoot.querySelectorAll('.pm-fwd-item');
+                if (!fwdItems.length) return;
+
+                const isGenuineHistAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
+                const sourcePools = [threadObj];
+
+                const originCk = this.meta?.forwardedOrigins?.[threadObj.compositeKey];
+                if (originCk && originCk !== threadObj.compositeKey) {
+                    const originT = this.threadCache.get(originCk);
+                    if (originT && originT.fullLoaded) {
+                        sourcePools.push(originT);
+                    } else if (originCk.includes('::') && !this._hydratingOriginSet?.has(originCk)) {
+                        if (!this._hydratingOriginSet) this._hydratingOriginSet = new Set();
+                        this._hydratingOriginSet.add(originCk);
+                        const sep = originCk.indexOf('::');
+                        const srcAcc = originCk.slice(0, sep);
+                        const srcTid = originCk.slice(sep + 2);
+                        if (this.accounts.some(a => a.email === srcAcc) && srcTid) {
+                            this.fetchThreadSummary(srcAcc, srcTid, 'full').then(loadedOrigin => {
+                                this._hydratingOriginSet.delete(originCk);
+                                if (loadedOrigin && this.activeKey === threadObj.compositeKey) {
+                                    this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), threadObj);
+                                }
+                            }).catch(() => { this._hydratingOriginSet.delete(originCk); });
+                        }
+                    }
+                }
+
+                // Build lookup of available attachments across current thread, origin thread, and same-subject cached threads
+                const normBaseSubj = String(threadObj.subject || '').replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
+                if (normBaseSubj) {
+                    this.threadCache.forEach(candT => {
+                        if (!candT?.fullLoaded || sourcePools.includes(candT)) return;
+                        const candBase = String(candT.subject || '').replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
+                        if (candBase === normBaseSubj) sourcePools.push(candT);
+                    });
+                }
+
+                const candidateMsgs = [];
+                sourcePools.forEach(poolT => {
+                    (poolT.messages || []).forEach(pm => {
+                        const atts = (pm.attachments || []).map((att, aIdx) => ({ att, aIdx, ck: poolT.compositeKey, msgId: pm.id }))
+                            .filter(x => isGenuineHistAtt(x.att));
+                        if (atts.length) {
+                            candidateMsgs.push({
+                                ck: poolT.compositeKey,
+                                id: pm.id,
+                                senderEmail: (pm.senderEmail || '').toLowerCase(),
+                                senderName: (pm.senderName || '').toLowerCase(),
+                                timestamp: (pm.timestamp || '').toLowerCase(),
+                                atts
+                            });
+                        }
+                    });
+                });
+
+                fwdItems.forEach(itemEl => {
+                    if (itemEl.dataset.pmFwdAttHydrated === '1') return;
+                    const hdrDiv = itemEl.firstElementChild;
+                    if (!hdrDiv) return;
+                    const itemMsgId = (itemEl.getAttribute('data-pm-fwd-id') || '').trim();
+                    const hdrTxtLow = (hdrDiv.textContent || '').toLowerCase();
+
+                    let matchedSourceMsg = itemMsgId
+                        ? candidateMsgs.find(cm => cm.id === itemMsgId)
+                        : null;
+                    if (!matchedSourceMsg) {
+                        matchedSourceMsg = candidateMsgs.find(cm =>
+                            (cm.senderEmail && hdrTxtLow.includes(cm.senderEmail)) &&
+                            (!cm.timestamp || hdrTxtLow.includes(cm.timestamp))
+                        ) || candidateMsgs.find(cm => cm.senderEmail && hdrTxtLow.includes(cm.senderEmail)) || null;
+                    }
+
+                    let attsRow = hdrDiv.querySelector('.pm-fwd-orig-atts');
+                    // Backfill missing Attachments row on older forwarded messages if we matched the source message in history!
+                    if (!attsRow && matchedSourceMsg && matchedSourceMsg.atts.length > 0) {
+                        attsRow = document.createElement('div');
+                        attsRow.className = 'pm-fwd-orig-atts';
+                        attsRow.innerHTML = `<strong style="font-weight:600;color:#64748b;">Attachments:</strong> ` +
+                            matchedSourceMsg.atts.map(({ att }) =>
+                                `<span class="pm-fwd-hist-att-chip" data-pm-hist-att="${esc(att.name)}" style="display:inline-block;margin:1px 4px 1px 0;padding:1px 7px;border-radius:6px;border:1px solid #cbd5e1;background-color:#f8fafc;color:#334155;font-size:11px;font-weight:600;">&#128206; ${esc(att.name)}${att.size ? ` <span style="font-weight:400;color:#64748b;">(${esc(att.size)})</span>` : ''}</span>`
+                            ).join('');
+                        hdrDiv.appendChild(attsRow);
+                    }
+
+                    if (!attsRow) return;
+                    let upgradedAny = false;
+                    attsRow.querySelectorAll('.pm-fwd-hist-att-chip').forEach(chip => {
+                        if (chip.dataset.pmAttLinked === '1') return;
+                        const rawAttrName = (chip.getAttribute('data-pm-hist-att') || '').trim();
+                        const parsedName = rawAttrName || (chip.textContent || '').replace(/^[\u{1F4CE}\s]+/u, '').replace(/\s*\([^()]*\)\s*$/, '').trim();
+                        if (!parsedName) return;
+                        const nameLow = parsedName.toLowerCase();
+
+                        let hit = matchedSourceMsg?.atts?.find(x => (x.att.name || '').toLowerCase() === nameLow) || null;
+                        if (!hit) {
+                            for (const cm of candidateMsgs) {
+                                const found = cm.atts.find(x => (x.att.name || '').toLowerCase() === nameLow);
+                                if (found) { hit = found; break; }
+                            }
+                        }
+                        if (!hit) return;
+
+                        chip.dataset.pmAttLinked = '1';
+                        upgradedAny = true;
+                        chip.style.cursor = 'pointer';
+                        chip.style.display = 'inline-flex';
+                        chip.style.alignItems = 'center';
+                        chip.style.gap = '5px';
+                        chip.title = `${hit.att.name}${hit.att.size ? ` (${hit.att.size})` : ''} — Click to view previous attachment`;
+                        chip.onclick = (ev) => {
+                            ev.stopPropagation();
+                            this.viewAttachment(hit.ck, hit.msgId, hit.aIdx);
+                        };
+
+                        const actionsWrap = document.createElement('span');
+                        actionsWrap.style.cssText = 'display:inline-flex;align-items:center;gap:3px;margin-left:2px;';
+                        actionsWrap.innerHTML = `
+                            <button type="button" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9.5px] leading-tight">Show</button>
+                            <button type="button" class="px-1 py-0.2 rounded bg-slate-200 hover:bg-brand-600 hover:text-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9.5px] leading-tight" title="Download ${esc(hit.att.name)}"><i class="ph-bold ph-download-simple"></i></button>
+                        `;
+                        const [showBtn, dlBtn] = actionsWrap.querySelectorAll('button');
+                        if (showBtn) {
+                            showBtn.onclick = (ev) => {
+                                ev.stopPropagation();
+                                this.viewAttachment(hit.ck, hit.msgId, hit.aIdx);
+                            };
+                        }
+                        if (dlBtn) {
+                            dlBtn.onclick = (ev) => {
+                                ev.stopPropagation();
+                                this.downloadAttachment(hit.ck, hit.msgId, hit.aIdx);
+                            };
+                        }
+                        chip.appendChild(actionsWrap);
+                    });
+
+                    if (upgradedAny) {
+                        itemEl.dataset.pmFwdAttHydrated = '1';
+                    }
+                });
             },
 
             ensureQuotedHistorySubjects(msgsRoot, threadObj) {

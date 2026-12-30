@@ -2174,6 +2174,26 @@ html.dark #tblHoverGrid .pm-tbl-pick-cell.pm-tbl-cell-active {
     margin-bottom: 0.35rem;
 }
 
+
+/* =========================================================================
+   v74: Flush Pasted Mail Top Line & Forwarded Mail History Attachment Chips
+   ========================================================================= */
+.rich-editor > [data-pm-paste-b="start"]:first-child + * {
+    margin-top: 0 !important;
+}
+.gmail-html-body .pm-fwd-orig-atts {
+    margin-top: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+html.dark .gmail-html-body .pm-fwd-hist-att-chip {
+    background-color: #14161f !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
 @media print {
     @page { size: A4 portrait; margin: 14mm 12mm; }
     html, body, html.dark, html.dark body {

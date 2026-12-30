@@ -364,6 +364,43 @@ export const mailboxSyncMethods = {
                     cached.messages.every((cm, idx) => cm.id === parsedMsgs[idx]?.id && !parsedMsgs[idx]?.isDraft)
                 );
 
+                // Preserve already-parsed full message bodies & attachments on existing messages when a new reply/forward is appended during metadata polls
+                const cachedFullMsgMap = new Map();
+                if (format === 'metadata' && cached?.messages?.length) {
+                    cached.messages.forEach(cm => {
+                        if (cm?.id && !cm.isDraft && !cm.isOptimistic && (cm.attachments?.length > 0 || cached.fullLoaded)) {
+                            cachedFullMsgMap.set(cm.id, cm);
+                        }
+                    });
+                }
+
+                const mergedMessages = format === 'metadata'
+                    ? (sameMessageIds
+                        ? cached.messages.map((cm, idx) => ({
+                            ...cm,
+                            isDraft: parsedMsgs[idx]?.isDraft ?? cm.isDraft ?? false,
+                            labelIds: parsedMsgs[idx]?.labelIds || cm.labelIds || [],
+                            snippet: parsedMsgs[idx]?.snippet || cm.snippet
+                        }))
+                        : parsedMsgs.map(pm => {
+                            const prevCm = !pm.isDraft ? cachedFullMsgMap.get(pm.id) : null;
+                            if (!prevCm) return pm;
+                            return {
+                                ...pm,
+                                bodyHtml: prevCm.bodyHtml || pm.bodyHtml,
+                                plainBodyText: prevCm.plainBodyText || pm.plainBodyText,
+                                attachments: Array.isArray(prevCm.attachments) ? prevCm.attachments : pm.attachments,
+                                attNames: prevCm.attNames?.length ? prevCm.attNames : pm.attNames,
+                                hasBinaryDoc: Boolean(prevCm.hasBinaryDoc || pm.hasBinaryDoc)
+                            };
+                        }))
+                    : parsedMsgs;
+
+                const mergedAllAtts = allAtts.length
+                    ? allAtts
+                    : mergedMessages.flatMap(mm => Array.isArray(mm.attachments) ? mm.attachments : []);
+                const hasLinkedOriginAtts = Boolean(this.meta?.forwardedOrigins?.[ck]);
+
                 const threadObj = {
                     compositeKey: ck,
                     id: raw.id,
@@ -379,20 +416,13 @@ export const mailboxSyncMethods = {
                     labelIds: labelArr,
                     category: this.detectThreadCategory(labelArr, ck),
                     hasAttachment: format === 'full'
-                        ? (allAtts.length > 0)
-                        : (allAtts.length > 0 || (cached?.fullLoaded ? Boolean(cached.attachments?.length) : (hasAttIndexed || cached?.hasAttachment || false))),
+                        ? (mergedAllAtts.length > 0 || hasLinkedOriginAtts)
+                        : (mergedAllAtts.length > 0 || hasLinkedOriginAtts || (cached?.fullLoaded ? Boolean(cached.attachments?.length || cached.hasAttachment) : (hasAttIndexed || cached?.hasAttachment || false))),
                     lastDate: last.internalDate,
                     timeShort: formatInboxDateTime(last.internalDate),
                     historyId: resolvedHistId,
-                    messages: (format === 'metadata' && sameMessageIds)
-                        ? cached.messages.map((cm, idx) => ({
-                            ...cm,
-                            isDraft: parsedMsgs[idx]?.isDraft ?? cm.isDraft ?? false,
-                            labelIds: parsedMsgs[idx]?.labelIds || cm.labelIds || [],
-                            snippet: parsedMsgs[idx]?.snippet || cm.snippet
-                        }))
-                        : parsedMsgs,
-                    attachments: allAtts.length ? allAtts : (sameMessageIds ? (cached?.attachments || []) : []),
+                    messages: mergedMessages,
+                    attachments: mergedAllAtts.length ? mergedAllAtts : (sameMessageIds ? (cached?.attachments || []) : []),
                     fullLoaded: format === 'full' || sameMessageIds,
                     schemaV: (format === 'full' || sameMessageIds) ? 2 : 1,
                     _fullVerifiedAt: format === 'full' ? Date.now() : (sameMessageIds ? (cached?._fullVerifiedAt || 0) : 0),
@@ -1540,9 +1570,13 @@ export const mailboxSyncMethods = {
                 if (isFastDeltaRefresh && cachedSession?.length) {
                     cachedSession.forEach(oldTh => {
                         if (collectedMap.has(oldTh.compositeKey)) return;
+                        const liveRef = this.threadCache.get(oldTh.compositeKey) || oldTh;
+                        if (this.currentFolder === 'inbox' && !this.searchQuery && !(liveRef.labelIds || []).includes('INBOX') && this.activeKey !== liveRef.compositeKey) {
+                            return;
+                        }
                         const cutoff = minFreshWindowDateByAcc[oldTh.accountEmail];
-                        if (cutoff && cutoff !== Infinity && oldTh.lastDate < cutoff) {
-                            collectedMap.set(oldTh.compositeKey, this.threadCache.get(oldTh.compositeKey) || oldTh);
+                        if (cutoff && cutoff !== Infinity && liveRef.lastDate < cutoff) {
+                            collectedMap.set(liveRef.compositeKey, liveRef);
                         }
                     });
                     if (!this.nextPageTokens[viewKey]) {
@@ -1971,6 +2005,7 @@ export const mailboxSyncMethods = {
 
                         if (updatedThreads.length > 0 || force) {
                             await this.refreshAccurateUnreadCount(acc.email);
+                            this.refreshCustomFolderUnreadCounts?.(acc.email).catch(() => {});
                         }
                     } catch (_) {}
                 }));
