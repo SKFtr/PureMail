@@ -4,11 +4,11 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=77';
-import { uiReaderMethods } from './ui-reader.js?v=77';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=78';
+import { uiReaderMethods } from './ui-reader.js?v=78';
 import { replyForwardExportMethods } from './reply-forward-export.js?v=77';
 import { actionsNavigationMethods } from './actions-navigation.js?v=77';
-import { signaturesComposeMethods } from './signatures-compose.js?v=77';
+import { signaturesComposeMethods } from './signatures-compose.js?v=78';
 import { tasksSettingsMethods } from './tasks-settings.js?v=74';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
@@ -664,24 +664,38 @@ export const app = {
                             });
                         }
                     }
-                    const savedThreads = await FastDB.get('threadCache_v1');
-                    if (Array.isArray(savedThreads)) {
-                        savedThreads.forEach(([k, v]) => {
-                            this.threadCache.set(k, v);
-                            this.harvestContactsFromThread(v);
-                        });
-                    }
-                    const savedFullLRU = await FastDB.get('fullThreadsLRU_v1');
-                    if (Array.isArray(savedFullLRU)) {
-                        savedFullLRU.forEach(([k, v]) => {
-                            if (v?.compositeKey && v.fullLoaded && v.schemaV === 2) {
+                    // One-time cleanup of any v76/v77 subject-stitched thread caches so every conversation stays strictly isolated to its own Gmail threadId
+                    const alreadyPurgedStitched = localStorage.getItem('pm_purged_stitched_v78') === '1';
+                    if (!alreadyPurgedStitched) {
+                        safeSetLocalStorage('pm_purged_stitched_v78', '1');
+                        try { localStorage.removeItem('pm_quick_snap_v1'); } catch (_) {}
+                        await Promise.all([
+                            FastDB.set('threadCache_v1', []),
+                            FastDB.set('fullThreadsLRU_v1', []),
+                            FastDB.set('folderCache_v1', []),
+                            FastDB.set('activeThreadFull_v1', null)
+                        ]);
+                    } else {
+                        const savedThreads = await FastDB.get('threadCache_v1');
+                        if (Array.isArray(savedThreads)) {
+                            savedThreads.forEach(([k, v]) => {
+                                if (!v || v._stitchedCompanion) return;
                                 this.threadCache.set(k, v);
-                            }
-                        });
-                    }
-                    const savedFolders = await FastDB.get('folderCache_v1');
-                    if (Array.isArray(savedFolders)) {
-                        savedFolders.forEach(([k, v]) => this.folderCache.set(k, v));
+                                this.harvestContactsFromThread(v);
+                            });
+                        }
+                        const savedFullLRU = await FastDB.get('fullThreadsLRU_v1');
+                        if (Array.isArray(savedFullLRU)) {
+                            savedFullLRU.forEach(([k, v]) => {
+                                if (v?.compositeKey && v.fullLoaded && v.schemaV === 2 && !v._stitchedCompanion) {
+                                    this.threadCache.set(k, v);
+                                }
+                            });
+                        }
+                        const savedFolders = await FastDB.get('folderCache_v1');
+                        if (Array.isArray(savedFolders)) {
+                            savedFolders.forEach(([k, v]) => this.folderCache.set(k, v));
+                        }
                     }
                     if (!savedV3 && legacyV2) {
                         this.schedulePersistContactsCache();

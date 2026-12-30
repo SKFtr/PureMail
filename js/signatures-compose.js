@@ -3447,8 +3447,8 @@ export const signaturesComposeMethods = {
                 const currentSubj = document.getElementById('compSubject').value.trim() || '(No Subject)';
                 const normCurrentBase = currentSubj.replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
                 const origBase = String(this.composeReplyMeta?.originalBaseSubject || '').replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
-                const keepForwardInOriginalThread = !isForwardCompose || !origBase || normCurrentBase === origBase;
-                const attachToOrigThread = Boolean(sameAccAsThread && keepForwardInOriginalThread && this.composeReplyMeta?.threadId);
+                const sameBaseSubject = !origBase || normCurrentBase === origBase;
+                const attachToOrigThread = Boolean(sameAccAsThread && sameBaseSubject && this.composeReplyMeta?.threadId);
 
                 return {
                     fromEmail: acc.email,
@@ -3460,7 +3460,7 @@ export const signaturesComposeMethods = {
                     htmlBody: this.serializeEditorHtmlForDelivery(document.getElementById('composeEditor').innerHTML.trim()),
                     attachments: this.composeAtts.map(a => ({ ...a })),
                     threadId: attachToOrigThread ? this.composeReplyMeta.threadId : null,
-                    sourceCompositeKey: this.composeReplyMeta?.compositeKey || (this.composeFwdChain?.threadKey || null),
+                    sourceCompositeKey: isForwardCompose ? (this.composeReplyMeta?.compositeKey || this.composeFwdChain?.threadKey || null) : null,
                     draftId: sameAccAsThread ? (this.composeReplyMeta?.draftId || null) : null,
                     draftMessageId: sameAccAsThread ? (this.composeReplyMeta?.draftMessageId || null) : null,
                     compositeKey: sameAccAsThread ? (this.composeReplyMeta?.compositeKey || null) : null,

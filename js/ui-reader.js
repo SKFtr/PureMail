@@ -1744,17 +1744,11 @@ export const uiReaderMethods = {
                     }
                 });
 
-                if (t.fullLoaded && t.schemaV === 2) {
+                if (t.fullLoaded && t.schemaV === 2 && !t._stitchedCompanion) {
                     rBar?.classList.add('hidden');
                     FastDB.set('activeThreadFull_v1', t);
                     this.schedulePersistFastCache();
                     this.saveViewState();
-                    this.hydrateCompanionConversationMessages?.(t).then(stitched => {
-                        if (stitched && this.activeKey === compositeKey) {
-                            this.renderReaderPreservingComposer();
-                            this.renderThreadList();
-                        }
-                    }).catch(() => {});
                     if (this.currentFolder !== 'snoozed' && this.currentFolder !== 'scheduled' && !t.snoozedUntil && !t._isScheduled && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 25000))) {
                         this.verifyAndRefreshOpenThreadIfChanged(compositeKey).catch(() => {});
                     }
@@ -1773,12 +1767,6 @@ export const uiReaderMethods = {
                             full.labelIds = (full.labelIds || []).filter(l => l !== 'UNREAD');
                             full._lastOpenedAt = Date.now();
                             this.replaceThreadEverywhere(full);
-                            this.hydrateCompanionConversationMessages?.(full).then(stitched => {
-                                if (stitched && this.activeKey === compositeKey) {
-                                    this.renderReaderPreservingComposer();
-                                    this.renderThreadList();
-                                }
-                            }).catch(() => {});
                             this.applyThreadReadStateLocally(compositeKey, false, { syncBadges: false, syncDom: !this.readerOnlyMode, persist: true });
                             FastDB.set('activeThreadFull_v1', full);
                             if (this.activeKey === compositeKey) {
@@ -3246,15 +3234,7 @@ export const uiReaderMethods = {
                     }
                 }
 
-                // Build lookup of available attachments across current thread, origin thread, and same-subject cached threads
-                const normBaseSubj = String(threadObj.subject || '').replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
-                if (normBaseSubj) {
-                    this.threadCache.forEach(candT => {
-                        if (!candT?.fullLoaded || sourcePools.includes(candT)) return;
-                        const candBase = String(candT.subject || '').replace(/^(?:(?:re|fwd?)\s*:\s*)+/i, '').trim().toLowerCase();
-                        if (candBase === normBaseSubj) sourcePools.push(candT);
-                    });
-                }
+                // Strictly scope historical attachment lookup to this conversation (and its explicit forwardedOrigin threadId if directly forwarded)
 
                 const candidateMsgs = [];
                 sourcePools.forEach(poolT => {
