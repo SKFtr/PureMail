@@ -2423,7 +2423,15 @@ export const replyForwardExportMethods = {
         let activeMatchIdx = 0;
 
         function escRegExp(s) {
-            return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const specials = '.*+?^$' + '{}()|[]' + String.fromCharCode(92);
+            let out = '';
+            const str = String(s || '');
+            for (let i = 0; i < str.length; i++) {
+                const ch = str[i];
+                if (specials.indexOf(ch) !== -1) out += String.fromCharCode(92);
+                out += ch;
+            }
+            return out;
         }
 
         function buildViewerSearchRegex(terms) {

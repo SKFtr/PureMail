@@ -4,11 +4,11 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=76';
-import { uiReaderMethods } from './ui-reader.js?v=76';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=76';
-import { actionsNavigationMethods } from './actions-navigation.js?v=76';
-import { signaturesComposeMethods } from './signatures-compose.js?v=76';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=77';
+import { uiReaderMethods } from './ui-reader.js?v=77';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=77';
+import { actionsNavigationMethods } from './actions-navigation.js?v=77';
+import { signaturesComposeMethods } from './signatures-compose.js?v=77';
 import { tasksSettingsMethods } from './tasks-settings.js?v=74';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
