@@ -861,8 +861,10 @@ export const actionsNavigationMethods = {
                 const inp = document.getElementById('searchInput');
                 this.searchQuery = (inp?.value || '').trim();
                 if (!this.searchQuery) return;
+                if (!this._userChoseSearchSort) this.searchSortBy = 'date';
                 this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
                 this.activeKey = null;
+                this.completedViews.delete(this.getViewCacheKey());
                 document.getElementById('clearSearchBtn')?.classList.remove('hidden');
                 this.resetListScroll();
                 this.resetReaderScroll();
@@ -913,7 +915,8 @@ export const actionsNavigationMethods = {
             },
 
             setSearchSort(mode) {
-                this.searchSortBy = mode;
+                this.searchSortBy = mode === 'relevance' ? 'relevance' : 'date';
+                this._userChoseSearchSort = true;
                 this.threads = this.sortSearchResults(this.threads);
                 this.resetListScroll();
                 this.renderAll();
@@ -949,7 +952,9 @@ export const actionsNavigationMethods = {
                     return;
                 }
                 if (!this.searchScopeMode) this.searchScopeMode = 'anywhere';
+                if (!this._userChoseSearchSort) this.searchSortBy = 'date';
                 this.activeSearchAccounts = this.getDefaultActiveSearchAccounts();
+                this.completedViews.delete(this.getViewCacheKey());
                 await this.loadCurrentMailbox(true);
             },
 
@@ -957,6 +962,8 @@ export const actionsNavigationMethods = {
                 const hadActiveSearch = Boolean(this.searchQuery);
                 this.searchQuery = '';
                 this.searchFallbackUsed = false;
+                this.searchSortBy = 'date';
+                this._userChoseSearchSort = false;
                 this.activeSearchAccounts = [];
                 if (this._preSearchAccountScope && this.accounts.some(a => a.email === this._preSearchAccountScope)) {
                     this.accountScope = this._preSearchAccountScope;
@@ -1111,6 +1118,8 @@ export const actionsNavigationMethods = {
 
                 const fv = (id) => (document.getElementById(id)?.value || '').trim();
 
+                this.commitPendingRecipientInput?.('asFrom');
+                this.commitPendingRecipientInput?.('asTo');
                 const fromClause = this.formatAdvAddressClause('from', this.getRecipientFieldValue('asFrom'));
                 const toClause = this.formatAdvAddressClause('to', this.getRecipientFieldValue('asTo'));
                 if (fromClause) parts.push(fromClause);
@@ -1149,8 +1158,10 @@ export const actionsNavigationMethods = {
                 }
 
                 this.searchQuery = parts.join(' ').trim();
+                if (!this._userChoseSearchSort) this.searchSortBy = 'date';
                 this.activeSearchAccounts = chosenAccs;
                 this.activeKey = null;
+                this.completedViews.delete(this.getViewCacheKey());
                 if (this.quickTab !== 'all') this.setQuickTab('all');
                 document.getElementById('searchInput').value = this.searchQuery;
                 document.getElementById('clearSearchBtn').classList.toggle('hidden', !this.searchQuery);

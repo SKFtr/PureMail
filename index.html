@@ -8,12 +8,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureMail">
-    <title>PureMail — Multi-Account Live Gmail Workspace (v74)</title>
+    <title>PureMail — Multi-Account Live Gmail Workspace (v75)</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='22' fill='%23059669'/%3E%3Crect x='16' y='26' width='64' height='44' rx='6' fill='%23ffffff'/%3E%3Cpath d='M18 30 L48 53 L78 30' fill='none' stroke='%23059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script src="https://accounts.google.com/gsi/client" async></script>
     <script>
@@ -29,7 +29,7 @@
             }
         };
     </script>
-    <link rel="stylesheet" href="./css/styles.css?v=74">
+    <link rel="stylesheet" href="./css/styles.css?v=75">
 </head>
 <body class="h-full min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
 
@@ -302,8 +302,9 @@
                     </div>
                 </div>
 
-                <button type="button" onclick="app.quickOpenSaveSnippetFromWorkspace()" class="px-2.5 py-1.5 rounded-xl bg-brand-50/90 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors" title="Create or Save Snippet Format">
-                    <i class="ph-bold ph-plus text-[11px]"></i><span class="hidden sm:inline">Save Snippet</span>
+                <button type="button" onclick="app.openSavedSnippetsThread()" class="relative p-2 rounded-xl text-slate-500 hover:text-brand-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" title="+ Snippet (Saved Snippets)">
+                    <i class="ph ph-file-text text-lg"></i>
+                    <i class="ph-bold ph-plus text-[9px] absolute top-1.5 right-1.5 text-brand-600 dark:text-emerald-400"></i>
                 </button>
 
                 <button onclick="app.openContactsModal()" class="p-2 rounded-xl text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Contacts &amp; Mail Groups">
@@ -415,10 +416,10 @@
                         <ul id="customFolderList" class="space-y-0.5"></ul>
                     </div>
 
-                    <!-- + Save Snippet Action Before Contacts Section -->
+                    <!-- + Snippet Action Before Contacts Section -->
                     <div class="px-1">
-                        <button type="button" onclick="app.quickOpenSaveSnippetFromWorkspace()" class="w-full py-1.5 px-2.5 rounded-xl bg-brand-50/90 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors" title="Create or Save Snippet Format">
-                            <i class="ph-bold ph-plus text-xs"></i><span>Save Snippet</span>
+                        <button type="button" onclick="app.openSavedSnippetsThread()" class="w-full py-1.5 px-2.5 rounded-xl bg-brand-50/90 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors" title="Open Saved Snippets &amp; Save More">
+                            <i class="ph-bold ph-plus text-xs"></i><span>Snippet</span>
                         </button>
                     </div>
 
@@ -672,6 +673,12 @@
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('inlineReplyEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                                    <div class="relative dropdown-root">
+                                        <button type="button" id="inlineReplyEditorFontBtn" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.toggleFontFamilyMenu('inlineReplyEditor', this)" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shadow-2xs mx-0.5 transition-colors" title="Font Style (12 typefaces)">
+                                            <span id="inlineReplyEditorFontLabel" class="truncate max-w-[76px]">Sans Serif</span>
+                                            <i class="ph-bold ph-caret-down text-[8px] text-slate-400 shrink-0"></i>
+                                        </button>
+                                    </div>
                                     <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
                                         <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.changeEditorFontSize('inlineReplyEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
                                         <button type="button" id="inlineReplyEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('inlineReplyEditor')" onclick="app.toggleFontSizeMenu('inlineReplyEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
@@ -707,9 +714,9 @@
                                             <i class="ph-bold ph-signature"></i><span id="inlineSigBtnLabel">Signature</span><i class="ph-bold ph-caret-down text-[9px]"></i>
                                         </button>
                                     </div>
-                                    <div class="relative dropdown-root ml-auto">
-                                        <button type="button" id="inlineSavedSnippetBtn" onmousedown="event.preventDefault()" onclick="app.toggleSavedSnippetsMenu('inline', this)" class="px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition-colors" title="Choose or edit Saved Snippet formats">
-                                            <i class="ph-bold ph-file-text text-brand-600 dark:text-brand-400"></i><span>Saved Snippet</span><i class="ph-bold ph-caret-down text-[9px] text-slate-400"></i>
+                                    <div class="relative dropdown-root ml-auto flex items-center gap-1">
+                                        <button type="button" id="inlineSavedSnippetBtn" onmousedown="event.preventDefault()" onclick="app.toggleSavedSnippetsMenu('inline', this)" class="px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition-colors" title="Open Saved Snippets list">
+                                            <i class="ph-bold ph-plus text-[10px] text-brand-600 dark:text-emerald-400"></i><span>Snippet</span><i class="ph-bold ph-caret-down text-[9px] text-slate-400"></i>
                                         </button>
                                     </div>
                                 </div>
@@ -807,15 +814,17 @@
                 <div id="composeScrollArea" class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
                     <div class="shrink-0 px-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                         <div class="relative dropdown-root flex items-center gap-1.5">
-                            <button type="button" id="compSavedSnippetBtn" onclick="app.toggleSavedSnippetsMenu('compose', this)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11.5px] font-semibold text-slate-700 dark:text-slate-100 inline-flex items-center gap-1.5 shadow-2xs transition-colors" title="Insert or edit Saved Snippet formats">
-                                <i class="ph-bold ph-file-text text-brand-600 dark:text-brand-400"></i>
-                                <span>Saved Snippet</span>
+                            <button type="button" id="compSavedSnippetBtn" onclick="app.toggleSavedSnippetsMenu('compose', this)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11.5px] font-semibold text-slate-700 dark:text-slate-100 inline-flex items-center gap-1.5 shadow-2xs transition-colors" title="Open Saved Snippets list">
+                                <i class="ph-bold ph-plus text-[10.5px] text-brand-600 dark:text-emerald-400"></i>
+                                <span>Snippet</span>
                                 <span id="compSavedSnippetCount" class="px-1.5 py-0.2 rounded-full bg-brand-50 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 text-[10px] font-bold">0</span>
                                 <i class="ph-bold ph-caret-down text-[9px] text-slate-400"></i>
                             </button>
-                            <button type="button" onclick="app.openSnippetEditorModal(null, true)" class="px-2 py-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-300 transition-colors" title="Create or edit readymade formats">New Format</button>
                         </div>
-                        <button type="button" onclick="app.saveCurrentComposeSnippet()" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white text-[11px] font-semibold whitespace-nowrap transition-colors" title="Save selected recipient(s), subject, and mail body (excluding signature) as a snippet">+ Save Snippet</button>
+                        <button type="button" onclick="app.openSavedSnippetsThread('compose')" class="relative p-1.5 rounded-xl text-slate-500 hover:text-brand-600 dark:text-slate-300 dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-slate-800 transition-colors" title="+ Snippet (Saved Snippets &amp; + Save More)">
+                            <i class="ph ph-file-text text-base block"></i>
+                            <i class="ph-bold ph-plus text-[8.5px] absolute top-1 right-1 text-brand-600 dark:text-emerald-400"></i>
+                        </button>
                     </div>
 
                     <div class="shrink-0 px-3.5 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
@@ -862,6 +871,12 @@
                         <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                         <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                         <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('composeEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                        <div class="relative dropdown-root">
+                            <button type="button" id="composeEditorFontBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleFontFamilyMenu('composeEditor', this)" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shadow-2xs mx-0.5 transition-colors" title="Font Style (12 typefaces)">
+                                <span id="composeEditorFontLabel" class="truncate max-w-[82px]">Sans Serif</span>
+                                <i class="ph-bold ph-caret-down text-[8px] text-slate-400 shrink-0"></i>
+                            </button>
+                        </div>
                         <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
                             <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.changeEditorFontSize('composeEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
                             <button type="button" id="composeEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('composeEditor')" onclick="app.toggleFontSizeMenu('composeEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
@@ -1012,7 +1027,8 @@
     <!-- FLOATING RICH TEXT COLOR PALETTE POPOVER -->
     <div id="editorColorPopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 text-xs space-y-2.5 select-none animate-slide-up"></div>
 
-    <!-- FLOATING RICH TEXT FONT SIZE PICKER POPOVER -->
+    <!-- FLOATING RICH TEXT FONT STYLE (12 TYPEFACES) & FONT SIZE PICKER POPOVERS -->
+    <div id="editorFontPopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[96] w-56 max-h-80 overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-1.5 text-xs select-none animate-slide-up flex flex-col"></div>
     <div id="editorSizePopover" onclick="event.stopPropagation()" class="popover-panel dropdown-root hidden fixed z-[94] w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl py-2 text-xs select-none animate-slide-up flex flex-col overflow-hidden"></div>
 
     <!-- TOP-LEVEL BODY PORTAL POPOVERS (Immune to ancestor CSS transforms & overflow clipping) -->
@@ -1040,71 +1056,101 @@
         <span data-img-h="w" onpointerdown="app.startImageSideResize(event,'w')" class="pm-img-handle pm-h-w" title="Resize left side"></span>
     </div>
 
-    <!-- CREATE / EDIT SAVED SNIPPET FORMAT MODAL -->
+    <!-- SAVED SNIPPETS LIST + "+ SAVE MORE" STUDIO MODAL -->
     <div id="snippetModal" class="hidden fixed inset-0 z-[91] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="app.closeModal('snippetModal')">
-        <form onsubmit="app.saveSnippetModalForm(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden shadow-2xl text-xs select-text" onclick="event.stopPropagation()">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden shadow-2xl text-xs select-text" onclick="event.stopPropagation()">
             <div class="shrink-0 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                <h3 id="snippetModalHeading" class="font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2"><i class="ph-bold ph-file-text text-brand-600"></i><span>Edit Saved Snippet Format</span></h3>
-                <button type="button" onclick="app.closeModal('snippetModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i class="ph-bold ph-x"></i></button>
-            </div>
-            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
-                <input id="snEditId" type="hidden">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Format Name *</label>
-                        <input id="snTitleIn" type="text" required placeholder="e.g. Daily Standup Update" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Subject Line</label>
-                        <input id="snSubjectIn" type="text" placeholder="Saved subject line..." class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold outline-none">
-                    </div>
+                <div class="flex items-center gap-2 min-w-0">
+                    <button type="button" id="snBackToListBtn" onclick="app.showSavedSnippetsListView()" class="hidden px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 font-semibold inline-flex items-center gap-1 shrink-0" title="Back to Saved Snippets list">
+                        <i class="ph-bold ph-arrow-u-up-left text-xs"></i><span>Saved List</span>
+                    </button>
+                    <h3 id="snippetModalHeading" class="font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2 truncate"><i class="ph-bold ph-file-text text-brand-600 shrink-0"></i><span>Saved Snippets</span></h3>
                 </div>
-                <div class="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-                    <div class="flex items-start gap-2">
-                        <span class="w-10 pt-1.5 text-slate-400 font-semibold shrink-0">To</span>
-                        <div id="snToBox" onclick="app.activateRecipientField('snTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-24 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
-                            <div id="snToChips" class="contents"></div>
-                            <input id="snTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional saved To recipient(s)..." class="pm-recip-input flex-1 min-w-[135px] bg-transparent outline-none py-0.5 text-xs select-text">
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="snSaveMoreCornerBtn" onclick="app.openSnippetSaveMoreView()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1 shadow-2xs transition-colors" title="Create or save a new snippet format">
+                        <i class="ph-bold ph-plus text-xs"></i><span>Save More</span>
+                    </button>
+                    <button type="button" onclick="app.closeModal('snippetModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-rose-500"><i class="ph-bold ph-x"></i></button>
+                </div>
+            </div>
+
+            <!-- VIEW 1 (DEFAULT): SAVED SNIPPET LIST -->
+            <div id="snippetListSection" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div id="snSaveCurrentComposeBar" class="hidden shrink-0 px-5 pt-3 pb-1">
+                    <button type="button" onclick="app.saveCurrentComposeSnippet(true)" class="w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-200 dark:border-emerald-500/30 font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph-bold ph-floppy-disk"></i><span>Quick-Save Active Open Compose Mail to Snippets</span>
+                    </button>
+                </div>
+                <div id="snippetModalListEl" class="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-2"></div>
+            </div>
+
+            <!-- VIEW 2: CREATE / EDIT SNIPPET FORMAT FORM (Opened via "+ Save More" or "Edit") -->
+            <form id="snippetFormSection" onsubmit="app.saveSnippetModalForm(event)" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3">
+                    <input id="snEditId" type="hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Format Name *</label>
+                            <input id="snTitleIn" type="text" required placeholder="e.g. Daily Standup Update" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold outline-none">
                         </div>
-                        <button type="button" onclick="app.openContactsModal('snTo')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Subject Line</label>
+                            <input id="snSubjectIn" type="text" placeholder="Saved subject line..." class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold outline-none">
+                        </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div class="flex items-start gap-1.5">
-                            <span class="w-10 pt-1.5 text-slate-400 shrink-0">Cc</span>
-                            <div id="snCcBox" onclick="app.activateRecipientField('snCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-20 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
-                                <div id="snCcChips" class="contents"></div>
-                                <input id="snCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
+                    <div class="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                        <div class="flex items-start gap-2">
+                            <span class="w-10 pt-1.5 text-slate-400 font-semibold shrink-0">To</span>
+                            <div id="snToBox" onclick="app.activateRecipientField('snTo')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-24 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
+                                <div id="snToChips" class="contents"></div>
+                                <input id="snTo" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional saved To recipient(s)..." class="pm-recip-input flex-1 min-w-[135px] bg-transparent outline-none py-0.5 text-xs select-text">
                             </div>
-                            <button type="button" onclick="app.openContactsModal('snCc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Cc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                            <button type="button" onclick="app.openContactsModal('snTo')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                         </div>
-                        <div class="flex items-start gap-1.5">
-                            <span class="w-10 pt-1.5 text-slate-400 shrink-0">Bcc</span>
-                            <div id="snBccBox" onclick="app.activateRecipientField('snBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-20 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
-                                <div id="snBccChips" class="contents"></div>
-                                <input id="snBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Bcc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div class="flex items-start gap-1.5">
+                                <span class="w-10 pt-1.5 text-slate-400 shrink-0">Cc</span>
+                                <div id="snCcBox" onclick="app.activateRecipientField('snCc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-20 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
+                                    <div id="snCcChips" class="contents"></div>
+                                    <input id="snCc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Cc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
+                                </div>
+                                <button type="button" onclick="app.openContactsModal('snCc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Cc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
                             </div>
-                            <button type="button" onclick="app.openContactsModal('snBcc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Bcc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                            <div class="flex items-start gap-1.5">
+                                <span class="w-10 pt-1.5 text-slate-400 shrink-0">Bcc</span>
+                                <div id="snBccBox" onclick="app.activateRecipientField('snBcc')" class="pm-recip-box flex-1 min-w-0 flex flex-wrap items-center max-h-20 overflow-y-auto px-2 py-1 rounded-lg bg-white dark:bg-slate-900 cursor-text">
+                                    <div id="snBccChips" class="contents"></div>
+                                    <input id="snBcc" data-ac="multi" data-recip-chip="1" autocomplete="off" type="text" placeholder="Optional Bcc..." class="pm-recip-input flex-1 min-w-[95px] bg-transparent outline-none py-0.5 text-xs select-text">
+                                </div>
+                                <button type="button" onclick="app.openContactsModal('snBcc')" class="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 shrink-0" title="Select Bcc from Contacts"><i class="ph-bold ph-address-book text-sm"></i></button>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-1">
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
-                        <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('snippetEditor')" onclick="app.toggleTableCreatorMenu('snippetEditor', this)" class="px-2 py-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold flex items-center gap-1 dropdown-root"><i class="ph-bold ph-columns text-brand-600"></i><span>Table</span></button>
-                        <span class="ml-auto text-[10.5px] text-slate-400 italic">Signature stays separate automatically</span>
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                        <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-1">
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                            <div class="relative dropdown-root">
+                                <button type="button" id="snippetEditorFontBtn" onmousedown="event.preventDefault();app.saveEditorSelection('snippetEditor')" onclick="app.toggleFontFamilyMenu('snippetEditor', this)" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 mx-0.5" title="Font Style">
+                                    <span id="snippetEditorFontLabel" class="truncate max-w-[76px]">Sans Serif</span>
+                                    <i class="ph-bold ph-caret-down text-[8px] text-slate-400 shrink-0"></i>
+                                </button>
+                            </div>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','insertUnorderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bulleted List"><i class="ph-bold ph-list-bullets"></i></button>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('snippetEditor','insertOrderedList')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><i class="ph-bold ph-list-numbers"></i></button>
+                            <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('snippetEditor')" onclick="app.toggleTableCreatorMenu('snippetEditor', this)" class="px-2 py-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold flex items-center gap-1 dropdown-root"><i class="ph-bold ph-columns text-brand-600"></i><span>Table</span></button>
+                            <span class="ml-auto text-[10.5px] text-slate-400 italic">Signature stays separate automatically</span>
+                        </div>
+                        <div id="snippetEditor" contenteditable="true" data-placeholder="Write snippet mail body (signature is excluded &amp; kept separate)..." class="rich-editor p-3.5 min-h-[150px] max-h-[240px] overflow-y-auto text-sm outline-none"></div>
                     </div>
-                    <div id="snippetEditor" contenteditable="true" data-placeholder="Write snippet mail body (signature is excluded &amp; kept separate)..." class="rich-editor p-3.5 min-h-[150px] max-h-[240px] overflow-y-auto text-sm outline-none"></div>
                 </div>
-            </div>
-            <div class="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
-                <button type="button" onclick="app.closeModal('snippetModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-medium">Cancel</button>
-                <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Format</button>
-            </div>
-        </form>
+                <div class="shrink-0 px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+                    <button type="button" onclick="app.showSavedSnippetsListView()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-medium">Back to List</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Snippet</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- GMAIL-STYLE INSERT / EDIT LINK MODAL -->
@@ -1378,6 +1424,12 @@
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','bold')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><i class="ph-bold ph-text-b"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','italic')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><i class="ph-bold ph-text-italic"></i></button>
                     <button type="button" onmousedown="event.preventDefault()" onclick="app.fmt('sigEditor','underline')" class="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Underline"><i class="ph-bold ph-text-underline"></i></button>
+                    <div class="relative dropdown-root">
+                        <button type="button" id="sigEditorFontBtn" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.toggleFontFamilyMenu('sigEditor', this)" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shadow-2xs mx-0.5 transition-colors" title="Font Style (12 typefaces)">
+                            <span id="sigEditorFontLabel" class="truncate max-w-[78px]">Sans Serif</span>
+                            <i class="ph-bold ph-caret-down text-[8px] text-slate-400 shrink-0"></i>
+                        </button>
+                    </div>
                     <div class="relative dropdown-root inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs mx-0.5 overflow-hidden" title="Text Size">
                         <button type="button" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.changeEditorFontSize('sigEditor', -1)" class="px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors" title="Decrease Text Size"><i class="ph-bold ph-minus text-[10px]"></i></button>
                         <button type="button" id="sigEditorSizeBtn" onmousedown="event.preventDefault();app.saveEditorSelection('sigEditor')" onclick="app.toggleFontSizeMenu('sigEditor', this)" class="px-2 py-0.5 border-x border-slate-200 dark:border-slate-700 hover:bg-brand-50 dark:hover:bg-slate-700 font-mono text-[11px] font-bold text-slate-800 dark:text-white min-w-[44px] inline-flex items-center justify-center gap-1 transition-colors" title="Click to choose text size">
@@ -1648,6 +1700,6 @@
     <div id="newMailStack" class="fixed bottom-12 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
     <div id="toastStack" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[96] flex flex-col gap-2 pointer-events-none"></div>
 
-    <script type="module" src="./js/main.js?v=74"></script>
+    <script type="module" src="./js/main.js?v=75"></script>
 </body>
 </html>

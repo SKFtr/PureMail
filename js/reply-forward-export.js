@@ -28,15 +28,16 @@ export const replyForwardExportMethods = {
                     if (stripTrailingThreadQuotes) {
                         const clone = root.cloneNode(true);
 
-                        // 0. Plain-text email quote tail stripping (e.g. "On ... wrote:\n> ..." or "-----Original Message-----")
+                        // 0. Plain-text email quote tail stripping (e.g. "On ... wrote:\n> ...", "---------- Forwarded message ---------", or "-----Original Message-----")
                         const plainPre = clone.children.length === 1 && clone.firstElementChild?.classList?.contains('whitespace-pre-wrap')
                             ? clone.firstElementChild
                             : null;
                         if (plainPre) {
                             let txt = plainPre.textContent || '';
                             const patterns = [
-                                /\r?\n\s*On\s+[\s\S]{3,240}?wrote:\s*\r?\n\s*>[\s\S]*$/i,
-                                /\r?\n\s*-{4,}\s*Original Message\s*-{4,}[\s\S]*$/i,
+                                /\r?\n\s*On\s+[\s\S]{3,280}?wrote:\s*\r?\n[\s\S]*$/i,
+                                /\r?\n\s*-{4,}\s*(?:Forwarded message|Original Message)\s*-{4,}[\s\S]*$/i,
+                                /\r?\n\s*Begin forwarded message:\s*\r?\n[\s\S]*$/i,
                                 /\r?\n\s*_{8,}\s*\r?\n\s*From:\s+[\s\S]*$/i
                             ];
                             for (const rx of patterns) {
@@ -50,15 +51,19 @@ export const replyForwardExportMethods = {
                             return clone.innerHTML;
                         }
 
-                        // 1. Remove standard Gmail, Yahoo, ProtonMail, Zoho & PureMail trailing thread-quote containers
-                        clone.querySelectorAll('.gmail_quote, .gmail_quote_container, .gmail_extra, .yahoo_quoted, .protonmail_quote, .zoho_quote, blockquote.iosymail, .pm-fwd-history').forEach(q => q.remove());
+                        // 1. Remove standard Gmail, Yahoo, ProtonMail, Zoho & PureMail trailing thread-quote / step-history containers
+                        clone.querySelectorAll('.gmail_quote, .gmail_quote_container, .gmail_extra, .yahoo_quoted, .protonmail_quote, .zoho_quote, blockquote.iosymail, .pm-fwd-history, .pm-step-history').forEach(q => q.remove());
 
-                        // 2. Remove Outlook #appendonsend / #divRplyFwdMsg / Word MSO border-top From:/Sent: trailing thread history
+                        // 2. Remove Outlook #appendonsend / #divRplyFwdMsg / Word MSO border-top From:/Sent: or inline Forwarded Message markers
                         let outlookMarker = clone.querySelector('#divRplyFwdMsg, #appendonsend');
                         if (!outlookMarker) {
-                            outlookMarker = [...clone.querySelectorAll('div[style*="border-top"], hr')].find(el => {
+                            outlookMarker = [...clone.querySelectorAll('div[style*="border-top"], hr, div, p')].find(el => {
+                                if (el === clone) return false;
                                 const checkTxt = ((el.tagName === 'HR' ? el.nextElementSibling?.textContent : el.textContent) || '').trim();
-                                return /^From:\s+.+(Sent|Date):\s+/is.test(checkTxt);
+                                if (el.tagName === 'HR' || (el.getAttribute('style') || '').includes('border-top')) {
+                                    return /^From:\s+.+(Sent|Date):\s+/is.test(checkTxt);
+                                }
+                                return /^(?:-{4,}\s*(?:Forwarded message|Original Message)\s*-{4,}|Begin forwarded message:)/i.test(checkTxt) && checkTxt.length < 600;
                             }) || null;
                         }
                         if (outlookMarker && outlookMarker.parentElement) {
@@ -71,14 +76,15 @@ export const replyForwardExportMethods = {
                             }
                         }
 
-                        // 3. Remove trailing Apple Mail / Thunderbird blockquote[type="cite"] OR blockquote preceded by "On ... wrote:"
+                        // 3. Remove trailing Apple Mail / Thunderbird blockquote[type="cite"] OR blockquote/div preceded by "On ... wrote:"
                         [...clone.querySelectorAll('blockquote')].forEach(bq => {
                             const isCite = bq.getAttribute('type') === 'cite';
                             const prev = bq.previousElementSibling;
                             const prevTxt = (prev?.textContent || '').trim();
-                            const hasWroteIntro = /wrote:\s*$/i.test(prevTxt) && prevTxt.length < 260;
-                            if (isCite || hasWroteIntro) {
-                                if (prev?.classList?.contains('pm-quote-subj')) {
+                            const hasWroteIntro = /wrote:\s*$/i.test(prevTxt) && prevTxt.length < 300;
+                            const prevIsQuoteSubj = Boolean(prev?.classList?.contains('pm-quote-subj'));
+                            if (isCite || hasWroteIntro || prevIsQuoteSubj) {
+                                if (prevIsQuoteSubj) {
                                     const beforeSubj = prev.previousElementSibling;
                                     if (beforeSubj && /wrote:\s*$/i.test((beforeSubj.textContent || '').trim())) beforeSubj.remove();
                                     prev.remove();
@@ -121,13 +127,59 @@ export const replyForwardExportMethods = {
                 }
             },
 
-            buildSingleForwardItemHtml(t, m, orderIdx, isFirstInChain, totalInChain) {
-                const stripQuotes = totalInChain > 1 && orderIdx > 0;
-                const cleanMsgHtml = this.extractOwnReplyBodyHtml(m.bodyHtml, stripQuotes);
+            extractEmbeddedQuotedStepsFromBody(rawBodyHtml, defaultSubject = '') {
+                if (!rawBodyHtml) return [];
+                try {
+                    const doc = new DOMParser().parseFromString(rawBodyHtml, 'text/html');
+                    const root = doc.querySelector('.gmail-html-body') || doc.body;
+                    const steps = [];
+                    const seenBodySigs = new Set();
+
+                    // Collect nested quote blocks from deepest (earliest message) to shallowest (most recent quoted message)
+                    const bqs = [...root.querySelectorAll('blockquote.gmail_quote, blockquote[type="cite"], .pm-step-history-card')];
+                    if (!bqs.length) return [];
+
+                    const orderedOldestFirst = [...bqs].reverse();
+                    orderedOldestFirst.forEach((node) => {
+                        const clone = node.cloneNode(true);
+                        clone.querySelectorAll('blockquote, .gmail_quote, .gmail_quote_container, .pm-step-history-card, .pm-fwd-history').forEach(sub => sub.remove());
+                        const cleanTxt = (clone.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                        if (!cleanTxt && !clone.querySelector('img, table')) return;
+                        const sig = cleanTxt.slice(0, 180).toLowerCase();
+                        if (sig && seenBodySigs.has(sig)) return;
+                        if (sig) seenBodySigs.add(sig);
+
+                        let attrLine = '';
+                        let subjLine = defaultSubject;
+                        const prev = node.previousElementSibling;
+                        if (prev?.classList?.contains('pm-quote-subj')) {
+                            subjLine = (prev.querySelector('.pm-quote-subj-val')?.textContent || prev.textContent || '').replace(/^Subject:\s*/i, '').trim() || defaultSubject;
+                            const beforePrev = prev.previousElementSibling;
+                            if (beforePrev) attrLine = (beforePrev.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                        } else if (prev && (prev.classList?.contains('gmail_attr') || /wrote:\s*$/i.test((prev.textContent || '').trim()))) {
+                            attrLine = (prev.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                        }
+
+                        steps.push({
+                            attrLine: attrLine || 'Earlier message in chain:',
+                            subject: subjLine || defaultSubject || '(No Subject)',
+                            bodyHtml: clone.innerHTML.trim()
+                        });
+                    });
+                    return steps;
+                } catch (_) {
+                    return [];
+                }
+            },
+
+            buildSingleForwardItemHtml(t, m, orderIdx, stepNumber, totalVisibleSteps) {
+                // Always strip trailing quoted/forwarded echoes so each step shows ONLY its own message content (zero repetition!)
+                const cleanMsgHtml = this.extractOwnReplyBodyHtml(m.bodyHtml, true);
                 const senderLabel = m.senderName || m.senderEmail || 'Sender';
-                const headingText = isFirstInChain
-                    ? '---------- Forwarded message ---------'
-                    : `---------- Reply from ${senderLabel} ---------`;
+                const isFirstStep = stepNumber === 1;
+                const headingText = isFirstStep
+                    ? `Step 1 · Original Message`
+                    : `Step ${stepNumber} · Reply from ${senderLabel}`;
                 const genuineMsgAtts = (m.attachments || []).filter(a => a && !a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/')));
                 const origAttsHtml = genuineMsgAtts.length ? `
                     <div class="pm-fwd-orig-atts" style="margin-top:4px;line-height:1.6;">
@@ -136,44 +188,63 @@ export const replyForwardExportMethods = {
                     </div>
                 ` : '';
                 const removeBtnHtml = `
-                    <span class="pm-fwd-ctrl" contenteditable="false" data-pm-remove-fwd="${esc(m.id)}" title="Cross out &amp; remove this reply from the forwarded message" style="float:right;margin:0 0 4px 8px;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.35;display:inline-flex;align-items:center;gap:4px;">
+                    <span class="pm-fwd-ctrl" contenteditable="false" data-pm-remove-fwd="${esc(m.id)}" title="Remove this step from the forwarded chain" style="float:right;margin:0 0 4px 8px;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.35;display:inline-flex;align-items:center;gap:4px;">
                         <span style="font-size:13px;line-height:1;">&times;</span><span>Remove</span>
                     </span>
                 `;
                 return `
-                    <div class="pm-fwd-item" data-pm-fwd-id="${esc(m.id)}" data-pm-fwd-order="${orderIdx}" data-pm-fwd-sender="${esc(senderLabel)}" style="margin-top:${isFirstInChain ? '8px' : '14px'};padding-left:12px;border-left:2px solid #cbd5e1;">
-                        <div style="font-size:12px;color:#64748b;margin-bottom:6px;">
+                    <div class="pm-fwd-item" data-pm-fwd-id="${esc(m.id)}" data-pm-fwd-order="${orderIdx}" data-pm-fwd-sender="${esc(senderLabel)}" style="margin-top:${isFirstStep ? '6px' : '12px'};padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;border-left:3px solid #6366f1;background-color:#f8fafc;">
+                        <div style="font-size:12px;color:#475569;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;line-height:1.45;">
                             ${removeBtnHtml}
-                            <strong data-pm-fwd-heading="1">${esc(headingText)}</strong><br>
-                            From: <strong>${esc(m.senderName)}</strong> &lt;${esc(m.senderEmail)}&gt;<br>
-                            Date: ${esc(m.timestamp)}<br>
-                            Subject: ${esc(m.subject || t.subject)}<br>
-                            To: ${esc(m.to || t.accountEmail)}
-                            ${m.cc ? `<br>Cc: ${esc(m.cc)}` : ''}
+                            <div style="margin-bottom:3px;"><strong data-pm-fwd-heading="1" style="display:inline-block;padding:1px 8px;border-radius:9999px;background-color:#eef2ff;color:#4338ca;font-size:11px;font-weight:700;">${esc(headingText)}</strong></div>
+                            <div><strong style="color:#64748b;">From:</strong> <strong>${esc(m.senderName)}</strong>${m.senderEmail ? ` &lt;${esc(m.senderEmail)}&gt;` : ''}</div>
+                            <div><strong style="color:#64748b;">Date:</strong> ${esc(m.timestamp)}</div>
+                            <div><strong style="color:#64748b;">Subject:</strong> <span style="font-weight:600;color:#1e293b;">${esc(m.subject || t.subject)}</span></div>
+                            <div><strong style="color:#64748b;">To:</strong> ${esc(m.to || t.accountEmail)}</div>
+                            ${m.cc ? `<div><strong style="color:#64748b;">Cc:</strong> ${esc(m.cc)}</div>` : ''}
                             ${origAttsHtml}
                         </div>
-                        <div class="pm-fwd-item-body" style="clear:both;">${cleanMsgHtml}</div>
+                        <div class="pm-fwd-item-body" style="clear:both;color:#0f172a;">${cleanMsgHtml}</div>
                     </div>
                 `;
             },
 
             buildForwardedThreadHtml(t, upToMsg = null) {
                 const fullList = (t.messages || []).filter(m => !m.isDraft);
-                const list = fullList.length ? fullList : (t.messages || []);
+                let list = fullList.length ? [...fullList] : [...(t.messages || [])];
+
+                // If forwarding a single message that itself contains nested reply history, expand those embedded quotes into clean step-by-step cards!
+                if (list.length === 1 && list[0]?.bodyHtml) {
+                    const embeddedSteps = this.extractEmbeddedQuotedStepsFromBody(list[0].bodyHtml, list[0].subject || t.subject);
+                    if (embeddedSteps.length > 0) {
+                        const syntheticEarlier = embeddedSteps.map((st, sIdx) => ({
+                            id: `${list[0].id}_hist_${sIdx}`,
+                            senderName: st.attrLine.replace(/^On\s+.+?\s+at\s+.+?\s+/i, '').replace(/\s*wrote:\s*$/i, '').trim() || `Step ${sIdx + 1}`,
+                            senderEmail: '',
+                            timestamp: (st.attrLine.match(/^On\s+(.+?)\s+(?:at\s+.+?\s+)?[^<]+wrote:/i)?.[1] || st.attrLine),
+                            subject: st.subject || list[0].subject || t.subject,
+                            to: list[0].senderEmail || t.accountEmail,
+                            cc: '',
+                            bodyHtml: st.bodyHtml,
+                            attachments: []
+                        }));
+                        list = [...syntheticEarlier, list[0]];
+                    }
+                }
+
                 const targetIdx = upToMsg ? list.findIndex(m => m.id === upToMsg.id) : -1;
                 const initialRemoved = new Set();
                 if (targetIdx >= 0 && targetIdx < list.length - 1) {
-                    // When Forward is clicked on an earlier message in a multi-message thread, keep chain #1..#targetIdx and pre-cross later replies (still restorable in Chain Bar!)
                     list.slice(targetIdx + 1).forEach(laterM => initialRemoved.add(laterM.id));
                 }
 
+                const totalKept = list.filter(m => !initialRemoved.has(m.id)).length;
                 const cachedHtml = {};
                 let keptVisibleIdx = 0;
                 const itemsMeta = list.map((m, idx) => {
                     const isInitiallyKept = !initialRemoved.has(m.id);
-                    const isFirstKept = isInitiallyKept && keptVisibleIdx === 0;
-                    if (isInitiallyKept) keptVisibleIdx++;
-                    const itemHtml = this.buildSingleForwardItemHtml(t, m, idx, isFirstKept, list.length);
+                    const stepNum = isInitiallyKept ? (++keptVisibleIdx) : (idx + 1);
+                    const itemHtml = this.buildSingleForwardItemHtml(t, m, idx, stepNum, totalKept);
                     cachedHtml[m.id] = itemHtml;
                     return {
                         id: m.id,
@@ -190,7 +261,8 @@ export const replyForwardExportMethods = {
                     cachedHtml
                 };
                 const blocks = itemsMeta.filter(it => !initialRemoved.has(it.id)).map(it => cachedHtml[it.id]).join('');
-                return `<p><br></p>${this.getSignatureBlockHtml(t.accountEmail, 'reply')}<div class="pm-fwd-history" style="margin-top:16px;">${blocks}</div>`;
+                const hdrBanner = `<div class="pm-fwd-chain-title" style="font-size:11.5px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">---------- Forwarded Conversation History ---------</div>`;
+                return `<p><br></p>${this.getSignatureBlockHtml(t.accountEmail, 'reply')}<div class="pm-fwd-history" style="margin-top:16px;">${hdrBanner}${blocks}</div>`;
             },
 
             getFwdChainStateForEditor(editorId) {
@@ -208,13 +280,13 @@ export const replyForwardExportMethods = {
                 }
                 hist.style.display = '';
                 remaining.forEach((itemEl, idx) => {
-                    itemEl.style.marginTop = idx === 0 ? '8px' : '14px';
+                    itemEl.style.marginTop = idx === 0 ? '6px' : '12px';
                     const headingEl = itemEl.querySelector('[data-pm-fwd-heading]');
                     if (headingEl) {
                         const sender = itemEl.getAttribute('data-pm-fwd-sender') || 'Sender';
                         headingEl.textContent = idx === 0
-                            ? '---------- Forwarded message ---------'
-                            : `---------- Reply from ${sender} ---------`;
+                            ? 'Step 1 · Original Message'
+                            : `Step ${idx + 1} · Reply from ${sender}`;
                     }
                 });
             },
@@ -2608,35 +2680,75 @@ export const replyForwardExportMethods = {
             buildGmailReplyQuoteHtml(targetMsg, fallbackSubject = '') {
                 if (!targetMsg || (!targetMsg.bodyHtml && !targetMsg.snippet)) return '';
                 try {
-                    const dt = new Date(Number(targetMsg.internalDate || Date.now()));
-                    const dateStr = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                    const timeStr = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-                    const rawName = (targetMsg.senderName || '').trim();
-                    const rawEmail = (targetMsg.senderEmail || '').trim();
-                    const senderPart = (rawEmail && rawName && rawName.toLowerCase() !== rawEmail.toLowerCase())
-                        ? `${esc(rawName)} &lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;`
-                        : (rawEmail ? `&lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;` : esc(rawName || 'Sender'));
-
                     const activeThread = this.threads?.find?.(x => x.compositeKey === this.activeKey) || this.threadCache?.get?.(this.activeKey);
-                    const quoteSubject = (targetMsg.subject || fallbackSubject || activeThread?.subject || '(No Subject)').trim();
+                    const allNonDraft = (activeThread?.messages || []).filter(m => !m.isDraft);
+                    const targetIdx = allNonDraft.findIndex(m => m.id === targetMsg.id);
+                    const chainMsgs = targetIdx >= 0 ? allNonDraft.slice(0, targetIdx + 1) : [targetMsg];
 
-                    let innerQuoteHtml = targetMsg.bodyHtml
-                        ? this.extractOwnReplyBodyHtml(targetMsg.bodyHtml, false)
-                        : `<div>${esc(targetMsg.snippet || '')}</div>`;
+                    const stepEntries = [];
+                    const seenSigs = new Set();
 
-                    const qDoc = new DOMParser().parseFromString(innerQuoteHtml, 'text/html');
-                    qDoc.querySelectorAll('[data-pm-divider], [data-pm-orig-src]').forEach(el => {
-                        el.removeAttribute('data-pm-divider');
-                        el.removeAttribute('data-pm-orig-src');
+                    // If replying to a single message that already carries embedded nested quotes, include those earlier steps once (oldest -> newest)
+                    if (chainMsgs.length === 1 && targetMsg.bodyHtml) {
+                        const embedded = this.extractEmbeddedQuotedStepsFromBody(targetMsg.bodyHtml, targetMsg.subject || fallbackSubject || activeThread?.subject || '');
+                        embedded.forEach(emb => {
+                            const sig = emb.bodyHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160).toLowerCase();
+                            if (sig && !seenSigs.has(sig)) {
+                                seenSigs.add(sig);
+                                stepEntries.push({
+                                    attrHtml: esc(emb.attrLine),
+                                    subject: emb.subject || fallbackSubject || activeThread?.subject || '(No Subject)',
+                                    bodyHtml: emb.bodyHtml
+                                });
+                            }
+                        });
+                    }
+
+                    chainMsgs.forEach(m => {
+                        const dt = new Date(Number(m.internalDate || Date.now()));
+                        const dateStr = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                        const timeStr = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                        const rawName = (m.senderName || '').trim();
+                        const rawEmail = (m.senderEmail || '').trim();
+                        const senderPart = (rawEmail && rawName && rawName.toLowerCase() !== rawEmail.toLowerCase())
+                            ? `<strong>${esc(rawName)}</strong> &lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;`
+                            : (rawEmail ? `&lt;<a href="mailto:${esc(rawEmail)}" target="_blank">${esc(rawEmail)}</a>&gt;` : `<strong>${esc(rawName || 'Sender')}</strong>`);
+
+                        // Strip all trailing nested quotes so each step in the reply history ONLY contains its own message text!
+                        let ownHtml = m.bodyHtml
+                            ? this.extractOwnReplyBodyHtml(m.bodyHtml, true)
+                            : `<div>${esc(m.snippet || '')}</div>`;
+
+                        const qDoc = new DOMParser().parseFromString(ownHtml, 'text/html');
+                        qDoc.querySelectorAll('[data-pm-divider], [data-pm-orig-src]').forEach(el => {
+                            el.removeAttribute('data-pm-divider');
+                            el.removeAttribute('data-pm-orig-src');
+                        });
+                        qDoc.querySelectorAll('img[src^="data:image/"]').forEach(img => {
+                            if ((img.getAttribute('src') || '').length > 120000) img.remove();
+                        });
+                        ownHtml = qDoc.body.innerHTML.trim();
+
+                        const sig = (qDoc.body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160).toLowerCase();
+                        if (sig && seenSigs.has(sig) && chainMsgs.length > 1) return;
+                        if (sig) seenSigs.add(sig);
+
+                        stepEntries.push({
+                            attrHtml: `On ${esc(dateStr)} at ${esc(timeStr)} ${senderPart} wrote:`,
+                            subject: (m.subject || fallbackSubject || activeThread?.subject || '(No Subject)').trim(),
+                            bodyHtml: ownHtml || `<div>${esc(m.snippet || '')}</div>`
+                        });
                     });
-                    // Skip oversized inline base64 images (>120KB) inside quoted history so replies stay instant & lightweight
-                    qDoc.querySelectorAll('img[src^="data:image/"]').forEach(img => {
-                        if ((img.getAttribute('src') || '').length > 120000) img.remove();
-                    });
-                    innerQuoteHtml = qDoc.body.innerHTML;
 
-                    const subjLineHtml = `<div class="pm-quote-subj" style="margin:2px 0 6px 0;font-size:12px;line-height:1.4;color:#475569;"><strong class="pm-quote-subj-lbl" style="color:#64748b;">Subject:</strong> <span class="pm-quote-subj-val" style="font-weight:600;">${esc(quoteSubject)}</span></div>`;
-                    return `<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On ${esc(dateStr)} at ${esc(timeStr)} ${senderPart} wrote:</div>${subjLineHtml}<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${innerQuoteHtml}</blockquote></div>`;
+                    if (!stepEntries.length) return '';
+
+                    const cardsHtml = stepEntries.map((st, idx) => {
+                        const stepBadge = `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:9999px;background-color:#eef2ff;color:#4338ca;font-size:10.5px;font-weight:700;">Step ${idx + 1}</span>`;
+                        const subjLineHtml = `<div class="pm-quote-subj" style="margin:2px 0 6px 0;font-size:12px;line-height:1.4;color:#475569;"><strong class="pm-quote-subj-lbl" style="color:#64748b;">Subject:</strong> <span class="pm-quote-subj-val" style="font-weight:600;">${esc(st.subject)}</span></div>`;
+                        return `<div class="pm-step-history-card" data-pm-step="${idx + 1}" style="margin-top:${idx === 0 ? '4px' : '10px'};padding:9px 12px;border-radius:9px;border:1px solid #e2e8f0;border-left:3px solid #94a3b8;background-color:#f8fafc;"><div dir="ltr" class="gmail_attr" style="font-size:12px;color:#475569;line-height:1.45;">${stepBadge}${st.attrHtml}</div>${subjLineHtml}<div class="pm-step-history-body" style="margin-top:4px;color:#0f172a;">${st.bodyHtml}</div></div>`;
+                    }).join('');
+
+                    return `<div class="gmail_quote gmail_quote_container pm-step-history" data-pm-step-organized="1" style="margin-top:12px;">${cardsHtml}</div>`;
                 } catch (_) {
                     return '';
                 }

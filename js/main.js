@@ -4,11 +4,11 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=74';
-import { uiReaderMethods } from './ui-reader.js?v=74';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=74';
-import { actionsNavigationMethods } from './actions-navigation.js?v=70';
-import { signaturesComposeMethods } from './signatures-compose.js?v=74';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=75';
+import { uiReaderMethods } from './ui-reader.js?v=75';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=75';
+import { actionsNavigationMethods } from './actions-navigation.js?v=75';
+import { signaturesComposeMethods } from './signatures-compose.js?v=75';
 import { tasksSettingsMethods } from './tasks-settings.js?v=74';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
@@ -47,7 +47,7 @@ export const app = {
             searchQuery: '',
             searchExactMatch: false,          // Smart Match default (boosts exact words while finding partial/plural/IDs)
             searchIncludeAttachments: true,   // Search Mail + Attachments by default
-            searchSortBy: 'relevance',        // 'relevance' | 'date'
+            searchSortBy: 'date',             // 'date' (Newest first default) | 'relevance'
             searchScopeMode: 'anywhere',      // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
             searchFallbackUsed: false,
             bulkFolderActionMode: 'tag',      // 'tag' = Keep in Inbox | 'move' = Move from Inbox to Folder
@@ -93,8 +93,10 @@ export const app = {
             recipChips: { compTo: [], compCc: [], compBcc: [], inlineFwdTo: [], inlineFwdCc: [], inlineFwdBcc: [], asFrom: [], asTo: [], frFrom: [], frTo: [], snTo: [], snCc: [], snBcc: [] },
             colorPopoverEditorId: 'composeEditor',
             sizePopoverEditorId: 'composeEditor',
+            fontPopoverEditorId: 'composeEditor',
             editorLastColor: { composeEditor: '#4f46e5', inlineReplyEditor: '#4f46e5', sigEditor: '#4f46e5', snippetEditor: '#4f46e5' },
             editorActiveFontSize: { composeEditor: 14, inlineReplyEditor: 14, sigEditor: 14, snippetEditor: 14 },
+            editorActiveFontFamily: { composeEditor: 'sans', inlineReplyEditor: 'sans', sigEditor: 'sans', snippetEditor: 'sans' },
             inlineReplyState: { open: false, threadKey: null, msgId: null, scope: 'conv' },
             inlineFwdChain: null,
             composeFwdChain: null,
@@ -184,6 +186,7 @@ export const app = {
                 this.bindEmailAutocompleteInputs();
                 this.bindSnippetRecipientAutocomplete?.();
                 this.bindReliableEditorPaste?.();
+                this.bindRecipientClickConvenience?.();
                 this.renderColorPicker();
 
                 const handlePageExit = () => {

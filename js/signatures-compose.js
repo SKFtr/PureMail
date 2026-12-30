@@ -598,9 +598,106 @@ export const signaturesComposeMethods = {
                 }
             },
 
+            openSavedSnippetsThread(sourceKind = 'workspace') {
+                this.closeAllPopovers();
+                this._snippetModalSourceKind = sourceKind;
+                this.showSavedSnippetsListView();
+                this.openModal('snippetModal');
+            },
+
             quickOpenSaveSnippetFromWorkspace() {
+                this.openSavedSnippetsThread('workspace');
+            },
+
+            showSavedSnippetsListView() {
+                document.getElementById('snippetListSection')?.classList.remove('hidden');
+                document.getElementById('snippetFormSection')?.classList.add('hidden');
+                document.getElementById('snBackToListBtn')?.classList.add('hidden');
+                document.getElementById('snSaveMoreCornerBtn')?.classList.remove('hidden');
+                const hd = document.getElementById('snippetModalHeading');
+                if (hd) {
+                    hd.innerHTML = `<i class="ph-bold ph-file-text text-brand-600 shrink-0"></i><span>Saved Snippets</span>`;
+                }
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                let composeHasContent = false;
+                if (composeOpen) {
+                    const sub = (document.getElementById('compSubject')?.value || '').trim();
+                    const to = this.getRecipientFieldValue('compTo');
+                    const bodyTxt = extractPlainVisibleTextFromHtml(this.extractCleanSnippetBodyWithoutSignature(document.getElementById('composeEditor')?.innerHTML || '')).trim();
+                    composeHasContent = Boolean(sub || to || bodyTxt);
+                }
+                document.getElementById('snSaveCurrentComposeBar')?.classList.toggle('hidden', !composeHasContent);
+                this.renderSnippetModalList();
+            },
+
+            openSnippetSaveMoreView() {
                 const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
                 this.openSnippetEditorModal(null, Boolean(composeOpen));
+            },
+
+            renderSnippetModalList() {
+                const el = document.getElementById('snippetModalListEl');
+                if (!el) return;
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                const inlineOpen = Boolean(this.inlineReplyState?.open);
+                const scope = composeOpen
+                    ? (document.getElementById('compFrom')?.value || this.accountScope)
+                    : (inlineOpen ? (this.getActiveThreadAccountEmail() || this.accountScope) : this.accountScope);
+                const list = this.getScopedSnippets(scope);
+
+                if (!list.length) {
+                    el.innerHTML = `
+                        <div class="py-10 px-4 text-center space-y-2.5">
+                            <div class="w-11 h-11 rounded-2xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                                <i class="ph-bold ph-file-text text-xl"></i>
+                            </div>
+                            <div class="font-semibold text-slate-700 dark:text-slate-200">No saved snippets yet</div>
+                            <div class="text-[11px] text-slate-400">Click <strong>+ Save More</strong> in the top-right corner to save your first reusable mail format.</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const useLabel = composeOpen ? 'Insert' : (inlineOpen ? 'Insert' : 'Compose');
+                el.innerHTML = list.map(s => {
+                    const metaLine = [
+                        s.to ? `To: ${s.to}` : '',
+                        s.subject ? `Subject: ${s.subject}` : ''
+                    ].filter(Boolean).join(' • ');
+                    const bodyPreview = extractPlainVisibleTextFromHtml(s.html || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-50 hover:bg-brand-50/40 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-3 transition-colors">
+                            <button type="button" onclick="app.useSnippetFromModal('${esc(s.id)}')" class="min-w-0 flex-1 text-left space-y-0.5">
+                                <div class="font-bold text-slate-900 dark:text-white truncate">${esc(s.title)}</div>
+                                ${metaLine ? `<div class="text-[11px] font-medium text-brand-600 dark:text-emerald-400 truncate">${esc(metaLine)}</div>` : ''}
+                                ${bodyPreview ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">${esc(bodyPreview)}</div>` : ''}
+                            </button>
+                            <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                                <button type="button" onclick="app.useSnippetFromModal('${esc(s.id)}')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-[11px] transition-colors">${useLabel}</button>
+                                <button type="button" onclick="app.openSnippetEditorModal('${esc(s.id)}')" class="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:text-brand-600" title="Edit snippet"><i class="ph-bold ph-pencil-simple text-xs"></i></button>
+                                <button type="button" onclick="app.deleteSnippet('${esc(s.id)}')" class="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600" title="Delete snippet"><i class="ph-bold ph-trash text-xs"></i></button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            },
+
+            useSnippetFromModal(id) {
+                const sn = (this.meta.snippets || []).find(s => s.id === id);
+                if (!sn) return;
+                const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
+                const inlineOpen = Boolean(this.inlineReplyState?.open);
+                this.closeModal('snippetModal');
+
+                if (composeOpen || this._snippetModalSourceKind === 'compose') {
+                    if (!composeOpen) this.openCompose();
+                    this.applySavedSnippet(id, 'compose');
+                } else if (inlineOpen || this._snippetModalSourceKind === 'inline') {
+                    this.applySavedSnippet(id, 'inline');
+                } else {
+                    this.openCompose();
+                    this.applySavedSnippet(id, 'compose');
+                }
             },
 
             saveSnippetFromSigModal() {
@@ -617,7 +714,7 @@ export const signaturesComposeMethods = {
                 this.toast(`Saved snippet "${title}"`);
             },
 
-            saveCurrentComposeSnippet() {
+            saveCurrentComposeSnippet(stayInSnippetList = false) {
                 const to = this.getRecipientFieldValue('compTo');
                 const cc = this.getRecipientFieldValue('compCc');
                 const bcc = this.getRecipientFieldValue('compBcc');
@@ -642,16 +739,23 @@ export const signaturesComposeMethods = {
                 this.saveMeta(true);
                 this.renderSnippetBars();
                 this.renderSigModalSnippets();
+                if (stayInSnippetList) {
+                    this.renderSnippetModalList();
+                }
                 this.toast(`Saved "${title}" (Recipient, Subject & Body — signature kept separate)`);
             },
 
             openSnippetEditorModal(snippetId = null, prefillFromOpenCompose = false) {
                 this.closeAllPopovers();
                 const existing = snippetId ? (this.meta.snippets || []).find(s => s.id === snippetId) : null;
+                document.getElementById('snippetListSection')?.classList.add('hidden');
+                document.getElementById('snippetFormSection')?.classList.remove('hidden');
+                document.getElementById('snBackToListBtn')?.classList.remove('hidden');
+                document.getElementById('snSaveMoreCornerBtn')?.classList.add('hidden');
                 document.getElementById('snEditId').value = existing ? existing.id : '';
                 const hd = document.getElementById('snippetModalHeading');
                 if (hd) {
-                    hd.innerHTML = `<i class="ph-bold ph-file-text text-brand-600"></i><span>${existing ? 'Edit Saved Snippet Format' : 'Create Saved Snippet Format'}</span>`;
+                    hd.innerHTML = `<i class="ph-bold ph-file-text text-brand-600 shrink-0"></i><span>${existing ? 'Edit Saved Snippet Format' : 'Save New Snippet Format'}</span>`;
                 }
 
                 const composeOpen = !document.getElementById('composeModal')?.classList.contains('hidden');
@@ -698,8 +802,8 @@ export const signaturesComposeMethods = {
                 this.saveMeta(true);
                 this.renderSnippetBars();
                 this.renderSigModalSnippets();
-                this.closeModal('snippetModal');
-                this.toast(idx >= 0 ? `Updated format "${title}"` : `Created format "${title}"`);
+                this.showSavedSnippetsListView();
+                this.toast(idx >= 0 ? `Updated format "${title}"` : `Saved format "${title}"`);
             },
 
             deleteSnippet(id) {
@@ -708,6 +812,7 @@ export const signaturesComposeMethods = {
                 this.saveMeta(true);
                 this.renderSigModalSnippets();
                 this.renderSnippetBars();
+                this.renderSnippetModalList?.();
                 const menu = document.getElementById('savedSnippetsPopover');
                 if (menu && !menu.classList.contains('hidden')) {
                     this.toggleSavedSnippetsMenu(this._activeSnippetMenuKind || 'compose', this._activeSnippetMenuBtn, true);
@@ -780,9 +885,9 @@ export const signaturesComposeMethods = {
                 }).join('') : `<div class="px-3 py-4 text-center text-slate-400">No saved snippet formats yet.</div>`;
 
                 menu.innerHTML = `
-                    <div class="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved Snippet Formats</span>
-                        <button type="button" onclick="app.openSnippetEditorModal(null, false)" class="text-[11px] font-semibold text-brand-600 dark:text-emerald-400 hover:underline">+ New Format</button>
+                    <div class="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved Snippets</span>
+                        <button type="button" onclick="app.openSnippetEditorModal(null, ${targetKind === 'compose'})" class="px-2 py-0.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 transition-colors"><i class="ph-bold ph-plus text-[9px]"></i><span>Save More</span></button>
                     </div>
                     <div class="max-h-64 overflow-y-auto">${itemsHtml}</div>
                     ${targetKind === 'compose' ? `
@@ -941,17 +1046,21 @@ export const signaturesComposeMethods = {
                     document.execCommand('removeFormat', false, null);
                     if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) {
                         const r = sel.getRangeAt(0);
-                        ed.querySelectorAll('[data-pm-color], [data-pm-fontsize], [style*="color"], [style*="font-size"]').forEach(el => {
+                        ed.querySelectorAll('[data-pm-color], [data-pm-fontsize], [data-pm-font], [style*="color"], [style*="font-size"], [style*="font-family"]').forEach(el => {
                             if (r.intersectsNode(el)) {
                                 el.style.color = '';
                                 el.style.removeProperty('--pm-fg');
                                 el.style.fontSize = '';
+                                el.style.fontFamily = '';
                                 el.removeAttribute('data-pm-color');
                                 el.removeAttribute('data-pm-fontsize');
+                                el.removeAttribute('data-pm-font');
                             }
                         });
                     }
+                    if (this.editorActiveFontFamily) this.editorActiveFontFamily[editorId] = 'sans';
                     this.refreshEditorToolbarReadout(editorId);
+                    this.syncEditorFontReadout?.(editorId);
                 } else {
                     document.execCommand(cmd, false, null);
                 }
@@ -1133,6 +1242,226 @@ export const signaturesComposeMethods = {
                         setTimeout(jumpToAtt, 70);
                     });
                 }
+            },
+
+            getEditorFontCatalog() {
+                return [
+                    { id: 'sans', label: 'Sans Serif', note: 'Default', stack: "Arial, Helvetica, sans-serif" },
+                    { id: 'inter', label: 'Inter', note: 'Modern UI', stack: "'Inter', 'Segoe UI', Arial, sans-serif" },
+                    { id: 'roboto', label: 'Roboto', note: 'Clean Sans', stack: "'Roboto', Arial, Helvetica, sans-serif" },
+                    { id: 'verdana', label: 'Verdana', note: 'Wide Sans', stack: "Verdana, Geneva, sans-serif" },
+                    { id: 'trebuchet', label: 'Trebuchet MS', note: 'Humanist', stack: "'Trebuchet MS', Helvetica, sans-serif" },
+                    { id: 'tahoma', label: 'Tahoma', note: 'Compact', stack: "Tahoma, Geneva, sans-serif" },
+                    { id: 'georgia', label: 'Georgia', note: 'Classic Serif', stack: "Georgia, 'Times New Roman', serif" },
+                    { id: 'times', label: 'Times New Roman', note: 'Formal Serif', stack: "'Times New Roman', Times, serif" },
+                    { id: 'garamond', label: 'Garamond', note: 'Book Serif', stack: "'EB Garamond', Garamond, Georgia, serif" },
+                    { id: 'merriweather', label: 'Merriweather', note: 'Editorial', stack: "'Merriweather', Georgia, serif" },
+                    { id: 'playfair', label: 'Playfair Display', note: 'Executive', stack: "'Playfair Display', Georgia, serif" },
+                    { id: 'monospace', label: 'Courier Mono', note: 'Fixed Width', stack: "'Fira Code', 'Courier New', Courier, monospace" }
+                ];
+            },
+
+            toggleFontFamilyMenu(editorId = 'composeEditor', btnEl = null) {
+                const pop = document.getElementById('editorFontPopover');
+                if (!pop) return;
+                const wasHidden = pop.classList.contains('hidden') || this.fontPopoverEditorId !== editorId;
+                this.closeAllPopovers();
+                if (!wasHidden) return;
+
+                this.fontPopoverEditorId = editorId;
+                this._floatingMenuOpenedAt = Date.now();
+                const fonts = this.getEditorFontCatalog();
+                const activeId = this.editorActiveFontFamily?.[editorId] || 'sans';
+
+                pop.innerHTML = `
+                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">Font Style (${fonts.length})</div>
+                    ${fonts.map(f => {
+                        const isSel = f.id === activeId;
+                        return `
+                            <button type="button" onmousedown="event.preventDefault()" onclick="app.applyEditorFontFamily('${editorId}', '${f.id}')" class="w-full px-3 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors ${isSel ? 'bg-brand-50/80 dark:bg-slate-800 text-brand-700 dark:text-emerald-300 font-semibold' : 'text-slate-700 dark:text-slate-200'}">
+                                <span class="truncate text-[12.5px]" style="font-family:${esc(f.stack)};">${esc(f.label)}</span>
+                                <span class="flex items-center gap-1 shrink-0">
+                                    <span class="text-[9.5px] text-slate-400">${esc(f.note)}</span>
+                                    ${isSel ? '<i class="ph-bold ph-check text-brand-600 dark:text-emerald-400 text-[11px]"></i>' : ''}
+                                </span>
+                            </button>
+                        `;
+                    }).join('')}
+                `;
+                const anchor = btnEl || document.getElementById(`${editorId}FontBtn`);
+                this.positionFloatingPopover(pop, anchor, false, 240);
+            },
+
+            applyEditorFontFamily(editorId = 'composeEditor', fontId = 'sans') {
+                const ed = document.getElementById(editorId);
+                this.closeAllPopovers();
+                if (!ed) return;
+
+                const fonts = this.getEditorFontCatalog();
+                const chosen = fonts.find(f => f.id === fontId) || fonts[0];
+                if (!this.editorActiveFontFamily) this.editorActiveFontFamily = {};
+                this.editorActiveFontFamily[editorId] = chosen.id;
+                const lblEl = document.getElementById(`${editorId}FontLabel`);
+                if (lblEl) lblEl.textContent = chosen.label;
+
+                let range = this.restoreEditorSelection(editorId);
+                const sel = window.getSelection();
+                const anc = range ? (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement) : null;
+                if (!range || !ed.contains(range.commonAncestorContainer) || anc?.closest?.('[data-pm-sig], .pm-fwd-history')) {
+                    range = this.ensureEditableBodyRange(ed);
+                }
+
+                if (range && sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+
+                    if (!range.collapsed) {
+                        const markerToken = `__PMFONT_${Date.now()}__`;
+                        try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
+                        document.execCommand('fontName', false, markerToken);
+
+                        let replacedAny = false;
+                        ed.querySelectorAll('font').forEach(fnEl => {
+                            if (fnEl.getAttribute('face') === markerToken || range.intersectsNode(fnEl)) {
+                                const sp = document.createElement('span');
+                                sp.setAttribute('data-pm-font', chosen.id);
+                                sp.style.fontFamily = chosen.stack;
+                                while (fnEl.firstChild) sp.appendChild(fnEl.firstChild);
+                                fnEl.replaceWith(sp);
+                                replacedAny = true;
+                            }
+                        });
+
+                        // Also update any existing nested spans inside the highlighted selection so inner spans never override the chosen font
+                        const curRange = sel.rangeCount ? sel.getRangeAt(0) : range;
+                        ed.querySelectorAll('[data-pm-font], span[style*="font-family"]').forEach(sp => {
+                            if (!sp.closest('[data-pm-sig], .pm-fwd-history') && curRange.intersectsNode(sp)) {
+                                sp.setAttribute('data-pm-font', chosen.id);
+                                sp.style.fontFamily = chosen.stack;
+                                replacedAny = true;
+                            }
+                        });
+
+                        if (!replacedAny && !curRange.collapsed) {
+                            const sp = document.createElement('span');
+                            sp.setAttribute('data-pm-font', chosen.id);
+                            sp.style.fontFamily = chosen.stack;
+                            sp.appendChild(curRange.extractContents());
+                            curRange.insertNode(sp);
+                            const newR = document.createRange();
+                            newR.selectNodeContents(sp);
+                            sel.removeAllRanges();
+                            sel.addRange(newR);
+                        }
+                    } else {
+                        // Collapsed cursor: insert a live typing span styled with the chosen typeface so typed words use it immediately
+                        const sp = document.createElement('span');
+                        sp.setAttribute('data-pm-font', chosen.id);
+                        sp.style.fontFamily = chosen.stack;
+                        sp.appendChild(document.createTextNode('\u200B'));
+                        range.insertNode(sp);
+                        const caret = document.createRange();
+                        caret.setStart(sp.firstChild, 1);
+                        caret.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(caret);
+                    }
+                }
+
+                ed.focus({ preventScroll: true });
+                this.saveEditorSelection(editorId);
+                this.syncEditorContentBuffer(editorId);
+                this.syncActiveComposeSessionFromDOM();
+            },
+
+            syncEditorFontReadout(editorId) {
+                const lblEl = document.getElementById(`${editorId}FontLabel`);
+                if (!lblEl) return;
+                const range = this.savedRanges?.[editorId];
+                const ed = document.getElementById(editorId);
+                if (!range || !ed || !ed.contains(range.commonAncestorContainer)) return;
+                let cur = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                if (cur?.closest?.('[data-pm-sig], .pm-fwd-history')) return;
+
+                const fonts = this.getEditorFontCatalog();
+                let detected = null;
+                while (cur && cur !== ed) {
+                    const attrId = cur.getAttribute?.('data-pm-font');
+                    if (attrId) {
+                        detected = fonts.find(f => f.id === attrId) || null;
+                        if (detected) break;
+                    }
+                    const inlineFam = (cur.style?.fontFamily || '').toLowerCase();
+                    if (inlineFam) {
+                        detected = fonts.find(f => inlineFam.includes(f.label.toLowerCase().split(' ')[0])) || null;
+                        if (detected) break;
+                    }
+                    cur = cur.parentElement;
+                }
+                const resolved = detected || fonts[0];
+                if (!this.editorActiveFontFamily) this.editorActiveFontFamily = {};
+                this.editorActiveFontFamily[editorId] = resolved.id;
+                lblEl.textContent = resolved.label;
+            },
+
+            bindRecipientClickConvenience() {
+                if (this._recipConvenienceBound) return;
+                this._recipConvenienceBound = true;
+
+                const syncBoxHint = (box) => {
+                    if (!box) return;
+                    const inp = box.querySelector('input.pm-recip-input');
+                    if (!inp) return;
+                    if (!inp.dataset.origPlaceholder) {
+                        inp.dataset.origPlaceholder = inp.getAttribute('placeholder') || 'Add recipient...';
+                    }
+                    const hasChips = (this.recipChips?.[inp.id]?.length || 0) > 0 || Boolean(box.querySelector('.pm-recip-chip')) || (box.querySelector(`#${inp.id}Chips`)?.children?.length || 0) > 0;
+                    inp.setAttribute('placeholder', hasChips ? 'Add another...' : inp.dataset.origPlaceholder);
+                };
+
+                document.querySelectorAll('.pm-recip-box').forEach(syncBoxHint);
+
+                // Make clicking ANYWHERE in a recipient box or its label/row immediately focus the input to add another recipient
+                document.addEventListener('mousedown', (ev) => {
+                    if (ev.button !== 0) return;
+                    if (ev.target.closest('button, a, select, .pm-recip-chip')) return;
+                    let box = ev.target.closest('.pm-recip-box');
+                    if (!box) {
+                        const row = ev.target.closest('#compCcRow, #compBccRow, #inlineFwdCcRow, #inlineFwdBccRow') ||
+                            (ev.target.closest('#composeModal .divide-y > div, #inlineFwdFields > div, #snippetFormSection .space-y-2 > div'));
+                        if (row) box = row.querySelector('.pm-recip-box');
+                    }
+                    if (!box) return;
+                    const inp = box.querySelector('input.pm-recip-input');
+                    if (!inp) return;
+
+                    box.classList.remove('pm-recip-locked');
+                    box.classList.add('pm-recip-editing');
+                    syncBoxHint(box);
+
+                    if (ev.target !== inp) {
+                        requestAnimationFrame(() => {
+                            try { this.activateRecipientField?.(inp.id); } catch (_) {}
+                            inp.focus({ preventScroll: true });
+                            const len = (inp.value || '').length;
+                            try { inp.setSelectionRange(len, len); } catch (_) {}
+                        });
+                    }
+                }, true);
+
+                // Keep placeholder hints fresh whenever chips change
+                document.addEventListener('focusin', (ev) => {
+                    const box = ev.target?.closest?.('.pm-recip-box');
+                    if (box) {
+                        box.classList.remove('pm-recip-locked');
+                        box.classList.add('pm-recip-editing');
+                        syncBoxHint(box);
+                    }
+                });
+                document.addEventListener('focusout', (ev) => {
+                    const box = ev.target?.closest?.('.pm-recip-box');
+                    if (box) setTimeout(() => syncBoxHint(box), 60);
+                });
             },
 
             toggleTableCreatorMenu(editorId = 'composeEditor', btnEl = null) {
@@ -1768,7 +2097,7 @@ export const signaturesComposeMethods = {
                         if (boundary) boundary.insertAdjacentElement('beforebegin', clearDiv);
                         else doc.body.appendChild(clearDiv);
                     }
-                    return doc.body.innerHTML.trim();
+                    return doc.body.innerHTML.replace(/\u200B/g, '').trim();
                 } catch (_) {
                     return rawHtml;
                 }
@@ -2474,7 +2803,7 @@ export const signaturesComposeMethods = {
                 return { r, g, b, a, lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 };
             },
 
-            sanitizePastedMailHtml(rawHtml) {
+            sanitizePastedMailHtml(rawHtml, editorId = 'composeEditor') {
                 if (!rawHtml) return '';
                 try {
                     const cleanedSource = String(rawHtml)
@@ -2489,6 +2818,22 @@ export const signaturesComposeMethods = {
                         '.pm-fwd-ctrl, .pm-subject-float-tag, .quick-actions, #editorImgResizeOverlay, [data-row-cb], ' +
                         '[data-pm-paste-start], [data-pm-paste-end], [data-pm-paste-b]'
                     ).forEach(el => el.remove());
+
+                    // Convert legacy <font> tags to clean <span> and normalize oversized <h1>-<h6> headings to bold paragraphs matching native size
+                    doc.querySelectorAll('font').forEach(fn => {
+                        const sp = doc.createElement('span');
+                        const col = fn.getAttribute('color');
+                        if (col) sp.style.color = col;
+                        while (fn.firstChild) sp.appendChild(fn.firstChild);
+                        fn.replaceWith(sp);
+                    });
+                    doc.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(hd => {
+                        const p = doc.createElement('p');
+                        const st = doc.createElement('strong');
+                        while (hd.firstChild) st.appendChild(hd.firstChild);
+                        p.appendChild(st);
+                        hd.replaceWith(p);
+                    });
 
                     // Unwrap .gmail-html-body wrappers if user copied directly from PureMail's reading pane
                     doc.querySelectorAll('.gmail-html-body').forEach(gb => {
@@ -2510,14 +2855,30 @@ export const signaturesComposeMethods = {
                         if (!img.dataset.pmCustomH) img.style.height = 'auto';
                     });
 
-                    // Clean dark-mode-serialized backgrounds & invisible light-on-white text + rigid widths
+                    // Clean foreign font-family / font-size / line-height + dark-mode backgrounds & rigid widths so pasted text matches native compose font & size!
                     doc.body.querySelectorAll('*').forEach(el => {
                         el.removeAttribute('contenteditable');
                         el.removeAttribute('data-ck');
+                        el.removeAttribute('face');
+                        el.removeAttribute('size');
+                        el.removeAttribute('data-pm-fontsize');
+                        el.removeAttribute('data-pm-font');
                         if (el.className && typeof el.className === 'string') {
                             el.removeAttribute('class');
                         }
                         if (el.style) {
+                            if (!['CODE', 'PRE', 'KBD'].includes(el.tagName)) {
+                                // Preserve bold/italic/underline before clearing font shorthand & foreign font-family/font-size
+                                const fw = el.style.fontWeight;
+                                const fs = el.style.fontStyle;
+                                el.style.removeProperty('font');
+                                el.style.removeProperty('font-family');
+                                el.style.removeProperty('font-size');
+                                el.style.removeProperty('line-height');
+                                el.style.removeProperty('letter-spacing');
+                                if (fw && fw !== 'normal' && fw !== '400') el.style.fontWeight = fw;
+                                if (fs && fs !== 'normal') el.style.fontStyle = fs;
+                            }
                             if (el.style.position === 'fixed' || el.style.position === 'absolute') {
                                 el.style.position = 'static';
                             }
@@ -2622,6 +2983,26 @@ export const signaturesComposeMethods = {
 
                     while (doc.body.lastChild && this.isVisuallyEmptyEditorNode(doc.body.lastChild)) {
                         doc.body.lastChild.remove();
+                    }
+
+                    // If the user explicitly selected a custom Font Style or non-default Font Size in this editor's toolbar, match it seamlessly
+                    const activeFontId = this.editorActiveFontFamily?.[editorId] || 'sans';
+                    const activeSizePx = Number(this.editorActiveFontSize?.[editorId] || 14);
+                    const chosenFont = activeFontId !== 'sans'
+                        ? (this.getEditorFontCatalog?.() || []).find(f => f.id === activeFontId)
+                        : null;
+                    if ((chosenFont || activeSizePx !== 14) && doc.body.innerHTML.trim()) {
+                        const wrap = doc.createElement('span');
+                        if (chosenFont) {
+                            wrap.setAttribute('data-pm-font', chosenFont.id);
+                            wrap.style.fontFamily = chosenFont.stack;
+                        }
+                        if (activeSizePx !== 14) {
+                            wrap.setAttribute('data-pm-fontsize', String(activeSizePx));
+                            wrap.style.fontSize = `${activeSizePx}px`;
+                        }
+                        while (doc.body.firstChild) wrap.appendChild(doc.body.firstChild);
+                        doc.body.appendChild(wrap);
                     }
 
                     return doc.body.innerHTML.trim();
@@ -3014,7 +3395,7 @@ export const signaturesComposeMethods = {
                         }
                         const pastingIntoEmptyLine = !topChild || this.isVisuallyEmptyEditorNode(topChild) || (startEl && startEl !== ed && this.isVisuallyEmptyEditorNode(startEl));
 
-                        const cleanRichHtml = (!forcePlain && rawHtml) ? this.sanitizePastedMailHtml(rawHtml) : '';
+                        const cleanRichHtml = (!forcePlain && rawHtml) ? this.sanitizePastedMailHtml(rawHtml, eid) : '';
                         const plainHtml = this.buildPlainTextPasteHtml(rawPlain || extractPlainVisibleTextFromHtml(rawHtml), pastingIntoEmptyLine || rawPlain.includes('\n'));
                         const htmlToInsert = cleanRichHtml || plainHtml;
                         if (!htmlToInsert) return;

@@ -504,8 +504,14 @@ html.dark input[type="datetime-local"] {
     cursor: pointer;
 }
 .pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .gmail_quote_container,
-.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) div.gmail_quote {
-    display: none;
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) div.gmail_quote,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .pm-step-history,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .yahoo_quoted,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .protonmail_quote,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) .zoho_quote,
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) blockquote[type="cite"],
+.pm-fold-gmail-quote .gmail-html-body:not(.pm-show-quotes) #appendonsend {
+    display: none !important;
 }
 .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes .gmail_quote_container,
 .pm-fold-gmail-quote .gmail-html-body.pm-show-quotes div.gmail_quote {
@@ -1552,65 +1558,45 @@ html.dark #threadHeadEl > div {
     display: none !important;
 }
 
-/* --- 1. Clean Aligned Recipient Grid & Zero Empty Space Beside Recipients --- */
-.pm-recip-box {
-    gap: 3px !important;
-    align-items: center;
+/* --- 1. Full-Width Convenient Recipient Box (Effortless Click-Anywhere to Add More Recipients) --- */
+.pm-recip-box,
+.pm-recip-box.pm-recip-locked,
+.pm-recip-box.pm-recip-single,
+.pm-recip-box.pm-recip-multi,
+.pm-recip-box.pm-recip-locked.pm-recip-single,
+.pm-recip-box.pm-recip-locked.pm-recip-multi {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    flex: 1 1 0% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 32px !important;
+    gap: 4px !important;
+    align-items: center !important;
+    cursor: text !important;
 }
-.pm-recip-box .pm-recip-chip {
+.pm-recip-box .pm-recip-chip,
+.pm-recip-box.pm-recip-single .pm-recip-chip,
+.pm-recip-box.pm-recip-multi .pm-recip-chip {
     margin: 0 !important;
     border-radius: 7px !important;
     height: 24px;
+    width: auto !important;
+    max-width: 100% !important;
     box-sizing: border-box;
 }
-
-/* Single recipient + clicked out (locked): shrink box tightly to recipient so 0px empty space sits beside it */
-.pm-recip-box.pm-recip-locked.pm-recip-single {
-    display: inline-flex !important;
-    flex: 0 1 auto !important;
-    width: fit-content !important;
-    max-width: 100% !important;
-}
-.pm-recip-box.pm-recip-single .pm-recip-chip {
-    width: auto;
-}
-
-/* 2+ recipients: crisp aligned multi-column grid (left & right edges 100% aligned, zero ragged staircase) */
-.pm-recip-box.pm-recip-multi {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 188px), 1fr)) !important;
-    gap: 3.5px !important;
-    align-items: stretch !important;
-}
-.pm-recip-box.pm-recip-multi .pm-recip-chip {
-    width: 100% !important;
-}
-/* In wide maximized Compose with only 2-3 recipients, cap locked box width to active columns so empty right tracks disappear */
-.pm-recip-box.pm-recip-locked.pm-recip-multi {
-    max-width: min(100%, calc(var(--pm-chip-cols, 2) * 238px)) !important;
-}
-
-/* While editing inside a multi-chip grid, give the live input a clean full-width row underneath */
-.pm-recip-box.pm-recip-editing .pm-recip-input {
-    padding-left: 4px;
-}
-.pm-recip-box.pm-recip-editing.pm-recip-multi .pm-recip-input {
-    grid-column: 1 / -1;
-    width: 100% !important;
-    min-height: 22px;
-}
-
-/* When clicked out (locked / non-editable): collapse trailing text input completely */
-.pm-recip-box.pm-recip-locked {
-    cursor: pointer !important;
-}
-.pm-recip-box.pm-recip-locked .pm-recip-input {
-    cursor: pointer !important;
-    caret-color: transparent !important;
-    user-select: none !important;
-}
+.pm-recip-box .pm-recip-input,
+.pm-recip-box.pm-recip-editing .pm-recip-input,
+.pm-recip-box.pm-recip-locked .pm-recip-input,
 .pm-recip-box.pm-recip-locked.pm-recip-has-chips .pm-recip-input {
-    display: none !important;
+    display: inline-block !important;
+    flex: 1 1 135px !important;
+    min-width: 120px !important;
+    min-height: 24px !important;
+    padding-left: 4px !important;
+    cursor: text !important;
+    caret-color: auto !important;
+    user-select: text !important;
 }
 
 /* --- 2. Unified Custom-Folder Mouse Hover Style Across All Row/Card Options & Zero Inner Second Boxes --- */
@@ -2192,6 +2178,59 @@ html.dark .gmail-html-body .pm-fwd-hist-att-chip {
     background-color: #14161f !important;
     border-color: #334155 !important;
     color: #e2e8f0 !important;
+}
+
+
+/* =========================================================================
+   v75: Step-by-Step Non-Repeating Mail History Cards (Reply & Forward)
+   ========================================================================= */
+.gmail-html-body .pm-step-history {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+.gmail-html-body .pm-step-history-card {
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #6366f1;
+    background-color: #f8fafc;
+}
+.gmail-html-body .pm-step-history-hdr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: #475569;
+    margin-bottom: 3px;
+}
+.gmail-html-body .pm-step-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background-color: #eef2ff;
+    color: #4338ca !important;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.gmail-html-body .pm-step-history-body {
+    margin-top: 4px;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.35);
+}
+html.dark .gmail-html-body .pm-step-history-card,
+html.dark .gmail-html-body .pm-fwd-item {
+    background-color: rgba(17, 20, 30, 0.78) !important;
+    border-color: #262938 !important;
+    border-left-color: #10b981 !important;
+}
+html.dark .gmail-html-body .pm-step-badge,
+html.dark .gmail-html-body [data-pm-fwd-heading] {
+    background-color: rgba(16, 185, 129, 0.20) !important;
+    color: #6ee7b7 !important;
 }
 
 @media print {

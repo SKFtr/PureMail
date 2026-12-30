@@ -314,8 +314,9 @@ export const uiReaderMethods = {
                             <i class="ph-bold ph-folder-plus text-base"></i>
                         </button>
                         <div class="w-6 h-px bg-slate-200 dark:bg-slate-800 my-1"></div>
-                        <button onclick="app.quickOpenSaveSnippetFromWorkspace()" title="+ Save Snippet" class="w-10 h-10 rounded-xl flex items-center justify-center text-brand-600 dark:text-emerald-400 hover:bg-brand-50 dark:hover:bg-emerald-500/15">
-                            <i class="ph-bold ph-file-text text-lg"></i>
+                        <button onclick="app.openSavedSnippetsThread()" title="+ Snippet" class="relative w-10 h-10 rounded-xl flex items-center justify-center text-brand-600 dark:text-emerald-400 hover:bg-brand-50 dark:hover:bg-emerald-500/15">
+                            <i class="ph ph-file-text text-lg"></i>
+                            <i class="ph-bold ph-plus text-[9px] absolute top-2 right-2"></i>
                         </button>
                         <button onclick="app.openContactsModal(null, null, 'ALL')" title="Contacts &amp; Mail Groups (${allContactsCount})" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15">
                             <i class="ph-bold ph-address-book text-lg"></i>
@@ -340,9 +341,9 @@ export const uiReaderMethods = {
                             : 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white';
                         sBar.innerHTML = `
                             <div class="flex flex-wrap items-center gap-1.5 w-full">
-                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Sort search results">
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Sort search results (Newest first by default)">
+                                    <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy !== 'relevance')}">Newest</button>
                                     <button type="button" onclick="app.setSearchSort('relevance')" class="${btnCls(this.searchSortBy === 'relevance')}">Best Match</button>
-                                    <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy === 'date')}">Newest</button>
                                 </div>
                                 <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Smart Match (ranks exact words first + finds partial/plural/IDs) vs strict Exact Word only">
                                     <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Smart Match</button>
@@ -1197,6 +1198,9 @@ export const uiReaderMethods = {
                 this.activeInlineSigId = null;
                 this.updateInlineSigButtonLabel();
                 this.editorActiveFontSize.inlineReplyEditor = 14;
+                if (this.editorActiveFontFamily) this.editorActiveFontFamily.inlineReplyEditor = 'sans';
+                const inFontLbl = document.getElementById('inlineReplyEditorFontLabel');
+                if (inFontLbl) inFontLbl.textContent = 'Sans Serif';
                 this.setRecipientFieldValue('inlineFwdTo', '');
                 this.setRecipientFieldValue('inlineFwdCc', '');
                 this.setRecipientFieldValue('inlineFwdBcc', '');
@@ -1871,8 +1875,11 @@ export const uiReaderMethods = {
                 const ed = document.getElementById('composeEditor');
                 if (ed) ed.innerHTML = '';
                 this.editorActiveFontSize.composeEditor = 14;
+                if (this.editorActiveFontFamily) this.editorActiveFontFamily.composeEditor = 'sans';
                 const compSzLbl = document.getElementById('composeEditorSizeLabel');
                 if (compSzLbl) compSzLbl.textContent = '14';
+                const compFontLbl = document.getElementById('composeEditorFontLabel');
+                if (compFontLbl) compFontLbl.textContent = 'Sans Serif';
                 const attEl = document.getElementById('compAttList');
                 if (attEl) attEl.innerHTML = '';
                 this.composeAtts = [];
@@ -2448,6 +2455,7 @@ export const uiReaderMethods = {
                         document.getElementById('customFolderOptionsMenu')?.classList.add('hidden');
                         document.getElementById('editorColorPopover')?.classList.add('hidden');
                         document.getElementById('editorSizePopover')?.classList.add('hidden');
+                        document.getElementById('editorFontPopover')?.classList.add('hidden');
                         document.getElementById('savedSnippetsPopover')?.classList.add('hidden');
                         document.getElementById('editorTablePopover')?.classList.add('hidden');
                     }, { passive: true });
@@ -2463,6 +2471,7 @@ export const uiReaderMethods = {
                             this.activeEditorId = eid;
                             this.savedRanges[eid] = r.cloneRange();
                             this.refreshEditorToolbarReadout(eid);
+                            this.syncEditorFontReadout?.(eid);
                             break;
                         }
                     }
@@ -2811,6 +2820,7 @@ export const uiReaderMethods = {
                 }).join('');
                 this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
                 this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
+                this.organizeMessageHistoryStepByStep(document.getElementById('threadMsgsEl'), t);
                 this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
                 this.fitReaderContentToPane();
 
@@ -2867,8 +2877,8 @@ export const uiReaderMethods = {
             },
 
             messageHasCollapsibleGmailQuote(bodyHtml) {
-                if (!bodyHtml || !/(gmail_quote|pm-fwd-history|divRplyFwdMsg)/i.test(bodyHtml)) return false;
-                const qIdx = bodyHtml.search(/<div[^>]*(?:class=["'][^"']*\b(?:gmail_quote|pm-fwd-history)\b|id=["']divRplyFwdMsg["'])/i);
+                if (!bodyHtml || !/(gmail_quote|pm-fwd-history|pm-step-history|divRplyFwdMsg|appendonsend|yahoo_quoted|protonmail_quote|zoho_quote|type=["']cite["'])/i.test(bodyHtml)) return false;
+                const qIdx = bodyHtml.search(/<(?:div|blockquote)[^>]*(?:class=["'][^"']*\b(?:gmail_quote|pm-fwd-history|pm-step-history|yahoo_quoted|protonmail_quote|zoho_quote)\b|id=["'](?:divRplyFwdMsg|appendonsend)["']|type=["']cite["'])/i);
                 if (qIdx <= 0) return false;
                 const aboveHtml = bodyHtml.slice(0, qIdx);
                 if (/<img\b/i.test(aboveHtml)) return true;
@@ -2884,9 +2894,112 @@ export const uiReaderMethods = {
                     if (spanEl) spanEl.textContent = shown ? 'Hide attached mail history' : 'Attached mail history';
                     const t = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
                     this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
+                    this.organizeMessageHistoryStepByStep(document.getElementById('threadMsgsEl'), t);
                     this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
                     this.fitReaderContentToPane();
                 }
+            },
+
+            organizeMessageHistoryStepByStep(msgsRoot, threadObj) {
+                if (!msgsRoot || !threadObj) return;
+                msgsRoot.querySelectorAll('article[id^="msgCard_"] .gmail-html-body').forEach(bodyEl => {
+                    if (bodyEl.dataset.pmStepOrganized === '1') return;
+
+                    // 1. Ensure forward history chains display crisp step-by-step numbering without repeating nested sub-quotes
+                    bodyEl.querySelectorAll('.pm-fwd-history').forEach(fwdRoot => {
+                        const items = [...fwdRoot.querySelectorAll(':scope > .pm-fwd-item')];
+                        items.forEach((itemEl, idx) => {
+                            itemEl.querySelectorAll('.pm-fwd-item-body blockquote.gmail_quote, .pm-fwd-item-body .gmail_quote_container').forEach(nested => nested.remove());
+                            const hEl = itemEl.querySelector('[data-pm-fwd-heading]');
+                            if (hEl && !/^Step\s+\d+/i.test(hEl.textContent || '')) {
+                                const sender = itemEl.getAttribute('data-pm-fwd-sender') || 'Sender';
+                                hEl.textContent = idx === 0 ? 'Step 1 · Original Message' : `Step ${idx + 1} · Reply from ${sender}`;
+                            }
+                        });
+                    });
+
+                    // 2. Flatten nested gmail_quote / blockquote pyramids into a clean, non-repeating step-by-step timeline!
+                    const topQuotes = [...bodyEl.querySelectorAll('.gmail_quote_container, div.gmail_quote, blockquote[type="cite"]')]
+                        .filter(el => !el.parentElement?.closest('.gmail_quote_container, div.gmail_quote, blockquote[type="cite"], .pm-fwd-history, .pm-step-history'));
+
+                    topQuotes.forEach(topQ => {
+                        if (topQ.classList.contains('pm-step-history') || topQ.getAttribute('data-pm-step-organized') === '1') return;
+                        const allBqs = [...topQ.querySelectorAll('blockquote')];
+                        if (!allBqs.length && topQ.tagName === 'BLOCKQUOTE') allBqs.push(topQ);
+                        if (!allBqs.length) return;
+
+                        const steps = [];
+                        const seenSigs = new Set();
+                        // Process oldest (deepest blockquote) -> newest (outermost blockquote) so chain reads step-by-step!
+                        [...allBqs].reverse().forEach(bq => {
+                            const clone = bq.cloneNode(true);
+                            clone.querySelectorAll('blockquote, .gmail_quote_container, div.gmail_quote').forEach(sub => sub.remove());
+                            // Also trim trailing "On ... wrote:" lines left inside a parent blockquote just above the removed child blockquote
+                            while (clone.lastElementChild) {
+                                const lt = (clone.lastElementChild.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                                if (!lt && !clone.lastElementChild.querySelector('img, table')) {
+                                    clone.lastElementChild.remove();
+                                } else if (clone.lastElementChild.classList?.contains('gmail_attr') || clone.lastElementChild.classList?.contains('pm-quote-subj') || (/^On\s+.+wrote:\s*$/i.test(lt) && lt.length < 320)) {
+                                    clone.lastElementChild.remove();
+                                } else {
+                                    break;
+                                }
+                            }
+
+                            const plain = (clone.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                            if (!plain && !clone.querySelector('img, table')) return;
+                            const sig = plain.slice(0, 160).toLowerCase();
+                            if (sig && seenSigs.has(sig)) return;
+                            if (sig) seenSigs.add(sig);
+
+                            let attrText = '';
+                            let subjText = '';
+                            const prev = bq.previousElementSibling;
+                            if (prev?.classList?.contains('pm-quote-subj')) {
+                                subjText = (prev.querySelector('.pm-quote-subj-val')?.textContent || prev.textContent || '').replace(/^Subject:\s*/i, '').trim();
+                                const beforePrev = prev.previousElementSibling;
+                                if (beforePrev) attrText = (beforePrev.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                            } else if (prev && (prev.classList?.contains('gmail_attr') || /wrote:\s*$/i.test((prev.textContent || '').trim()))) {
+                                attrText = (prev.textContent || '').replace(/[\s\u00a0]+/g, ' ').trim();
+                            }
+
+                            steps.push({
+                                attrText: attrText || 'Previous message in conversation:',
+                                subject: subjText || threadObj.subject || '(No Subject)',
+                                html: clone.innerHTML.trim()
+                            });
+                        });
+
+                        if (!steps.length) return;
+                        const stepWrap = document.createElement('div');
+                        stepWrap.className = 'gmail_quote gmail_quote_container pm-step-history';
+                        stepWrap.setAttribute('data-pm-step-organized', '1');
+                        stepWrap.innerHTML = steps.map((st, idx) => `
+                            <div class="pm-step-history-card" data-pm-step="${idx + 1}">
+                                <div class="pm-step-history-hdr">
+                                    <span class="pm-step-badge">Step ${idx + 1}</span>
+                                    <span class="pm-step-attr">${esc(st.attrText)}</span>
+                                </div>
+                                <div class="pm-quote-subj"><span class="pm-quote-subj-lbl">Subject: </span><span class="pm-quote-subj-val">${esc(st.subject)}</span></div>
+                                <div class="pm-step-history-body">${st.html}</div>
+                            </div>
+                        `).join('');
+
+                        if (topQ.tagName === 'BLOCKQUOTE') {
+                            const prev = topQ.previousElementSibling;
+                            if (prev?.classList?.contains('pm-quote-subj')) {
+                                const beforePrev = prev.previousElementSibling;
+                                if (beforePrev && /wrote:\s*$/i.test((beforePrev.textContent || '').trim())) beforePrev.remove();
+                                prev.remove();
+                            } else if (prev && /wrote:\s*$/i.test((prev.textContent || '').trim()) && (prev.textContent || '').length < 320) {
+                                prev.remove();
+                            }
+                        }
+                        topQ.replaceWith(stepWrap);
+                    });
+
+                    bodyEl.dataset.pmStepOrganized = '1';
+                });
             },
 
             hydrateForwardedHistoryAttachments(msgsRoot, threadObj) {

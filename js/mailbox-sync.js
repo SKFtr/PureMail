@@ -898,7 +898,13 @@ export const mailboxSyncMethods = {
                     headerBoostQuery = [locClause, `(${boostClauses.join(' OR ')})`, negSuffix].filter(Boolean).join(' ').trim();
                 }
 
-                return { primaryQuery, headerBoostQuery, includeSpamTrash };
+                let recentNewestQuery = '';
+                const hasDateConstraint = ast.operators.some(o => ['newer_than', 'older_than', 'after', 'before', 'newer', 'older'].includes(o.opName));
+                if (primaryQuery && !hasDateConstraint) {
+                    recentNewestQuery = `${primaryQuery} newer_than:60d`.trim();
+                }
+
+                return { primaryQuery, recentNewestQuery, headerBoostQuery, includeSpamTrash };
             },
 
             async fetchThreadsSearchBodiesBatch(email, threadIds) {
@@ -1061,14 +1067,35 @@ export const mailboxSyncMethods = {
                 const senderText = senderParts.join(' ');
                 const recipText = recipParts.join(' ');
 
+                // Guarantee t.lastDate always reflects the newest message's exact internalDate for 100% accurate Newest-first ranking
+                if (msgs.length > 0) {
+                    const maxMsgDate = msgs.reduce((mx, m) => Math.max(mx, Number(m.internalDate || 0)), Number(t.lastDate || 0));
+                    if (maxMsgDate > 0) t.lastDate = maxMsgDate;
+                }
+
+                const folderLabelsText = (this.getThreadCustomFolderIds?.(t) || [])
+                    .map(fid => this.meta?.customFolders?.find(cf => cf.id === fid)?.name || '')
+                    .filter(Boolean)
+                    .join(' ');
+
                 const attNamesArr = [
                     ...(t._allAttNames || []),
                     ...(t.attachments || []).map(a => a.name || ''),
                     ...msgs.flatMap(m => m.attNames || (m.attachments || []).map(a => a.name || ''))
                 ].filter(Boolean);
                 const attText = attNamesArr.join(' ');
-                const bodyText = msgs.map(m => m.plainBodyText || m.snippet || '').join(' \n ');
-                const fullVisibleHaystack = `${subjectText} \n ${senderText} \n ${recipText} \n ${attText} \n ${bodyText}`;
+                const msgSearchTexts = msgs.map(m => {
+                    if (m.plainBodyText) return `${m.plainBodyText} ${m.snippet || ''}`;
+                    if (m.bodyHtml && m.bodyHtml.length > 20) {
+                        const stripped = m.bodyHtml.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ');
+                        return `${stripped} ${m.snippet || ''}`;
+                    }
+                    return m.snippet || '';
+                });
+                const bodyText = msgSearchTexts.join(' \n ');
+                const fullVisibleHaystack = `${subjectText} \n ${senderText} \n ${recipText} \n ${attText} \n ${folderLabelsText} \n ${bodyText}`;
+                const normPunct = (s) => String(s || '').toLowerCase().replace(/[-_./\\:;()\[\]{}<>,"'`]+/g, ' ').replace(/\s+/g, ' ').trim();
+                const normHaystack = normPunct(fullVisibleHaystack);
 
                 const opNegSet = new Set(ast.operators.filter(o => o.isNeg).map(o => o.cleanVal));
                 for (const ex of ast.excludedTerms) {
@@ -1115,9 +1142,13 @@ export const mailboxSyncMethods = {
                         let inBody = 0;
                         let inBodyExact = 0;
                         let inLatestMsg = false;
+                        const normTerm = normPunct(term);
                         msgs.forEach((m, mIdx) => {
-                            const mTxt = `${m.plainBodyText || ''} ${m.snippet || ''}`;
-                            const c = countTermMatches(mTxt, term, strictTerm);
+                            const mTxt = msgSearchTexts[mIdx] || `${m.plainBodyText || ''} ${m.snippet || ''}`;
+                            let c = countTermMatches(mTxt, term, strictTerm);
+                            if (c === 0 && !strictTerm && normTerm.length >= 2 && normPunct(mTxt).includes(normTerm)) {
+                                c = 1;
+                            }
                             if (c > 0) {
                                 inBody += c;
                                 if (!strictTerm && countTermMatches(mTxt, term, true) > 0) inBodyExact++;
@@ -1132,7 +1163,8 @@ export const mailboxSyncMethods = {
                             matchedAttName = attNamesArr.find(n => hasTermMatch(n, term, false)) || '';
                         }
 
-                        const termMatchedVisibly = (inSub + inSender + inAtt + inRecip + inBody) > 0;
+                        const normFallbackHit = (!strictTerm && normTerm.length >= 2 && normHaystack.includes(normTerm)) ? 1 : 0;
+                        const termMatchedVisibly = (inSub + inSender + inAtt + inRecip + inBody + normFallbackHit) > 0;
                         if (termMatchedVisibly) {
                             matchedTermsCount++;
                             if (inSub > 0) {
@@ -1145,16 +1177,18 @@ export const mailboxSyncMethods = {
                             if (inSender > 0) score += 480 + inSenderExactBonus;
                             if (inAtt > 0) score += 460;
                             if (inRecip > 0) score += 280;
-                            if (inBody > 0) {
-                                score += 220 + (inBodyExact > 0 ? 120 : 0) + Math.min(inBody, 5) * 22 + (inLatestMsg ? 55 : 0);
+                            if (inBody > 0 || normFallbackHit > 0) {
+                                score += 220 + (inBodyExact > 0 ? 120 : 0) + Math.min(inBody, 5) * 22 + (inLatestMsg ? 65 : 0);
                             }
                         } else if (allowAttachmentBodyMatches && (t._hasBinaryDoc || t.hasAttachment) && t._fromGmailSearch) {
                             matchedTermsCount++;
                             matchedInsideAttachmentOnly = true;
-                            score += 115;
-                        } else if (!strictTerm && t._fromPrimaryGmailSearch && (!t.fullLoaded && !t._searchBodyHydrated)) {
+                            score += 130;
+                        } else if (!strictTerm && t._fromPrimaryGmailSearch) {
+                            // Gmail's live server search index verified this thread matches the query (e.g. stemmed word, MIME entity, or indexed attachment)
                             matchedTermsCount++;
-                            score += 90;
+                            if (t.hasAttachment || t._hasBinaryDoc) matchedInsideAttachmentOnly = true;
+                            score += 105;
                         }
                     }
 
@@ -1201,10 +1235,10 @@ export const mailboxSyncMethods = {
             },
 
             sortSearchResults(arr) {
-                if (this.searchSortBy === 'date') {
-                    return [...arr].sort((a, b) => b.lastDate - a.lastDate);
+                if (this.searchSortBy !== 'relevance') {
+                    return [...arr].sort((a, b) => (Number(b.lastDate || 0) - Number(a.lastDate || 0)) || ((b._searchScore || 0) - (a._searchScore || 0)));
                 }
-                return [...arr].sort((a, b) => ((b._searchScore || 0) - (a._searchScore || 0)) || (b.lastDate - a.lastDate));
+                return [...arr].sort((a, b) => ((b._searchScore || 0) - (a._searchScore || 0)) || (Number(b.lastDate || 0) - Number(a.lastDate || 0)));
             },
 
             async executePrecisionSearch(reqId, viewKey) {
@@ -1258,25 +1292,39 @@ export const mailboxSyncMethods = {
                     }
 
                     await Promise.all(targetAccs.map(async (acc) => {
-                        const { primaryQuery, headerBoostQuery, includeSpamTrash } = this.buildCompiledSearchQueriesForAccount(ast, acc.email, useExactMode);
+                        const { primaryQuery, recentNewestQuery, headerBoostQuery, includeSpamTrash } = this.buildCompiledSearchQueriesForAccount(ast, acc.email, useExactMode);
                         const spamParam = includeSpamTrash ? '&includeSpamTrash=true' : '';
                         const qPrimaryStr = primaryQuery || this.searchQuery;
 
-                        const [boostResp, primaryResp] = await Promise.all([
-                            headerBoostQuery
-                                ? this.gmailReq(acc.email, `/threads?maxResults=120&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                        const [recentResp, primaryResp, boostResp] = await Promise.all([
+                            recentNewestQuery
+                                ? this.gmailReq(acc.email, `/threads?maxResults=120&q=${encodeURIComponent(recentNewestQuery)}${spamParam}`).catch(() => ({ threads: [] }))
                                 : Promise.resolve({ threads: [] }),
-                            this.gmailReq(acc.email, `/threads?maxResults=250${qPrimaryStr ? `&q=${encodeURIComponent(qPrimaryStr)}` : ''}${spamParam}`).catch(() => ({ threads: [] }))
+                            this.gmailReq(acc.email, `/threads?maxResults=300${qPrimaryStr ? `&q=${encodeURIComponent(qPrimaryStr)}` : ''}${spamParam}`).catch(() => ({ threads: [] }),
+                            ),
+                            headerBoostQuery
+                                ? this.gmailReq(acc.email, `/threads?maxResults=100&q=${encodeURIComponent(headerBoostQuery)}${spamParam}`).catch(() => ({ threads: [] }))
+                                : Promise.resolve({ threads: [] })
                         ]);
                         if (this.loadReqId !== reqId) return;
 
-                        const primaryIdSet = new Set((primaryResp?.threads || []).map(it => it?.id).filter(Boolean));
+                        const primaryIdSet = new Set([
+                            ...(recentResp?.threads || []).map(it => it?.id),
+                            ...(primaryResp?.threads || []).map(it => it?.id)
+                        ].filter(Boolean));
+                        const stubHistoryMap = new Map();
                         const orderedIds = [];
                         const seenIds = new Set();
-                        [...(boostResp?.threads || []), ...(primaryResp?.threads || [])].forEach(it => {
-                            if (it?.id && !seenIds.has(it.id)) {
-                                seenIds.add(it.id);
-                                orderedIds.push(it.id);
+                        // Prioritize recentResp & primaryResp FIRST so newest Gmail matches are always fetched & hydrated first!
+                        [...(recentResp?.threads || []), ...(primaryResp?.threads || []), ...(boostResp?.threads || [])].forEach(it => {
+                            if (it?.id) {
+                                if (it.historyId && !stubHistoryMap.has(it.id)) {
+                                    stubHistoryMap.set(it.id, String(it.historyId));
+                                }
+                                if (!seenIds.has(it.id)) {
+                                    seenIds.add(it.id);
+                                    orderedIds.push(it.id);
+                                }
                             }
                         });
 
@@ -1285,8 +1333,12 @@ export const mailboxSyncMethods = {
                         statusChip.textContent = `Scanning ${orderedIds.length} match(es)…`;
                         statusChip.classList.remove('hidden');
 
-                        const metaThreads = await this.fetchThreadsBatchMetadata(acc.email, orderedIds, false);
+                        // Pass forceRefresh=true + stubHistoryMap so unchanged cached threads cost 0 bytes while ANY updated/newest thread re-fetches live metadata & latest timestamps!
+                        const metaThreads = await this.fetchThreadsBatchMetadata(acc.email, orderedIds, true, stubHistoryMap);
                         if (this.loadReqId !== reqId) return;
+
+                        // Sort metaThreads newest-first before body verification so newest candidates always get hydrated first
+                        metaThreads.sort((a, b) => Number(b.lastDate || 0) - Number(a.lastDate || 0));
 
                         const needsBodyIds = [];
                         for (const th of metaThreads) {
@@ -1296,6 +1348,7 @@ export const mailboxSyncMethods = {
                             if (quickEv.valid && !th._searchInsideAttOnly && (th.fullLoaded || th._searchBodyHydrated || (th._searchScore || 0) >= 240)) {
                                 candidateMap.set(th.compositeKey, th);
                             } else if (!th.fullLoaded && !th._searchBodyHydrated) {
+                                if (quickEv.valid) candidateMap.set(th.compositeKey, th);
                                 needsBodyIds.push(th.id);
                             } else if (quickEv.valid) {
                                 candidateMap.set(th.compositeKey, th);
@@ -1308,7 +1361,7 @@ export const mailboxSyncMethods = {
                         }
 
                         if (needsBodyIds.length > 0 && this.loadReqId === reqId) {
-                            const toHydrate = needsBodyIds.slice(0, 100);
+                            const toHydrate = needsBodyIds.slice(0, 160);
                             pagFooterText.textContent = `Verifying message bodies (${toHydrate.length})…`;
                             pagFooter.classList.remove('hidden');
                             await this.fetchThreadsSearchBodiesBatch(acc.email, toHydrate);
@@ -1322,6 +1375,8 @@ export const mailboxSyncMethods = {
                                 const deepEv = this.evaluateAndScoreThreadForSearch(th, ast, useExactMode);
                                 if (deepEv.valid) {
                                     candidateMap.set(th.compositeKey, th);
+                                } else {
+                                    candidateMap.delete(th.compositeKey);
                                 }
                             }
                         }
