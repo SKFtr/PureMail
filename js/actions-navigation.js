@@ -736,6 +736,9 @@ export const actionsNavigationMethods = {
                 this.resetListScroll();
                 this.resetReaderScroll();
                 await this.loadCurrentMailbox();
+                if (folderId === 'sent') {
+                    this.refreshSentThreadsWithReplies?.().catch(() => {});
+                }
             },
 
             async selectCategory(catId) {
@@ -914,12 +917,15 @@ export const actionsNavigationMethods = {
                 await this.loadCurrentMailbox(true);
             },
 
-            setSearchSort(mode) {
-                this.searchSortBy = mode === 'relevance' ? 'relevance' : 'date';
+            async setSearchSort(mode) {
+                this.searchSortBy = mode === 'older' ? 'older' : 'date';
                 this._userChoseSearchSort = true;
                 this.threads = this.sortSearchResults(this.threads);
                 this.resetListScroll();
                 this.renderAll();
+                if (this.searchSortBy === 'older' && this.searchQuery && this._searchHasOlderPages) {
+                    await this.ensureOldestSearchPagesLoaded?.();
+                }
             },
 
             async setSearchPrecision(exact) {

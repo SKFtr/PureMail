@@ -177,9 +177,10 @@ export const replyForwardExportMethods = {
                 const cleanMsgHtml = this.extractOwnReplyBodyHtml(m.bodyHtml, true);
                 const senderLabel = m.senderName || m.senderEmail || 'Sender';
                 const isFirstStep = stepNumber === 1;
+                const circleBadgeHtml = `<span class="pm-step-badge" data-pm-step-circle="1" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-width:20px;border-radius:9999px;border:1.5px solid #6366f1;background-color:#eef2ff;color:#4338ca;font-size:10.5px;font-weight:700;line-height:1;margin-right:6px;">${stepNumber}</span>`;
                 const headingText = isFirstStep
-                    ? `Step 1 · Original Message`
-                    : `Step ${stepNumber} · Reply from ${senderLabel}`;
+                    ? `Original Message`
+                    : `Reply from ${senderLabel}`;
                 const genuineMsgAtts = (m.attachments || []).filter(a => a && !a.usedInline && !(/^noname(\..*)?$/i.test(String(a.name || '').trim()) && String(a.mimeType || '').toLowerCase().startsWith('image/')));
                 const origAttsHtml = genuineMsgAtts.length ? `
                     <div class="pm-fwd-orig-atts" style="margin-top:4px;line-height:1.6;">
@@ -196,7 +197,7 @@ export const replyForwardExportMethods = {
                     <div class="pm-fwd-item" data-pm-fwd-id="${esc(m.id)}" data-pm-fwd-order="${orderIdx}" data-pm-fwd-sender="${esc(senderLabel)}" style="margin-top:${isFirstStep ? '6px' : '12px'};padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;border-left:3px solid #6366f1;background-color:#f8fafc;">
                         <div style="font-size:12px;color:#475569;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;line-height:1.45;">
                             ${removeBtnHtml}
-                            <div style="margin-bottom:3px;"><strong data-pm-fwd-heading="1" style="display:inline-block;padding:1px 8px;border-radius:9999px;background-color:#eef2ff;color:#4338ca;font-size:11px;font-weight:700;">${esc(headingText)}</strong></div>
+                            <div style="margin-bottom:3px;display:flex;align-items:center;">${circleBadgeHtml}<strong data-pm-fwd-heading="1" style="color:#4338ca;font-size:11.5px;font-weight:700;">${esc(headingText)}</strong></div>
                             <div><strong style="color:#64748b;">From:</strong> <strong>${esc(m.senderName)}</strong>${m.senderEmail ? ` &lt;${esc(m.senderEmail)}&gt;` : ''}</div>
                             <div><strong style="color:#64748b;">Date:</strong> ${esc(m.timestamp)}</div>
                             <div><strong style="color:#64748b;">Subject:</strong> <span style="font-weight:600;color:#1e293b;">${esc(m.subject || t.subject)}</span></div>
@@ -219,7 +220,7 @@ export const replyForwardExportMethods = {
                     if (embeddedSteps.length > 0) {
                         const syntheticEarlier = embeddedSteps.map((st, sIdx) => ({
                             id: `${list[0].id}_hist_${sIdx}`,
-                            senderName: st.attrLine.replace(/^On\s+.+?\s+at\s+.+?\s+/i, '').replace(/\s*wrote:\s*$/i, '').trim() || `Step ${sIdx + 1}`,
+                            senderName: st.attrLine.replace(/^On\s+.+?\s+at\s+.+?\s+/i, '').replace(/\s*wrote:\s*$/i, '').trim() || 'Sender',
                             senderEmail: '',
                             timestamp: (st.attrLine.match(/^On\s+(.+?)\s+(?:at\s+.+?\s+)?[^<]+wrote:/i)?.[1] || st.attrLine),
                             subject: st.subject || list[0].subject || t.subject,
@@ -281,12 +282,14 @@ export const replyForwardExportMethods = {
                 hist.style.display = '';
                 remaining.forEach((itemEl, idx) => {
                     itemEl.style.marginTop = idx === 0 ? '6px' : '12px';
+                    const circleEl = itemEl.querySelector('[data-pm-step-circle]');
+                    if (circleEl) circleEl.textContent = String(idx + 1);
                     const headingEl = itemEl.querySelector('[data-pm-fwd-heading]');
                     if (headingEl) {
                         const sender = itemEl.getAttribute('data-pm-fwd-sender') || 'Sender';
                         headingEl.textContent = idx === 0
-                            ? 'Step 1 · Original Message'
-                            : `Step ${idx + 1} · Reply from ${sender}`;
+                            ? 'Original Message'
+                            : `Reply from ${sender}`;
                     }
                 });
             },
@@ -2302,7 +2305,8 @@ export const replyForwardExportMethods = {
                         isTextLike,
                         textDecoded,
                         emlModel,
-                        preparedHtmlDoc
+                        preparedHtmlDoc,
+                        searchTerms: this.getActiveSearchHighlightTerms ? this.getActiveSearchHighlightTerms() : []
                     };
 
                     const safeTitle = esc(downloadName);
@@ -2317,6 +2321,7 @@ export const replyForwardExportMethods = {
     <title>${safeTitle} — PureMail Viewer</title>
     ${isDocx ? '<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"><\/script>' : ''}
     ${isSheet ? '<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>' : ''}
+    ${(isPdf && attPayload.searchTerms?.length) ? '<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script>' : ''}
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; height: 100vh; display: flex; flex-direction: column; font-family: Inter, system-ui, -apple-system, sans-serif; background: #000000; color: #f5f5f5; overflow: hidden; }
@@ -2361,6 +2366,17 @@ export const replyForwardExportMethods = {
         .img-stage { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px; background: #000000; }
         .img-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.15s ease; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.7); }
         .fallback-box { margin: auto; max-width: 480px; background: #111111; border: 1px solid #262626; border-radius: 18px; padding: 30px; text-align: center; }
+        mark.pm-viewer-hl { background: #fde047 !important; color: #0f172a !important; padding: 0 2px; border-radius: 3px; font-weight: 700; box-shadow: 0 0 0 1px rgba(234,179,8,0.5); }
+        mark.pm-viewer-hl.pm-hl-active { background: #f97316 !important; color: #ffffff !important; outline: 2px solid #ea580c; }
+        .search-nav-pill { display: none; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: #1e1b4b; border: 1px solid #4f46e5; font-size: 12px; font-weight: 600; color: #fde047; }
+        .search-nav-pill.visible { display: inline-flex; }
+        .search-nav-btn { border: 0; background: #312e81; color: #fff; width: 22px; height: 22px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 700; }
+        .search-nav-btn:hover { background: #4f46e5; }
+        .pdf-pages-wrap { flex: 1; overflow: auto; padding: 24px 16px; background: #111827; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .pdf-page-box { position: relative; background: #ffffff; box-shadow: 0 16px 40px rgba(0,0,0,0.6); border-radius: 4px; overflow: hidden; flex-shrink: 0; }
+        .pdf-page-box canvas { display: block; }
+        .pdf-hl-box { position: absolute; background: rgba(250, 204, 21, 0.48); border-bottom: 2px solid #eab308; border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
+        .pdf-hl-box.pm-hl-active { background: rgba(249, 115, 22, 0.52); border: 2px solid #ea580c; }
         ${chipCss}
         @media print {
             .topbar, .sheet-tabs { display: none !important; }
@@ -2376,6 +2392,12 @@ export const replyForwardExportMethods = {
             <div class="file-meta">${safeMeta}</div>
         </div>
         <div class="actions">
+            <div id="viewerSearchNav" class="search-nav-pill">
+                <span id="viewerSearchCount">0 matches</span>
+                <button class="search-nav-btn" type="button" onclick="stepViewerMatch(-1)" title="Previous match">&#9650;</button>
+                <button class="search-nav-btn" type="button" onclick="stepViewerMatch(1)" title="Next match">&#9660;</button>
+            </div>
+            ${(isPdf && attPayload.searchTerms?.length) ? '<button class="btn" type="button" id="toggleNativePdfBtn" onclick="toggleNativePdfMode()">Native PDF View</button>' : ''}
             ${isImage ? `
                 <button class="btn" type="button" onclick="zoomImg(-0.25)">−</button>
                 <button class="btn" type="button" onclick="resetImg()">100%</button>
@@ -2396,6 +2418,201 @@ export const replyForwardExportMethods = {
         let zoom = 1;
         let rot = 0;
         let showingRendered = true;
+        let useNativePdf = false;
+        let viewerMatches = [];
+        let activeMatchIdx = 0;
+
+        function escRegExp(s) {
+            return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function buildViewerSearchRegex(terms) {
+            const clean = (Array.isArray(terms) ? terms : [])
+                .map(function(t) { return String(t || '').trim(); })
+                .filter(function(t) { return t.length >= 2; })
+                .sort(function(a, b) { return b.length - a.length; });
+            if (!clean.length) return null;
+            try {
+                return new RegExp('(' + clean.map(escRegExp).join('|') + ')', 'gi');
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function updateViewerMatchUI(scrollToActive) {
+            const nav = document.getElementById('viewerSearchNav');
+            const cnt = document.getElementById('viewerSearchCount');
+            if (!nav || !cnt) return;
+            if (!viewerMatches.length) {
+                if (activeData && activeData.searchTerms && activeData.searchTerms.length) {
+                    nav.classList.add('visible');
+                    cnt.textContent = '0 matches';
+                } else {
+                    nav.classList.remove('visible');
+                }
+                return;
+            }
+            nav.classList.add('visible');
+            if (activeMatchIdx < 0) activeMatchIdx = viewerMatches.length - 1;
+            if (activeMatchIdx >= viewerMatches.length) activeMatchIdx = 0;
+            viewerMatches.forEach(function(el, i) {
+                el.classList.toggle('pm-hl-active', i === activeMatchIdx);
+            });
+            cnt.textContent = (activeMatchIdx + 1) + ' / ' + viewerMatches.length;
+            if (scrollToActive && viewerMatches[activeMatchIdx]) {
+                try {
+                    viewerMatches[activeMatchIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch (_) {}
+            }
+        }
+
+        function stepViewerMatch(delta) {
+            if (!viewerMatches.length) return;
+            activeMatchIdx = (activeMatchIdx + delta + viewerMatches.length) % viewerMatches.length;
+            updateViewerMatchUI(true);
+        }
+
+        function applySearchHighlightsInNode(rootEl, terms) {
+            viewerMatches = [];
+            activeMatchIdx = 0;
+            const rx = buildViewerSearchRegex(terms);
+            if (!rootEl || !rx) {
+                updateViewerMatchUI(false);
+                return 0;
+            }
+            const docObj = rootEl.ownerDocument || document;
+            const walker = docObj.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+                acceptNode: function(nd) {
+                    const p = nd.parentElement;
+                    if (!p || !nd.nodeValue || !nd.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                    if (p.closest('script, style, mark, button')) return NodeFilter.FILTER_REJECT;
+                    rx.lastIndex = 0;
+                    return rx.test(nd.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                }
+            });
+            const textNodes = [];
+            while (walker.nextNode()) textNodes.push(walker.currentNode);
+            textNodes.forEach(function(tn) {
+                const txt = tn.nodeValue;
+                rx.lastIndex = 0;
+                const frag = docObj.createDocumentFragment();
+                let last = 0;
+                let m;
+                while ((m = rx.exec(txt)) !== null) {
+                    if (m.index > last) frag.appendChild(docObj.createTextNode(txt.slice(last, m.index)));
+                    const mk = docObj.createElement('mark');
+                    mk.className = 'pm-viewer-hl';
+                    mk.style.cssText = 'background:#fde047;color:#0f172a;padding:0 2px;border-radius:3px;font-weight:700;';
+                    mk.textContent = m[0];
+                    frag.appendChild(mk);
+                    viewerMatches.push(mk);
+                    last = m.index + m[0].length;
+                    if (!m[0].length) rx.lastIndex++;
+                }
+                if (last < txt.length) frag.appendChild(docObj.createTextNode(txt.slice(last)));
+                if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+            });
+            updateViewerMatchUI(true);
+            return viewerMatches.length;
+        }
+
+        async function renderPdfWithSearchHighlights(data) {
+            const stage = document.getElementById('stage');
+            if (!stage) return false;
+            if (!window.pdfjsLib || useNativePdf || !(data.searchTerms && data.searchTerms.length)) {
+                const hashSearch = (data.searchTerms && data.searchTerms[0]) ? ('#search=' + encodeURIComponent(data.searchTerms[0])) : '';
+                stage.innerHTML = '<iframe src="' + localBlobUrl + hashSearch + '" style="width:100%;height:100%;border:0;background:#ffffff;flex:1;"></iframe>';
+                return true;
+            }
+            try {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                stage.innerHTML = '<div class="pdf-pages-wrap" id="pdfPagesWrap"></div>';
+                const wrap = document.getElementById('pdfPagesWrap');
+                const pdfBytes = new Uint8Array(data.bytes);
+                const pdfDoc = await window.pdfjsLib.getDocument({ data: pdfBytes }).promise;
+                const rx = buildViewerSearchRegex(data.searchTerms);
+                viewerMatches = [];
+                activeMatchIdx = 0;
+
+                const maxPages = Math.min(pdfDoc.numPages, 60);
+                for (let pNum = 1; pNum <= maxPages; pNum++) {
+                    const page = await pdfDoc.getPage(pNum);
+                    const scale = 1.45;
+                    const viewport = page.getViewport({ scale: scale });
+                    const pageBox = document.createElement('div');
+                    pageBox.className = 'pdf-page-box';
+                    pageBox.style.width = Math.round(viewport.width) + 'px';
+                    pageBox.style.height = Math.round(viewport.height) + 'px';
+
+                    const canvas = document.createElement('canvas');
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    canvas.width = Math.round(viewport.width * dpr);
+                    canvas.height = Math.round(viewport.height * dpr);
+                    canvas.style.width = Math.round(viewport.width) + 'px';
+                    canvas.style.height = Math.round(viewport.height) + 'px';
+                    const ctx = canvas.getContext('2d');
+                    ctx.scale(dpr, dpr);
+                    pageBox.appendChild(canvas);
+                    wrap.appendChild(pageBox);
+
+                    await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+                    if (rx) {
+                        const textContent = await page.getTextContent();
+                        const items = textContent.items || [];
+                        let joined = '';
+                        const spansMeta = [];
+                        items.forEach(function(it) {
+                            const str = String(it.str || '');
+                            const start = joined.length;
+                            joined += str + ' ';
+                            spansMeta.push({ start: start, end: start + str.length, item: it });
+                        });
+                        rx.lastIndex = 0;
+                        let m;
+                        while ((m = rx.exec(joined)) !== null) {
+                            const mStart = m.index;
+                            const mEnd = m.index + m[0].length;
+                            let firstBox = null;
+                            spansMeta.forEach(function(sm) {
+                                if (sm.end <= mStart || sm.start >= mEnd) return;
+                                const tx = window.pdfjsLib.Util.transform(viewport.transform, sm.item.transform);
+                                const fontH = Math.max(11, Math.hypot(tx[2], tx[3]));
+                                const fullW = (sm.item.width || 12) * scale;
+                                const itemLen = Math.max(1, sm.end - sm.start);
+                                const subS = Math.max(0, mStart - sm.start) / itemLen;
+                                const subE = Math.min(itemLen, mEnd - sm.start) / itemLen;
+                                const hl = document.createElement('div');
+                                hl.className = 'pdf-hl-box';
+                                hl.style.left = Math.round(tx[4] + fullW * subS) + 'px';
+                                hl.style.top = Math.round(tx[5] - fontH * 0.88) + 'px';
+                                hl.style.width = Math.max(8, Math.round(fullW * (subE - subS))) + 'px';
+                                hl.style.height = Math.round(fontH * 1.12) + 'px';
+                                pageBox.appendChild(hl);
+                                if (!firstBox) firstBox = hl;
+                            });
+                            if (firstBox) viewerMatches.push(firstBox);
+                            if (!m[0].length) rx.lastIndex++;
+                        }
+                    }
+                }
+                updateViewerMatchUI(true);
+                return true;
+            } catch (err) {
+                const hashSearch = (data.searchTerms && data.searchTerms[0]) ? ('#search=' + encodeURIComponent(data.searchTerms[0])) : '';
+                stage.innerHTML = '<iframe src="' + localBlobUrl + hashSearch + '" style="width:100%;height:100%;border:0;background:#ffffff;flex:1;"></iframe>';
+                return true;
+            }
+        }
+
+        function toggleNativePdfMode() {
+            useNativePdf = !useNativePdf;
+            const b = document.getElementById('toggleNativePdfBtn');
+            if (b) b.textContent = useNativePdf ? 'Highlighted PDF View' : 'Native PDF View';
+            if (activeData && activeData.isPdf) {
+                renderPdfWithSearchHighlights(activeData);
+            }
+        }
 
         function escHtml(s) {
             const d = document.createElement('div');
@@ -2486,7 +2703,10 @@ export const replyForwardExportMethods = {
                     attChips +
                 '</div></div>';
                 const host = document.getElementById('emlBodyHost');
-                if (host) host.innerHTML = parsed.cleanBodyHtml || '';
+                if (host) {
+                    host.innerHTML = parsed.cleanBodyHtml || '';
+                    applySearchHighlightsInNode(stage, activeData.searchTerms);
+                }
                 return;
             }
 
@@ -2495,6 +2715,13 @@ export const replyForwardExportMethods = {
             frame.style.cssText = 'border:0;width:100%;height:100%;background:#ffffff;flex:1;';
             stage.innerHTML = '';
             stage.appendChild(frame);
+            frame.onload = function() {
+                try {
+                    if (frame.contentDocument && frame.contentDocument.body && activeData.searchTerms && activeData.searchTerms.length) {
+                        applySearchHighlightsInNode(frame.contentDocument.body, activeData.searchTerms);
+                    }
+                } catch (_) {}
+            };
             frame.srcdoc = activeData.preparedHtmlDoc || activeData.textDecoded || '';
         }
 
@@ -2529,7 +2756,7 @@ export const replyForwardExportMethods = {
             }
 
             if (data.isPdf) {
-                stage.innerHTML = '<iframe src="' + localBlobUrl + '" style="width:100%;height:100%;border:0;background:#ffffff;flex:1;"></iframe>';
+                await renderPdfWithSearchHighlights(data);
                 window.__pmRendered = true;
                 return;
             }
@@ -2557,7 +2784,10 @@ export const replyForwardExportMethods = {
                 stage.innerHTML = '<div class="paper-wrap"><div class="paper" id="docxPaper"></div></div>';
                 const paper = document.getElementById('docxPaper');
                 if (data.wordHtml && data.wordHtml.trim()) {
-                    if (paper) paper.innerHTML = data.wordHtml;
+                    if (paper) {
+                        paper.innerHTML = data.wordHtml;
+                        applySearchHighlightsInNode(paper, data.searchTerms);
+                    }
                     window.__pmRendered = true;
                     return;
                 }
@@ -2567,6 +2797,7 @@ export const replyForwardExportMethods = {
                         const res = await window.mammoth.convertToHtml({ arrayBuffer: localCopy.buffer });
                         if (paper && res && res.value) {
                             paper.innerHTML = res.value;
+                            applySearchHighlightsInNode(paper, data.searchTerms);
                             window.__pmRendered = true;
                             return;
                         }
@@ -2591,20 +2822,33 @@ export const replyForwardExportMethods = {
                         stage.appendChild(tabsBar);
                         stage.appendChild(gridWrap);
 
+                        const sheetRx = buildViewerSearchRegex(data.searchTerms);
+                        let firstMatchingSheetIdx = 0;
+                        let foundMatchingSheet = false;
                         function showSheet(idx) {
                             Array.from(tabsBar.children).forEach(function(b, i) { b.classList.toggle('active', i === idx); });
                             const ws = wb.Sheets[wb.SheetNames[idx]];
                             gridWrap.innerHTML = window.XLSX.utils.sheet_to_html(ws, { editable: false });
+                            applySearchHighlightsInNode(gridWrap, data.searchTerms);
                         }
                         wb.SheetNames.forEach(function(sName, idx) {
+                            const ws = wb.Sheets[sName];
+                            const csvSample = sheetRx ? window.XLSX.utils.sheet_to_csv(ws) : '';
+                            if (sheetRx) sheetRx.lastIndex = 0;
+                            const hasHit = Boolean(sheetRx && sheetRx.test(csvSample));
+                            if (hasHit && !foundMatchingSheet) {
+                                foundMatchingSheet = true;
+                                firstMatchingSheetIdx = idx;
+                            }
                             const b = document.createElement('button');
                             b.type = 'button';
                             b.className = 'sheet-tab' + (idx === 0 ? ' active' : '');
-                            b.textContent = sName;
+                            b.textContent = hasHit ? (sName + ' • Match') : sName;
+                            if (hasHit) b.style.borderColor = '#eab308';
                             b.onclick = function() { showSheet(idx); };
                             tabsBar.appendChild(b);
                         });
-                        showSheet(0);
+                        showSheet(firstMatchingSheetIdx);
                         window.__pmRendered = true;
                         return;
                     } catch (e) {}
@@ -2614,7 +2858,8 @@ export const replyForwardExportMethods = {
                 }
             }
             if (data.isTextLike) {
-                stage.innerHTML = '<pre class="code-box">' + escHtml(data.textDecoded) + '</pre>';
+                stage.innerHTML = '<pre class="code-box" id="plainCodeStage">' + escHtml(data.textDecoded) + '</pre>';
+                applySearchHighlightsInNode(document.getElementById('plainCodeStage'), data.searchTerms);
                 window.__pmRendered = true;
                 return;
             }
@@ -2743,7 +2988,7 @@ export const replyForwardExportMethods = {
                     if (!stepEntries.length) return '';
 
                     const cardsHtml = stepEntries.map((st, idx) => {
-                        const stepBadge = `<span style="display:inline-block;margin-right:6px;padding:1px 7px;border-radius:9999px;background-color:#eef2ff;color:#4338ca;font-size:10.5px;font-weight:700;">Step ${idx + 1}</span>`;
+                        const stepBadge = `<span class="pm-step-badge" data-pm-step-circle="1" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-width:20px;margin-right:6px;border-radius:9999px;border:1.5px solid #6366f1;background-color:#eef2ff;color:#4338ca;font-size:10.5px;font-weight:700;line-height:1;">${idx + 1}</span>`;
                         const subjLineHtml = `<div class="pm-quote-subj" style="margin:2px 0 6px 0;font-size:12px;line-height:1.4;color:#475569;"><strong class="pm-quote-subj-lbl" style="color:#64748b;">Subject:</strong> <span class="pm-quote-subj-val" style="font-weight:600;">${esc(st.subject)}</span></div>`;
                         return `<div class="pm-step-history-card" data-pm-step="${idx + 1}" style="margin-top:${idx === 0 ? '4px' : '10px'};padding:9px 12px;border-radius:9px;border:1px solid #e2e8f0;border-left:3px solid #94a3b8;background-color:#f8fafc;"><div dir="ltr" class="gmail_attr" style="font-size:12px;color:#475569;line-height:1.45;">${stepBadge}${st.attrHtml}</div>${subjLineHtml}<div class="pm-step-history-body" style="margin-top:4px;color:#0f172a;">${st.bodyHtml}</div></div>`;
                     }).join('');

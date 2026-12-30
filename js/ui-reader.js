@@ -341,9 +341,9 @@ export const uiReaderMethods = {
                             : 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white';
                         sBar.innerHTML = `
                             <div class="flex flex-wrap items-center gap-1.5 w-full">
-                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Sort search results (Newest first by default)">
-                                    <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy !== 'relevance')}">Newest</button>
-                                    <button type="button" onclick="app.setSearchSort('relevance')" class="${btnCls(this.searchSortBy === 'relevance')}">Best Match</button>
+                                <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Sort search results: Newest first or Older (very oldest mail first, serially)">
+                                    <button type="button" onclick="app.setSearchSort('date')" class="${btnCls(this.searchSortBy !== 'older')}">Newest</button>
+                                    <button type="button" onclick="app.setSearchSort('older')" class="${btnCls(this.searchSortBy === 'older')}">Older</button>
                                 </div>
                                 <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" title="Smart Match (ranks exact words first + finds partial/plural/IDs) vs strict Exact Word only">
                                     <button type="button" onclick="app.setSearchPrecision(false)" class="${btnCls(!this.searchExactMatch || this.searchFallbackUsed)}">Smart Match</button>
@@ -503,12 +503,46 @@ export const uiReaderMethods = {
             },
 
             formatThreadParticipantFlow(t) {
-                const msgs = t?.messages || [];
-                const last = [...msgs].reverse().find(m => !m.isDraft) || msgs[msgs.length - 1] || {};
-                const senderInfo = this.resolveContactDetails(last.senderEmail || '', last.senderName || '');
-                const senderLabel = (senderInfo.name || last.senderName || last.senderEmail || 'Unknown').trim();
+                const msgs = (t?.messages || []).filter(m => !m.isDraft);
+                const effMsgs = msgs.length ? msgs : (t?.messages || []);
+                if (this.currentFolder === 'sent' && !this.searchQuery && effMsgs.length > 0) {
+                    // In Sent view: ALWAYS show the initiating message first, then step-by-step reply participants!
+                    const first = effMsgs[0] || {};
+                    const initSender = this.resolveContactDetails(first.senderEmail || '', first.senderName || '');
+                    const initLabel = (initSender.name || first.senderName || first.senderEmail || 'Me').trim();
+                    const rawRecips = (first.to && first.to.trim()) ? first.to : (first.cc || t.accountEmail || '');
+                    const parsedFirstRecips = extractEmailsFromHeader(rawRecips);
+                    let baseFlow = initLabel;
+                    if (parsedFirstRecips.length) {
+                        const r0 = parsedFirstRecips[0];
+                        const r0Info = this.resolveContactDetails(r0.email || '', r0.name || '');
+                        const r0Lbl = (r0Info.name || r0.name || r0.email || '').trim();
+                        const extra = parsedFirstRecips.length > 1 ? ` +${parsedFirstRecips.length - 1}` : '';
+                        if (r0Lbl) baseFlow = `${initLabel} > ${r0Lbl}${extra}`;
+                    }
+                    if (effMsgs.length > 1) {
+                        const replyChainNames = [];
+                        effMsgs.slice(1).forEach(rm => {
+                            const rInf = this.resolveContactDetails(rm.senderEmail || '', rm.senderName || '');
+                            const nm = (rInf.name || rm.senderName || rm.senderEmail || '').trim();
+                            if (nm && replyChainNames[replyChainNames.length - 1] !== nm) {
+                                replyChainNames.push(nm);
+                            }
+                        });
+                        if (replyChainNames.length) {
+                            return `${baseFlow} → ${replyChainNames.join(' → ')}`;
+                        }
+                    }
+                    return baseFlow;
+                }
 
-                const rawRecipients = (last.to && last.to.trim()) ? last.to : (last.cc || t.accountEmail || '');
+                const refMsg = (this.searchQuery && this.searchSortBy === 'older')
+                    ? (effMsgs.find(m => m.id === t._oldestMatchedMsgId) || effMsgs[0] || {})
+                    : (effMsgs[effMsgs.length - 1] || {});
+                const senderInfo = this.resolveContactDetails(refMsg.senderEmail || '', refMsg.senderName || '');
+                const senderLabel = (senderInfo.name || refMsg.senderName || refMsg.senderEmail || 'Unknown').trim();
+
+                const rawRecipients = (refMsg.to && refMsg.to.trim()) ? refMsg.to : (refMsg.cc || t.accountEmail || '');
                 const parsedRecips = extractEmailsFromHeader(rawRecipients);
                 if (!parsedRecips.length) {
                     const cleanRaw = String(rawRecipients || '').replace(/["<>]/g, '').split(',')[0].trim();
@@ -622,12 +656,18 @@ export const uiReaderMethods = {
                 }
                 const sliced = visible.slice(0, this.renderLimit);
 
+                const isOlderSearch = Boolean(isSearching && this.searchSortBy === 'older');
                 const rowsHtml = sliced.map(t => {
+                    const nonDraftMsgs = (t.messages || []).filter(m => !m.isDraft);
+                    const firstInitiating = nonDraftMsgs[0] || t.messages[0] || {};
                     const last = t.messages[t.messages.length - 1] || {};
+                    const leadMsg = (this.currentFolder === 'sent' && !isSearching)
+                        ? firstInitiating
+                        : (isOlderSearch ? ((t.messages || []).find(m => m.id === t._oldestMatchedMsgId) || firstInitiating) : last);
                     const active = this.activeKey === t.compositeKey;
                     const checked = this.selectedKeys.has(t.compositeKey);
                     const accIdx = Math.max(0, this.accounts.findIndex(a => a.email === t.accountEmail));
-                    const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (last.senderEmail || '').toLowerCase());
+                    const senderAcc = this.accounts.find(a => a.email.toLowerCase() === (leadMsg.senderEmail || '').toLowerCase());
                     const folderIds = this.getThreadCustomFolderIds(t);
 
                     const folderChips = folderIds.map(fid => {
@@ -678,8 +718,13 @@ export const uiReaderMethods = {
                     const senderDisplayHtml = isSearching ? highlightTextWithTerms(senderRawLabel, hlTerms, effExactHl) : esc(senderRawLabel);
                     const subjectRaw = t.subject || '(No Subject)';
                     const subjectDisplayHtml = isSearching ? highlightTextWithTerms(subjectRaw, hlTerms, effExactHl) : esc(subjectRaw);
-                    const snippetRaw = (isSearching && t._searchSnippet) ? t._searchSnippet : (t.snippet || '');
+                    const snippetRaw = isSearching
+                        ? (isOlderSearch ? (t._searchSnippetOldest || t._searchSnippet || firstInitiating.snippet || t.snippet || '') : (t._searchSnippet || t.snippet || ''))
+                        : ((this.currentFolder === 'sent' && (t.messages?.length || 0) > 1 && last.snippet) ? last.snippet : (t.snippet || ''));
                     const snippetDisplayHtml = isSearching ? highlightTextWithTerms(snippetRaw, hlTerms, effExactHl) : esc(snippetRaw);
+                    const rowDisplayDate = isOlderSearch
+                        ? (t._oldestMatchDate || t.firstDate || t.lastDate)
+                        : t.lastDate;
 
                     const schedInlineBtns = rowIsScheduled && t._scheduledId ? `
                         <div class="inline-flex items-center gap-1 ml-auto z-10" onclick="event.stopPropagation()">
@@ -728,8 +773,8 @@ export const uiReaderMethods = {
                                     </button>
                                 </div>
                                 <div class="flex flex-col items-center shrink-0 mt-0.5 ${hasBottomMetaRow && t.hasAttachment ? 'self-stretch justify-between' : 'gap-1.5'}">
-                                    <span data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="shrink-0">
-                                        ${renderAvatar(senderAcc?.photoURL || '', last.senderName, last.senderEmail, PALETTE[(last.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-full')}
+                                    <span data-contact-email="${esc(leadMsg.senderEmail || '')}" data-contact-name="${esc(leadMsg.senderName || '')}" class="shrink-0">
+                                        ${renderAvatar(senderAcc?.photoURL || '', leadMsg.senderName, leadMsg.senderEmail, PALETTE[(leadMsg.senderName || 'U').charCodeAt(0) % PALETTE.length], 'w-6 h-6 text-[10px]', 'rounded-full')}
                                     </span>
                                     ${t.hasAttachment ? `<i class="ph-bold ph-paperclip text-xs text-slate-400 dark:text-slate-400 ${hasBottomMetaRow ? 'mb-0.5' : ''}" title="Has attachment"></i>` : ''}
                                 </div>
@@ -739,11 +784,11 @@ export const uiReaderMethods = {
                                             <span data-row-unread-dot="1" class="${t.unread ? '' : 'hidden '}w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
                                             ${rowIsScheduled ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 shrink-0"><i class="ph-bold ph-clock text-[10px]"></i>Scheduled</span>' : ''}
                                             ${rowHasDraft ? '<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 shrink-0">Draft</span>' : ''}
-                                            <span data-row-sender="1" data-contact-email="${esc(last.senderEmail || '')}" data-contact-name="${esc(last.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
+                                            <span data-row-sender="1" data-contact-email="${esc(leadMsg.senderEmail || '')}" data-contact-name="${esc(leadMsg.senderName || '')}" class="text-xs truncate hover:underline ${t.unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${senderDisplayHtml}</span>
                                             ${t.important ? '<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs shrink-0" title="Important"></i>' : ''}
                                             ${t.messages.length > 1 ? `<span class="text-[10px] px-1.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold shrink-0">${t.messages.length}</span>` : ''}
                                         </div>
-                                        <span data-row-time="1" class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(t.lastDate))}</span>
+                                        <span data-row-time="1" class="row-time text-[11px] whitespace-nowrap shrink-0 ${t.unread ? 'font-semibold text-brand-600 dark:text-brand-400' : 'text-slate-400'}">${esc(formatInboxDateTime(rowDisplayDate))}</span>
                                     </div>
                                     <div data-row-subject="1" title="${esc(subjectRaw)}" class="text-[13px] sm:text-[13.5px] leading-snug tracking-[-0.01em] mt-0.5 ${splitOpen ? 'line-clamp-2 break-words' : 'truncate'} ${t.unread ? 'font-bold text-slate-950 dark:text-white' : 'font-semibold text-slate-800 dark:text-slate-100'}">${subjectDisplayHtml}</div>
                                     <div class="text-[11.5px] text-slate-500 dark:text-slate-400 ${isSearching ? 'line-clamp-2 break-words' : 'truncate'} mt-0.5">${snippetDisplayHtml}</div>
@@ -1523,8 +1568,11 @@ export const uiReaderMethods = {
 
                 const prevKey = this.activeKey;
                 const nextReaderOnly = Boolean(opts.readerOnly);
-                const focusMsgId = opts.focusMsgId ? String(opts.focusMsgId).trim() : null;
-                const shouldHighlightFocus = Boolean(opts.highlightOnOpen || focusMsgId);
+                const searchOldestMsgId = (!opts.focusMsgId && this.searchQuery && this.searchSortBy === 'older')
+                    ? ((this.threadCache.get(compositeKey) || this.threads.find(x => x.compositeKey === compositeKey))?._oldestMatchedMsgId || null)
+                    : null;
+                const focusMsgId = opts.focusMsgId ? String(opts.focusMsgId).trim() : searchOldestMsgId;
+                const shouldHighlightFocus = Boolean(opts.highlightOnOpen || opts.focusMsgId || searchOldestMsgId);
 
                 if (shouldHighlightFocus) {
                     this._pendingFocusLock = {
@@ -1701,7 +1749,12 @@ export const uiReaderMethods = {
                     FastDB.set('activeThreadFull_v1', t);
                     this.schedulePersistFastCache();
                     this.saveViewState();
-                    // Silent non-blocking accuracy revalidation if cached thread hasn't been checked in >25s
+                    this.hydrateCompanionConversationMessages?.(t).then(stitched => {
+                        if (stitched && this.activeKey === compositeKey) {
+                            this.renderReaderPreservingComposer();
+                            this.renderThreadList();
+                        }
+                    }).catch(() => {});
                     if (this.currentFolder !== 'snoozed' && this.currentFolder !== 'scheduled' && !t.snoozedUntil && !t._isScheduled && (opts.forceFreshCheck || (Date.now() - (t._fullVerifiedAt || 0) > 25000))) {
                         this.verifyAndRefreshOpenThreadIfChanged(compositeKey).catch(() => {});
                     }
@@ -1720,6 +1773,12 @@ export const uiReaderMethods = {
                             full.labelIds = (full.labelIds || []).filter(l => l !== 'UNREAD');
                             full._lastOpenedAt = Date.now();
                             this.replaceThreadEverywhere(full);
+                            this.hydrateCompanionConversationMessages?.(full).then(stitched => {
+                                if (stitched && this.activeKey === compositeKey) {
+                                    this.renderReaderPreservingComposer();
+                                    this.renderThreadList();
+                                }
+                            }).catch(() => {});
                             this.applyThreadReadStateLocally(compositeKey, false, { syncBadges: false, syncDom: !this.readerOnlyMode, persist: true });
                             FastDB.set('activeThreadFull_v1', full);
                             if (this.activeKey === compositeKey) {
@@ -2569,25 +2628,79 @@ export const uiReaderMethods = {
                 }
                 if (!this._collapsedInitCount) this._collapsedInitCount = {};
                 const prevInitCount = this._collapsedInitCount[t.compositeKey] || 0;
+                // Ensure chronological step-by-step order: initiating message FIRST (index 0), then replies step-by-step
+                if (Array.isArray(t.messages) && t.messages.length > 1) {
+                    t.messages.sort((a, b) => Number(a.internalDate || 0) - Number(b.internalDate || 0));
+                }
+                const isGenuineReaderAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
+
                 if (!this.collapsedMsgIds[t.compositeKey] || (t.fullLoaded && prevInitCount < t.messages.length)) {
                     const defCollapsed = new Set();
                     const activeReplyMsgId = (this.inlineReplyState?.open && this.inlineReplyState.threadKey === t.compositeKey)
                         ? this.inlineReplyState.msgId
                         : null;
-                    t.messages.slice(0, -1).forEach(m => {
-                        if (!matchedMsgSet.has(m.id) && !m.isDraft && m.id !== activeReplyMsgId) defCollapsed.add(m.id);
-                    });
+                    const keepAllOpen = this.currentFolder === 'sent' || Boolean(this.searchQuery);
+                    if (!keepAllOpen) {
+                        t.messages.slice(0, -1).forEach((m, idx) => {
+                            const hasMsgAtt = (m.attachments || []).some(isGenuineReaderAtt);
+                            // Keep initiating message (idx === 0) and any message with attachments expanded so sent attachments in replied threads are always visible!
+                            if (idx > 0 && !hasMsgAtt && !matchedMsgSet.has(m.id) && !m.isDraft && m.id !== activeReplyMsgId) {
+                                defCollapsed.add(m.id);
+                            }
+                        });
+                    }
                     this.collapsedMsgIds[t.compositeKey] = defCollapsed;
                     this._collapsedInitCount[t.compositeKey] = t.messages.length;
-                } else if (matchedMsgSet.size > 0) {
-                    matchedMsgSet.forEach(mid => this.collapsedMsgIds[t.compositeKey].delete(mid));
+                } else {
+                    if (matchedMsgSet.size > 0 || this.searchQuery) {
+                        t.messages.forEach(m => this.collapsedMsgIds[t.compositeKey].delete(m.id));
+                    }
+                    t.messages.forEach((m, idx) => {
+                        if (idx === 0 || (m.attachments || []).some(isGenuineReaderAtt)) {
+                            this.collapsedMsgIds[t.compositeKey].delete(m.id);
+                        }
+                    });
                 }
                 const collapsedSet = this.collapsedMsgIds[t.compositeKey];
                 const hiddenSet = this.hiddenMsgIds[t.compositeKey] || new Set();
-                const readerHlTerms = this.searchQuery ? parseSearchQueryAST(this.searchQuery).positiveTerms : [];
+                const readerHlTerms = this.getActiveSearchHighlightTerms ? this.getActiveSearchHighlightTerms() : (this.searchQuery ? parseSearchQueryAST(this.searchQuery).positiveTerms : []);
+                const readerExactHl = Boolean(this.searchExactMatch && !this.searchFallbackUsed);
                 const readerSubjectHtml = readerHlTerms.length
-                    ? highlightTextWithTerms(t.subject || '(No Subject)', readerHlTerms, this.searchExactMatch && !this.searchFallbackUsed)
+                    ? highlightTextWithTerms(t.subject || '(No Subject)', readerHlTerms, readerExactHl)
                     : esc(t.subject || '(No Subject)');
+
+                const convAllAtts = [];
+                if ((t.messages?.length || 0) > 1) {
+                    const seenConvAtt = new Set();
+                    (t.messages || []).forEach((cm, cmIdx) => {
+                        (cm.attachments || []).forEach((att, aIdx) => {
+                            if (!isGenuineReaderAtt(att)) return;
+                            const dedupK = `${att.attachmentId || ''}::${(att.name || '').toLowerCase()}::${att.size || ''}`;
+                            if (seenConvAtt.has(dedupK)) return;
+                            seenConvAtt.add(dedupK);
+                            convAllAtts.push({ att, msgId: cm.id, aIdx, stepNum: cmIdx + 1 });
+                        });
+                    });
+                }
+                const convHeaderAttsHtml = convAllAtts.length ? `
+                    <div class="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 inline-flex items-center gap-1 mr-1"><i class="ph-bold ph-paperclip text-brand-600 dark:text-emerald-400"></i><span>Attachments (${convAllAtts.length}):</span></span>
+                        ${convAllAtts.map(({ att, msgId, aIdx, stepNum }) => {
+                            const fIcon = this.getAttachmentIconMeta(att.name, att.mimeType);
+                            const attNameHtml = readerHlTerms.length ? highlightTextWithTerms(att.name, readerHlTerms, false) : esc(att.name);
+                            const isAttMatch = Boolean(readerHlTerms.length && (readerHlTerms.some(tm => (att.name || '').toLowerCase().includes(tm.toLowerCase())) || t._searchInsideAttOnly));
+                            return `
+                                <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(msgId)}',${aIdx})" class="${isAttMatch ? 'pm-att-search-match ' : ''}pm-mini-att-chip inline-flex items-center gap-1.5 pl-1.5 pr-1 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 text-[10.5px] cursor-pointer max-w-full" title="From message #${stepNum}: ${esc(att.name)}">
+                                    <span class="pm-msg-step-circle" style="width:16px;height:16px;min-width:16px;font-size:9.5px;">${stepNum}</span>
+                                    <span class="w-4 h-4 rounded ${fIcon.bg} inline-flex items-center justify-center shrink-0"><i class="ph-bold ${fIcon.icon} ${fIcon.color} text-[10px]"></i></span>
+                                    <span class="font-semibold text-slate-700 dark:text-slate-100 truncate max-w-[150px]">${attNameHtml}</span>
+                                    <button type="button" onclick="event.stopPropagation();app.viewAttachment('${esc(t.compositeKey)}','${esc(msgId)}',${aIdx})" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9.5px]">Show</button>
+                                    <button type="button" onclick="event.stopPropagation();app.downloadAttachment('${esc(t.compositeKey)}','${esc(msgId)}',${aIdx})" class="w-4 h-4 rounded hover:bg-brand-600 hover:text-white text-slate-500 dark:text-slate-300 inline-flex items-center justify-center" title="Download ${esc(att.name)}"><i class="ph-bold ph-download-simple text-[10px]"></i></button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : '';
 
                 this.setHtmlIfChanged(document.getElementById('threadHeadEl'), `
                     <div class="pm-subject-head-card relative mt-1.5 pt-4 px-3.5 pb-3.5 sm:pt-4 sm:px-4 sm:pb-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
@@ -2618,6 +2731,7 @@ export const uiReaderMethods = {
                                 ` : ''}
                             </div>
                         </div>
+                        ${convHeaderAttsHtml}
                     </div>
                 `);
 
@@ -2665,7 +2779,7 @@ export const uiReaderMethods = {
                                 return `
                                 <div onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" title="${esc(att.name)} (${esc([att.size, fIcon.label].filter(Boolean).join(' • '))}) — Click to view" class="pm-att-card group inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/90 hover:bg-brand-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] cursor-pointer transition-colors max-w-full">
                                     ${thumbOrIcon}
-                                    <span class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[145px] sm:max-w-[185px]">${esc(att.name)}</span>
+                                    <span class="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[145px] sm:max-w-[185px]">${readerHlTerms.length ? highlightTextWithTerms(att.name, readerHlTerms, false) : esc(att.name)}</span>
                                     ${att.size ? `<span class="text-[9.5px] text-slate-400 whitespace-nowrap shrink-0">${esc(att.size)}</span>` : ''}
                                     <div class="inline-flex items-center gap-0.5 ml-0.5 shrink-0" onclick="event.stopPropagation()">
                                         <button type="button" onclick="app.viewAttachment('${esc(t.compositeKey)}','${esc(m.id)}',${aIdx})" class="px-1.5 py-0.2 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] leading-tight inline-flex items-center gap-0.5" title="Show ${esc(att.name)}">
@@ -2733,10 +2847,11 @@ export const uiReaderMethods = {
                                     </span>
                                     <div class="min-w-0 flex-1 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
+                                            ${visibleMsgs.length > 1 ? `<span class="pm-msg-step-circle" title="${mVisIdx === 0 ? 'Initiating message' : `Message ${mVisIdx + 1}`}">${mVisIdx + 1}</span>` : ''}
                                             ${isDraftMsg ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">Draft</span>' : ''}
                                             <span data-contact-email="${esc(m.senderEmail)}" data-contact-name="${esc(m.senderName)}" onclick="event.stopPropagation()" class="inline-flex flex-wrap items-baseline gap-1.5 hover:underline">
                                                 <span class="inline-flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white break-words">
-                                                    <span class="break-words">${esc(m.senderName)}</span>
+                                                    <span class="break-words">${readerHlTerms.length ? highlightTextWithTerms(m.senderName || '', readerHlTerms, readerExactHl) : esc(m.senderName)}</span>
                                                     ${savedContact ? '<i class="ph-fill ph-check-circle text-emerald-500 text-xs shrink-0"></i>' : ''}
                                                 </span>
                                                 <span class="text-xs text-slate-400 dark:text-slate-400 break-all">&lt;${esc(m.senderEmail)}&gt;</span>
@@ -2818,10 +2933,14 @@ export const uiReaderMethods = {
                         </article>
                     `;
                 }).join('');
-                this.setHtmlIfChanged(document.getElementById('threadMsgsEl'), msgsHtml);
-                this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
-                this.organizeMessageHistoryStepByStep(document.getElementById('threadMsgsEl'), t);
-                this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
+                const msgsEl = document.getElementById('threadMsgsEl');
+                this.setHtmlIfChanged(msgsEl, msgsHtml);
+                this.ensureQuotedHistorySubjects(msgsEl, t);
+                this.organizeMessageHistoryStepByStep(msgsEl, t);
+                this.hydrateForwardedHistoryAttachments(msgsEl, t);
+                if (this.searchQuery) {
+                    this.highlightSearchTermsInReaderDOM(msgsEl, t);
+                }
                 this.fitReaderContentToPane();
 
                 const smartRepliesEl = document.getElementById('smartRepliesEl');
@@ -2893,9 +3012,13 @@ export const uiReaderMethods = {
                     const spanEl = btnEl.querySelector('span');
                     if (spanEl) spanEl.textContent = shown ? 'Hide attached mail history' : 'Attached mail history';
                     const t = this.threadCache.get(this.activeKey) || this.threads.find(x => x.compositeKey === this.activeKey);
-                    this.ensureQuotedHistorySubjects(document.getElementById('threadMsgsEl'), t);
-                    this.organizeMessageHistoryStepByStep(document.getElementById('threadMsgsEl'), t);
-                    this.hydrateForwardedHistoryAttachments(document.getElementById('threadMsgsEl'), t);
+                    const msgsEl = document.getElementById('threadMsgsEl');
+                    this.ensureQuotedHistorySubjects(msgsEl, t);
+                    this.organizeMessageHistoryStepByStep(msgsEl, t);
+                    this.hydrateForwardedHistoryAttachments(msgsEl, t);
+                    if (this.searchQuery) {
+                        this.highlightSearchTermsInReaderDOM(msgsEl, t);
+                    }
                     this.fitReaderContentToPane();
                 }
             },
@@ -2905,15 +3028,30 @@ export const uiReaderMethods = {
                 msgsRoot.querySelectorAll('article[id^="msgCard_"] .gmail-html-body').forEach(bodyEl => {
                     if (bodyEl.dataset.pmStepOrganized === '1') return;
 
-                    // 1. Ensure forward history chains display crisp step-by-step numbering without repeating nested sub-quotes
+                    // 1. Ensure forward & step history cards use circled 1, 2 numbers (no "Step 1, Step 2" words!)
+                    bodyEl.querySelectorAll('.pm-step-badge, [data-pm-step-circle]').forEach((bEl, bIdx) => {
+                        const cleaned = (bEl.textContent || '').replace(/^Step\s*/i, '').trim();
+                        bEl.textContent = cleaned || String(bIdx + 1);
+                        bEl.classList.add('pm-step-badge');
+                    });
+
                     bodyEl.querySelectorAll('.pm-fwd-history').forEach(fwdRoot => {
                         const items = [...fwdRoot.querySelectorAll(':scope > .pm-fwd-item')];
                         items.forEach((itemEl, idx) => {
                             itemEl.querySelectorAll('.pm-fwd-item-body blockquote.gmail_quote, .pm-fwd-item-body .gmail_quote_container').forEach(nested => nested.remove());
                             const hEl = itemEl.querySelector('[data-pm-fwd-heading]');
-                            if (hEl && !/^Step\s+\d+/i.test(hEl.textContent || '')) {
+                            if (hEl) {
                                 const sender = itemEl.getAttribute('data-pm-fwd-sender') || 'Sender';
-                                hEl.textContent = idx === 0 ? 'Step 1 · Original Message' : `Step ${idx + 1} · Reply from ${sender}`;
+                                hEl.textContent = (hEl.textContent || '').replace(/^Step\s+\d+\s*[·:-]?\s*/i, '').trim() || (idx === 0 ? 'Original Message' : `Reply from ${sender}`);
+                                let circleEl = hEl.parentElement?.querySelector('[data-pm-step-circle], .pm-step-badge');
+                                if (!circleEl && hEl.parentElement) {
+                                    circleEl = document.createElement('span');
+                                    circleEl.className = 'pm-step-badge';
+                                    circleEl.setAttribute('data-pm-step-circle', '1');
+                                    circleEl.style.marginRight = '6px';
+                                    hEl.parentElement.insertBefore(circleEl, hEl);
+                                }
+                                if (circleEl) circleEl.textContent = String(idx + 1);
                             }
                         });
                     });
@@ -2977,7 +3115,7 @@ export const uiReaderMethods = {
                         stepWrap.innerHTML = steps.map((st, idx) => `
                             <div class="pm-step-history-card" data-pm-step="${idx + 1}">
                                 <div class="pm-step-history-hdr">
-                                    <span class="pm-step-badge">Step ${idx + 1}</span>
+                                    <span class="pm-step-badge" data-pm-step-circle="1">${idx + 1}</span>
                                     <span class="pm-step-attr">${esc(st.attrText)}</span>
                                 </div>
                                 <div class="pm-quote-subj"><span class="pm-quote-subj-lbl">Subject: </span><span class="pm-quote-subj-val">${esc(st.subject)}</span></div>
@@ -3002,9 +3140,85 @@ export const uiReaderMethods = {
                 });
             },
 
+            getActiveSearchHighlightTerms() {
+                if (!this.searchQuery) return [];
+                const ast = parseSearchQueryAST(this.searchQuery);
+                const multiWordSentence = ast.plainWords.length > 1 ? ast.plainWords.join(' ').trim() : '';
+                const rawTerms = [
+                    ...ast.quotedPhrases,
+                    ...(multiWordSentence ? [multiWordSentence] : []),
+                    ...ast.positiveTerms,
+                    ...ast.fromTerms.flatMap(x => x.split(/\s+OR\s+/i)),
+                    ...ast.toTerms.flatMap(x => x.split(/\s+OR\s+/i))
+                ].map(s => String(s || '').replace(/^"+|"+$/g, '').trim()).filter(s => s.length >= 1);
+                return [...new Set(rawTerms)].sort((a, b) => b.length - a.length);
+            },
+
+            highlightSearchTermsInReaderDOM(msgsRoot, threadObj = null) {
+                if (!msgsRoot || !this.searchQuery) return;
+                const terms = this.getActiveSearchHighlightTerms();
+                if (!terms.length) return;
+
+                const effExact = Boolean(this.searchExactMatch && !this.searchFallbackUsed);
+                const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                const pattern = effExact
+                    ? `(?<![A-Za-z0-9_])(${escaped.join('|')})(?![A-Za-z0-9_])`
+                    : `(${escaped.join('|')})`;
+                let rx;
+                try { rx = new RegExp(pattern, 'gi'); } catch (_) { return; }
+
+                const walker = document.createTreeWalker(msgsRoot, NodeFilter.SHOW_TEXT, {
+                    acceptNode(node) {
+                        const p = node.parentElement;
+                        if (!p || !node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                        if (p.closest('script, style, mark, button, textarea, input')) return NodeFilter.FILTER_REJECT;
+                        rx.lastIndex = 0;
+                        return rx.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                    }
+                });
+
+                const textNodes = [];
+                while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+                textNodes.forEach(textNode => {
+                    const text = textNode.nodeValue;
+                    rx.lastIndex = 0;
+                    const frag = document.createDocumentFragment();
+                    let lastIdx = 0;
+                    let match;
+                    while ((match = rx.exec(text)) !== null) {
+                        if (match.index > lastIdx) {
+                            frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+                        }
+                        const mk = document.createElement('mark');
+                        mk.className = 'pm-hl pm-reader-search-hl';
+                        mk.textContent = match[0];
+                        frag.appendChild(mk);
+                        lastIdx = match.index + match[0].length;
+                        if (!match[0].length) rx.lastIndex++;
+                    }
+                    if (lastIdx < text.length) {
+                        frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+                    }
+                    const hostBody = textNode.parentElement?.closest('.gmail-html-body');
+                    const insideFoldedQuote = textNode.parentElement?.closest('.gmail_quote_container, div.gmail_quote, .pm-step-history, .pm-fwd-history');
+                    if (hostBody && insideFoldedQuote) {
+                        hostBody.classList.add('pm-show-quotes');
+                    }
+                    textNode.parentNode?.replaceChild(frag, textNode);
+                });
+
+                msgsRoot.querySelectorAll('.pm-att-card, .pm-mini-att-chip, .pm-fwd-hist-att-chip').forEach(chip => {
+                    const chipTxt = (chip.textContent || '').toLowerCase();
+                    if (terms.some(tm => chipTxt.includes(tm.toLowerCase())) || threadObj?._searchInsideAttOnly) {
+                        chip.classList.add('pm-att-search-match');
+                    }
+                });
+            },
+
             hydrateForwardedHistoryAttachments(msgsRoot, threadObj) {
                 if (!msgsRoot || !threadObj) return;
-                const fwdItems = msgsRoot.querySelectorAll('.pm-fwd-item');
+                const fwdItems = msgsRoot.querySelectorAll('.pm-fwd-item, .pm-step-history-card');
                 if (!fwdItems.length) return;
 
                 const isGenuineHistAtt = (att) => Boolean(att && !att.usedInline && !(/^noname(\..*)?$/i.test(String(att.name || '').trim()) && String(att.mimeType || '').toLowerCase().startsWith('image/')));
@@ -3062,10 +3276,13 @@ export const uiReaderMethods = {
 
                 fwdItems.forEach(itemEl => {
                     if (itemEl.dataset.pmFwdAttHydrated === '1') return;
-                    const hdrDiv = itemEl.firstElementChild;
+                    const isReplyStepCard = itemEl.classList.contains('pm-step-history-card');
+                    const hdrDiv = isReplyStepCard
+                        ? (itemEl.querySelector('.pm-quote-subj') || itemEl.querySelector('.gmail_attr') || itemEl.firstElementChild)
+                        : itemEl.firstElementChild;
                     if (!hdrDiv) return;
                     const itemMsgId = (itemEl.getAttribute('data-pm-fwd-id') || '').trim();
-                    const hdrTxtLow = (hdrDiv.textContent || '').toLowerCase();
+                    const hdrTxtLow = ((isReplyStepCard ? (itemEl.querySelector('.pm-step-history-hdr, .gmail_attr')?.textContent || '') : (hdrDiv.textContent || ''))).toLowerCase();
 
                     let matchedSourceMsg = itemMsgId
                         ? candidateMsgs.find(cm => cm.id === itemMsgId)
@@ -3077,8 +3294,8 @@ export const uiReaderMethods = {
                         ) || candidateMsgs.find(cm => cm.senderEmail && hdrTxtLow.includes(cm.senderEmail)) || null;
                     }
 
-                    let attsRow = hdrDiv.querySelector('.pm-fwd-orig-atts');
-                    // Backfill missing Attachments row on older forwarded messages if we matched the source message in history!
+                    let attsRow = itemEl.querySelector(':scope > .pm-fwd-orig-atts') || hdrDiv.querySelector('.pm-fwd-orig-atts');
+                    // Backfill missing Attachments row on forwarded OR replied history steps when source message had attachments!
                     if (!attsRow && matchedSourceMsg && matchedSourceMsg.atts.length > 0) {
                         attsRow = document.createElement('div');
                         attsRow.className = 'pm-fwd-orig-atts';
@@ -3086,7 +3303,8 @@ export const uiReaderMethods = {
                             matchedSourceMsg.atts.map(({ att }) =>
                                 `<span class="pm-fwd-hist-att-chip" data-pm-hist-att="${esc(att.name)}" style="display:inline-block;margin:1px 4px 1px 0;padding:1px 7px;border-radius:6px;border:1px solid #cbd5e1;background-color:#f8fafc;color:#334155;font-size:11px;font-weight:600;">&#128206; ${esc(att.name)}${att.size ? ` <span style="font-weight:400;color:#64748b;">(${esc(att.size)})</span>` : ''}</span>`
                             ).join('');
-                        hdrDiv.appendChild(attsRow);
+                        if (isReplyStepCard) hdrDiv.insertAdjacentElement('afterend', attsRow);
+                        else hdrDiv.appendChild(attsRow);
                     }
 
                     if (!attsRow) return;

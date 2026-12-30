@@ -3740,7 +3740,26 @@ export const signaturesComposeMethods = {
                 });
             },
 
+            ensureOutgoingMimeMessageId(rawBase64Url, senderEmail = '') {
+                try {
+                    const stdB64 = String(rawBase64Url || '').replace(/-/g, '+').replace(/_/g, '/');
+                    const pad = (4 - (stdB64.length % 4)) % 4;
+                    const rfc822 = atob(stdB64 + '='.repeat(pad));
+                    const sepIdx = rfc822.indexOf('\r\n\r\n');
+                    if (sepIdx <= 0) return rawBase64Url;
+                    const hdrBlock = rfc822.slice(0, sepIdx);
+                    if (/^Message-ID:\s*</im.test(hdrBlock)) return rawBase64Url;
+                    const domain = (String(senderEmail || '').split('@')[1] || 'puremail.local').trim();
+                    const msgIdHdr = `Message-ID: <pm.${Date.now()}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
+                    const updated = `${msgIdHdr}\r\n${rfc822}`;
+                    return btoa(updated).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                } catch (_) {
+                    return rawBase64Url;
+                }
+            },
+
             async sendGmailMimePayload(email, rawBase64Url, threadId = null) {
+                rawBase64Url = this.ensureOutgoingMimeMessageId(rawBase64Url, email);
                 const sendViaMultipartUpload = async (useThreadId) => {
                     const acc = this.accounts.find(a => a.email === email);
                     if (!acc) throw new Error('Account missing');

@@ -4,11 +4,11 @@ import { initializeApp, getApps, getAuth, setPersistence, browserLocalPersistenc
 import { contactsAutocompleteMethods } from './contacts-autocomplete.js?v=64';
 import { richEditorMethods } from './rich-editor.js?v=58';
 import { authFoldersFiltersMethods } from './auth-folders-filters.js?v=73';
-import { mailboxSyncMethods } from './mailbox-sync.js?v=75';
-import { uiReaderMethods } from './ui-reader.js?v=75';
-import { replyForwardExportMethods } from './reply-forward-export.js?v=75';
-import { actionsNavigationMethods } from './actions-navigation.js?v=75';
-import { signaturesComposeMethods } from './signatures-compose.js?v=75';
+import { mailboxSyncMethods } from './mailbox-sync.js?v=76';
+import { uiReaderMethods } from './ui-reader.js?v=76';
+import { replyForwardExportMethods } from './reply-forward-export.js?v=76';
+import { actionsNavigationMethods } from './actions-navigation.js?v=76';
+import { signaturesComposeMethods } from './signatures-compose.js?v=76';
 import { tasksSettingsMethods } from './tasks-settings.js?v=74';
 
 // Guarantee live SYSTEM_FOLDERS carries Archived, Snoozed (bell-slash), and Scheduled (clock) even before config-utils cache revalidates
@@ -47,7 +47,7 @@ export const app = {
             searchQuery: '',
             searchExactMatch: false,          // Smart Match default (boosts exact words while finding partial/plural/IDs)
             searchIncludeAttachments: true,   // Search Mail + Attachments by default
-            searchSortBy: 'date',             // 'date' (Newest first default) | 'relevance'
+            searchSortBy: 'date',             // 'date' (Newest first default) | 'older' (Very oldest first serially)
             searchScopeMode: 'anywhere',      // 'anywhere' (Entire Mail) | 'nospamtrash' | 'folder'
             searchFallbackUsed: false,
             bulkFolderActionMode: 'tag',      // 'tag' = Keep in Inbox | 'move' = Move from Inbox to Folder

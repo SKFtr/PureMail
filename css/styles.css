@@ -2206,15 +2206,23 @@ html.dark .gmail-html-body .pm-fwd-hist-att-chip {
     color: #475569;
     margin-bottom: 3px;
 }
-.gmail-html-body .pm-step-badge {
+.gmail-html-body .pm-step-badge,
+.pm-msg-step-circle {
     display: inline-flex;
     align-items: center;
-    padding: 1px 7px;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    padding: 0;
     border-radius: 9999px;
+    border: 1.5px solid #6366f1;
     background-color: #eef2ff;
     color: #4338ca !important;
     font-size: 10.5px;
     font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
 }
 .gmail-html-body .pm-step-history-body {
     margin-top: 4px;
@@ -2228,9 +2236,45 @@ html.dark .gmail-html-body .pm-fwd-item {
     border-left-color: #10b981 !important;
 }
 html.dark .gmail-html-body .pm-step-badge,
-html.dark .gmail-html-body [data-pm-fwd-heading] {
+html.dark .pm-msg-step-circle,
+html.dark .gmail-html-body [data-pm-step-circle] {
+    border-color: #10b981 !important;
     background-color: rgba(16, 185, 129, 0.20) !important;
     color: #6ee7b7 !important;
+}
+html.dark .gmail-html-body [data-pm-fwd-heading] {
+    background-color: transparent !important;
+    color: #6ee7b7 !important;
+}
+
+/* =========================================================================
+   v76: Conversation & Attachment Search Word / Sentence Color Focus
+   ========================================================================= */
+mark.pm-reader-search-hl {
+    background-color: #fde047 !important;
+    color: #0f172a !important;
+    padding: 0 2.5px;
+    border-radius: 3px;
+    font-weight: 600;
+    box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.45);
+}
+html.dark mark.pm-reader-search-hl {
+    background-color: #facc15 !important;
+    color: #090d16 !important;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.6);
+}
+.pm-att-card.pm-att-search-match,
+.pm-mini-att-chip.pm-att-search-match,
+.pm-fwd-hist-att-chip.pm-att-search-match {
+    outline: 2px solid #f59e0b !important;
+    outline-offset: 1px;
+    background-color: #fef9c3 !important;
+}
+html.dark .pm-att-card.pm-att-search-match,
+html.dark .pm-mini-att-chip.pm-att-search-match,
+html.dark .pm-fwd-hist-att-chip.pm-att-search-match {
+    outline: 2px solid #fbbf24 !important;
+    background-color: rgba(245, 158, 11, 0.24) !important;
 }
 
 @media print {
